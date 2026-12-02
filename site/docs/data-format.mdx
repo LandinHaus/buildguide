@@ -1,0 +1,111 @@
+# Data format
+
+<!-- --8<-- [start:intro] -->
+A guide is one JSON object that every component reads: the BOM checklist, the text steps and each board.
+
+- **Schema:** `buildguide.schema.json` (JSON Schema 2020-12, shipped in the core package under `schema/`) is the formal definition.
+- **Check:** the core check (`buildguide-check.mjs`) covers what a schema cannot: ids, numbers and terminal names, ends that name an existing part and terminal, defined colors and the per-terminal limit, see [the check CLI](reference.mdx#check-cli).
+- **Examples:** [Examples](examples.mdx) show one small guide per component, the [example pages](example/index.mdx) use every part of the format.
+<!-- --8<-- [end:intro] -->
+
+## What the keys do
+
+### `storage`: saved progress
+
+`storage` is the `localStorage` key for the ticks. All components of a guide share it.
+
+- **One key per guide.** `localStorage` belongs to one origin (scheme, host and port), not to a path ([Web Storage on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API)). Every guide served from an origin, a preview under another path of the same site included, reads and writes the same key. Give each guide its own `storage` (for example `<site>-<guide>`), or two guides tick each other's connections that have the same number and ends. The Docusaurus plugin fails the build when two guides of a site share one. A guide on another origin never sees the ticks.
+- **One tick per connection.** A tick belongs to one exact connection (number and both ends): changing an end clears it.
+- **Progress buttons.** Each component says at its bottom whether progress is saved in this browser, and offers three buttons:
+
+| Button | Effect |
+|---|---|
+| `Export progress` | downloads `<storage>.json` |
+| `Import progress` | replaces the saved progress from such a file (only an object of `true` and `false` values is accepted) |
+| `Reset progress` | removes the saved progress |
+
+Import and reset act at once, without a confirmation. The status line of the component says what happened and offers `Undo` until the next tick, a change from another component or tab, or 10 seconds. Undo brings back the previous progress, also when the browser blocks storage (then only in memory, for this visit).
+
+Import and reset change every component on the page at once, through a `buildguide-progress` event on `document` (`detail: {storage, saved, before}`).
+
+### `bom`: the parts checklist
+
+`bom` holds a note and the items with their groups. The component adds:
+
+- group headers that show how many of their items are ticked
+- a search box and an `All / Missing / Done` filter
+- the CSV export of the rows shown, with a `Done` column (`export` is the file name, `linkLabel` the text of the item links and of the CSV column)
+- a `Print` button
+
+### `steps`: the text steps
+
+`steps` holds an optional `title` (the tab label in the combined component, default `Steps`), an optional `note` above the list and the `items`. Each step has:
+
+- an `id`, unique among the steps
+- a `title`
+- an optional `text` (plain text, line breaks are kept)
+- an optional `note`: the same string or `{ "level", "text" }` as a [board step's note](#step-notes)
+- `parts`, the ids of the `bom` items the step uses (the check fails on an id the BOM does not have)
+
+The component lists the steps in order with a tick each, the names of their parts, a progress bar and a `Print` button. A board's steps are another thing: they hold connections. The planned 3D assembly view uses the same step shape.
+
+### `boards`: wiring and tubing
+
+`boards` has one entry per board key. A board has:
+
+- a required `title`: step navigation label, list heading and accessible name
+- parts with terminals on their sides (`ports`)
+- `steps` that hold the connections: each step has an `id`, a `title`, an optional `note` and its `connections`, each from `PART:terminal` to `PART:terminal` with a color code
+- color codes, part kinds, areas with cable glands and `rules` such as connections per terminal
+
+Routes are computed (libavoid), not drawn.
+
+A part's `name` is drawn inside the part when it has terminals on top, and its `sub` label when it has terminals at the bottom (otherwise outside, above and below). Such a part needs about 50 px of height for both, and a `#rrggbb` fill to get light text on a dark part.
+
+#### Step notes
+
+A step's `note` is plain text, shown with the step above its connection list. It is a string, or `{ "level": "note" | "caution" | "warning", "text": "..." }`, which shows the level word before the text and a border of its own. Use `warning` for what can hurt someone or break a part, `caution` for what is easy to get wrong.
+
+<p className="ag-step-note" data-level="note"><strong>note</strong> Fit the silencers before you apply air.</p>
+<p className="ag-step-note" data-level="caution"><strong>caution</strong> Seal the threads with PTFE tape, and keep tape out of the ports.</p>
+<p className="ag-step-note" data-level="warning"><strong>warning</strong> Never cut or pull a tube that is under pressure. Vent the supply first.</p>
+
+### `strings`: the texts
+
+`strings` holds the texts of the components in the language of the guide, by key. A board can hold its own `strings` too, for that board only. See [Texts and language](reference.mdx#texts-and-language).
+
+### Tick keys
+
+| Tick of | Key |
+|---|---|
+| a connection | `<prefix>-<no>:<a>:<b>` (the prefix is the board's `prefix`, default its key) |
+| a BOM item | `bom-<id>:<part>` |
+| a text step | `step-<id>` |
+
+Prefixes must be unique across boards and not `bom` or `step`. A board key `steps` clashes with the steps tab of the combined component and fails the check when the guide has a `steps` object.
+
+## Fields
+
+Paths read from the top of the object. `<key>` stands for a name the author chooses (a board key, a part id, a color code), `[]` for each element of a list.
+
+### Top level
+
+<!-- generated: schema root -->
+
+### BOM
+
+<!-- generated: schema bom -->
+
+### Steps
+
+<!-- generated: schema steps -->
+
+### Boards
+
+<!-- generated: schema board -->
+
+## Example
+
+```json
+--8<-- "packages/core/example/guide.json"
+```

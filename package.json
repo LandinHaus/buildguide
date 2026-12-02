@@ -1,0 +1,30 @@
+{
+  "name": "buildguide-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/docusaurus",
+    "site"
+  ],
+  "scripts": {
+    "lint": "biome check . && node scripts/text-check.mjs && npm run typecheck",
+    "typecheck": "npm run compile -w packages/docusaurus && npm run typecheck -w site",
+    "test": "npm test --workspaces --if-present",
+    "test:browser": "npm run test:browser --workspaces --if-present && npm run build -w packages/docusaurus && BUILDGUIDE_SITE=../docusaurus/example/build npm run test:browser -w packages/core",
+    "docs": "npm run build -w site",
+    "dist": "npm run dist --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9"
+  },
+  "overrides": {
+    "postcss-selector-parser": "7.1.7",
+    "serialize-javascript": "7.1.4",
+    "sockjs": {
+      "uuid": "11.1.1"
+    },
+    "tinypool": "2.2.0",
+    "websocket-driver": "0.8.2"
+  }
+}

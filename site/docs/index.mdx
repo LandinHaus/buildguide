@@ -1,0 +1,119 @@
+---
+title: Home
+hide_table_of_contents: true
+pagination_prev: null
+---
+
+import Link from '@docusaurus/Link';
+import BuildGuide from '@theme/BuildGuide';
+import TabItem from '@theme/TabItem';
+import Tabs from '@theme/Tabs';
+
+<p className="bg-label">LandinHaus BuildGuide</p>
+
+# BuildGuide
+
+<p className="bg-lead">A parts checklist plus wiring and tubing diagrams for your build documentation, from one data file. Readers tick off each part and connection as they build, and the ticks stay in their browser.</p>
+
+<p className="bg-actions"><Link className="button button--primary" to="/example/">Open the live example</Link> <Link className="button button--secondary" to="#getting-started">Read the docs</Link></p>
+
+For people who document a hardware build on a Docusaurus or plain HTML site.
+
+<ul className="bg-facts">
+<li>MIT license</li>
+<li>Plain JavaScript and CSS</li>
+<li>No requests outside the site</li>
+</ul>
+
+## Components
+
+<div className="bg-grid">
+<div>
+<h3><Link to="/example/bom/">BOM checklist</Link></h3>
+<p>The items with groups (each header shows how many of its items are ticked), a search box, an <code>All / Missing / Done</code> filter and the CSV export.</p>
+</div>
+<div>
+<h3><Link to="/example/steps/">Text steps</Link></h3>
+<p>The steps in order with a tick each, the names of their parts, a progress bar and a <code>Print</code> button.</p>
+</div>
+<div>
+<h3><Link to="/example/wiring/">Wiring board</Link></h3>
+<p>Parts with terminals on their sides and a tick per connection, from <code>PART:terminal</code> to <code>PART:terminal</code> with a color code. Routes are computed, not drawn.</p>
+</div>
+<div>
+<h3><Link to="/example/tubing/">Tubing board</Link></h3>
+<p>A board with a tick per connection, step by step, the same as the wiring board.</p>
+</div>
+</div>
+
+<section className="bg-live" aria-label="Live example">
+<div>
+<div className="bg-card">
+<h2 className="bg-card-title" id="wiring-board">Wiring board</h2>
+<BuildGuide view="board" board="wiring" guide="home" />
+</div>
+<p className="bg-source">The <Link to="/examples/#wiring-board">wiring board example</Link>, <code>packages/core/example/minimal/wiring.json</code></p>
+</div>
+<div>
+<h2 id="progress">Progress stays in the browser</h2>
+<p>Ticks are saved in <code>localStorage</code> under the <code>storage</code> key of the guide. A tick belongs to one exact connection (number and both ends): changing an end clears it. Export downloads <code>&lt;storage&gt;.json</code>, Import replaces the saved progress from such a file and Reset removes it. Import and reset act at once: the status line of the component says what happened and offers <code>Undo</code>.</p>
+</div>
+</section>
+
+## Getting started
+
+| Your site | Use | Release |
+|---|---|---|
+| [Plain HTML](core.mdx) | browser components, JSON Schema and check CLI for any static site | `core-v*`: `buildguide-<version>.tar.gz` (earlier versions also on GitHub Packages) |
+| [Docusaurus](docusaurus.mdx) | `<BuildGuide view="..."/>` component, data checked at build time | `docusaurus-v*`: `.tgz` (earlier versions also on GitHub Packages) |
+
+## Guides
+
+- [Examples](examples.mdx): one small guide per component and one for the tabbed combination, with the files for plain HTML and Docusaurus.
+- [Data format](data-format.mdx): every key of the guide data, with the example.
+- [Theming and dark mode](theming.mdx): color tokens, the dark theme, print, browser support.
+- [Reference](reference.mdx): the markup, hash, storage and script surface a site can rely on, the check CLI and the plugin options.
+- [Testing your site](testing.mdx): a browser test that checks the components on your own pages.
+- [Offline use](offline.mdx): the files to cache and a service worker.
+- [Example guide](example/index.mdx): the components on pages of this site, from `packages/core/example/guide.json`. [All components](example/all.mdx) shows three on one page, [Combined](example/guide.mdx) the BOM, the steps and both boards behind tabs.
+
+<div className="bg-data">
+
+## One JSON object
+
+--8<-- "site/docs/data-format.mdx:intro"
+
+```json
+--8<-- "packages/core/example/guide.json:1:9"
+```
+
+[Data format reference](data-format.mdx)
+
+</div>
+
+<div className="bg-install">
+
+## Install for your site
+
+<Tabs>
+<TabItem value="html" label="Plain HTML">
+
+--8<-- "packages/core/README.md:about"
+
+--8<-- "packages/core/README.md:release"
+
+--8<-- "packages/core/README.md:snippet"
+
+</TabItem>
+<TabItem value="docusaurus" label="Docusaurus">
+
+--8<-- "packages/docusaurus/README.md:about"
+
+--8<-- "packages/docusaurus/README.md:release"
+
+--8<-- "packages/docusaurus/README.md:snippet"
+
+</TabItem>
+</Tabs>
+
+</div>

@@ -1,0 +1,21 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.playwright-mcp/
+.venv/
+__pycache__/
+/site/build/
+.docusaurus/
+/packages/docusaurus/example/build/
+packages/docusaurus/core/
+# TypeScript output and its build info
+/packages/*/lib/
+/packages/*/.tsbuild/
+.coverage
+coverage.xml
+lcov.info
+
+# agent skills, installed per checkout from skills-lock.json
+/.agents/skills/
+/.claude/skills/

@@ -1,0 +1,65 @@
+# Offline use
+
+A guide works without a network once the browser holds the files below, for example on a workshop tablet. The components fetch only these files, the guide data and the BOM images. Cache these files, the page that holds the component and the guide data, and every component works offline. Ticks need no network: they live in `localStorage`.
+
+## Files
+
+The page fetches a file when the component needs it:
+
+| File | Fetched |
+|---|---|
+| the stylesheet and `buildguide.js` | with any component; a BOM needs no more |
+| the board renderer and its libraries | with a board |
+| `buildguide-export.js` (CSV and the print list) | with a board, and on a page without a board on the first Export CSV |
+| `buildguide-progress.js` | on the first click on a progress button (export, import, reset, undo) |
+| `buildguide-zoom.js` | on the first click on a BOM image |
+| `buildguide-tabs.js` | with the data of a `guide` component |
+| `buildguide-de.js` | with a component in German ([Texts and language](reference.mdx#texts-and-language)) |
+
+The sizes are generated from the files of this release.
+
+<!-- generated: files -->
+
+The URLs are the ones the page requests, built from the URL of `buildguide.js` (the other files sit next to it) and from the host:
+
+| Host | Folder of the core files | Also fetched |
+|---|---|---|
+| [Plain HTML](core.mdx) | where you unpacked the archive, for example `assets/buildguide-<version>/` | the guide data (`data-src`), the page itself |
+| [Docusaurus](docusaurus.mdx) | `<baseUrl>assets/buildguide/` | `guide.json` in the same folder (the guide data) and `guides/<id>.json` for each guide of the `guides` option that a page uses, every page that holds a component and the site's own bundles |
+
+BOM images are fetched from the folder of `data-assets` (the `assets` option of the plugins) under the file name in each item's `image`. The license files shipped with the libraries are not fetched. To see the exact list for a page, open it and run this in the browser console:
+
+```js
+[location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)]
+```
+
+## A service worker
+
+Save it as `sw.js` at the root of the site (a worker controls only the folder it is in) and replace the list with the URLs of your site: the core files, the guide data, the images of the BOM and each page that holds a component.
+
+```js title="sw.js"
+// change the name with every release of the site: the old cache is deleted when the new worker activates
+const CACHE = 'buildguide-site-1';
+const FILES = [
+<!-- generated: precache -->
+  '/guide.json',
+  '/guide/',
+];
+
+self.addEventListener('install', (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES))));
+self.addEventListener('activate', (event) => event.waitUntil(
+  caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith('buildguide-site-') && name !== CACHE).map((name) => caches.delete(name)))),
+));
+self.addEventListener('fetch', (event) => event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request))));
+```
+
+Register it from a page:
+
+```html
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+```
+
+- `addAll` fails the install when one URL is missing, so a wrong path shows up at once and the old worker stays in place.
+- The first visit installs the worker, the next page load is served from the cache. A worker needs HTTPS or `localhost` ([Service Worker API on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers)).
+- It answers from the cache first, so a changed `guide.json` or page appears only after a new `CACHE` name. Serve those two network first if they change between releases.
+- The tick storage is not part of the cache: clearing the site data of the browser removes both.

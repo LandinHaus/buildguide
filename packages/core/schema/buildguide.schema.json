@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/LandinHaus/buildguide/schema/buildguide.schema.json",
+  "title": "BuildGuide guide data",
+  "description": "One object per guide: the data of the BOM component and of the board components. Cross references (terminals, colors, limits) are checked by buildguide-check.mjs.",
+  "type": "object",
+  "required": ["storage"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "storage": { "type": "string", "minLength": 1, "description": "localStorage key for the ticks" },
+    "bom": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "note": { "type": "string" },
+        "export": { "type": "string", "description": "CSV file name" },
+        "linkLabel": { "type": "string", "description": "text of the item links and the CSV column" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "group", "part", "qty"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "group": { "type": "string" },
+              "part": { "type": "string" },
+              "spec": { "type": "string" },
+              "qty": { "type": ["integer", "string"] },
+              "image": { "type": "string", "description": "relative to the assets URL; a click or Enter enlarges it in a dialog. Without imageAlt it is decorative: drawn with empty alt text, the part name beside it is the text alternative" },
+              "imageAlt": { "type": "string", "description": "alt text of image, for an image that shows more than the part name says; shown below the enlarged image" },
+              "link": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "object",
+      "required": ["items"],
+      "description": "text steps, one list with a tick each: the steps component and the later 3D assembly view",
+      "properties": {
+        "title": { "type": "string", "description": "tab label in the combined guide; default: Steps" },
+        "note": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "description": "unique among the steps; the tick key is step-<id>" },
+              "title": { "type": "string", "minLength": 1 },
+              "text": { "type": "string", "description": "plain text, shown with the step" },
+              "note": { "$ref": "#/$defs/note", "description": "text shown with the step, below its text: a string, or an object whose level word (note, caution or warning) is shown before the text" },
+              "parts": { "type": "array", "items": { "type": "string" }, "description": "ids of the bom items the step uses" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "boards": { "type": "object", "additionalProperties": { "$ref": "#/$defs/board" } },
+    "strings": { "$ref": "#/$defs/strings", "description": "texts of the components in the language of the guide: each replaces the English text of its key" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "strings": {
+      "type": "object",
+      "propertyNames": { "enum": ["saved", "notSaved", "exportProgress", "importProgress", "progressFile", "resetProgress", "undo", "imported", "importedNotSaved", "notProgress", "tooLarge", "reset", "resetNotSaved", "restored", "restoredNotSaved", "toolsFailed", "checked", "allChecked", "whatChecked", "parts", "steps", "connections", "print", "exportCsv", "exportFailed", "bom", "find", "search", "showParts", "all", "missing", "done", "noMatch", "filter", "qty", "component", "specification", "quantity", "group", "components", "link", "enlarge", "image", "close", "zoomFailed", "stepsTitle", "usesParts", "note", "caution", "warning", "stepsOf", "fullscreen", "exitFullscreen", "zoomOut", "zoomIn", "fit", "show", "visible", "thisStep", "selectedConnection", "allConnections", "from", "to", "cable", "ringEnd", "plainEnd", "markChecked", "isChecked", "loading", "previous", "nextStep", "nextConnection", "lastConnection", "inStep", "allOf", "connection", "boardLabel", "connectionLabel", "ringAt", "checkedLabel", "noRenderer", "noRouter", "number", "color", "size", "yes", "no", "byStep", "guide", "tabsFailed", "unknown", "unavailable", "noScript"] },
+      "additionalProperties": { "type": "string" }
+    },
+    "note": {
+      "type": ["string", "object"],
+      "properties": {
+        "level": { "enum": ["note", "caution", "warning"] },
+        "text": { "type": "string" }
+      },
+      "required": ["level", "text"],
+      "additionalProperties": false
+    },
+    "point": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "board": {
+      "type": "object",
+      "required": ["title", "size", "colors", "parts", "steps"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "description": "name of the board: step navigation label, connection list heading and accessible name" },
+        "label": { "type": "string", "description": "accessible name of the board; default: title" },
+        "size": { "$ref": "#/$defs/point", "description": "drawing width and height in board units" },
+        "prefix": { "type": "string", "description": "start of the tick keys; default: the board key" },
+        "scope": { "enum": ["step", "all"], "description": "connections shown at first" },
+        "single": { "type": "boolean", "description": "offer the Selected connection scope" },
+        "listAll": { "type": "boolean", "description": "list every connection, not only the step's" },
+        "listColor": { "type": "boolean", "description": "show the color code in the list; default true" },
+        "legend": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "key": { "enum": ["diode"] } }, "additionalProperties": false }] } },
+        "colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["line", "outline"],
+            "properties": {
+              "line": { "type": "string" },
+              "outline": { "type": "string" },
+              "swatch": { "type": "string", "description": "list swatch; default: line" },
+              "width": { "type": "number" },
+              "diode": { "type": "boolean", "description": "draw a diode body across the two ends" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "fill": { "type": "string" },
+              "stroke": { "type": "string" },
+              "rx": { "type": "number" },
+              "round": { "type": "boolean", "description": "a round part filled with the part's color" },
+              "inset": { "type": "number", "description": "left and right terminals sit this far inside the part" },
+              "offset": { "type": "object", "properties": { "top": { "type": "number" }, "bottom": { "type": "number" } }, "additionalProperties": false },
+              "pins": { "type": "object", "additionalProperties": { "type": "string" }, "description": "terminal name to color: a colored dot without text" },
+              "band": { "type": ["boolean", "string"], "description": "a band on the right edge, true for silver" },
+              "diodeLoop": { "enum": ["around"], "description": "a diode across two terminals loops around the part" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "perTerminal": { "type": "integer", "minimum": 1 },
+            "exempt": {
+              "type": "object",
+              "properties": { "kinds": { "type": "array", "items": { "type": "string" } }, "colors": { "type": "array", "items": { "type": "string" } } },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "areas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["title", "at", "size"],
+            "properties": {
+              "title": { "type": "string" },
+              "at": { "$ref": "#/$defs/point" },
+              "size": { "$ref": "#/$defs/point" },
+              "color": { "type": "string" },
+              "frame": { "type": "boolean" },
+              "glands": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "string" }], "minItems": 2, "maxItems": 2 }, "description": "[x, name] openings in the top wall" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "props": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name", "at", "size"], "properties": { "name": { "type": "string" }, "at": { "$ref": "#/$defs/point" }, "size": { "$ref": "#/$defs/point" } }, "additionalProperties": false }
+        },
+        "parts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["at", "size", "ports"],
+            "properties": {
+              "kind": { "type": "string" },
+              "name": { "type": "string" },
+              "sub": { "type": "string" },
+              "color": { "type": "string" },
+              "at": { "$ref": "#/$defs/point" },
+              "size": { "$ref": "#/$defs/point" },
+              "ports": {
+                "type": "object",
+                "propertyNames": { "enum": ["left", "right", "top", "bottom"] },
+                "additionalProperties": { "type": "array", "items": { "type": "string" } }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "connections"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "note": { "$ref": "#/$defs/note", "description": "text shown with the step, above its connection list: a string, or an object whose level word (note, caution or warning) is shown before the text" },
+              "connections": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["no", "a", "b", "color"],
+                  "properties": {
+                    "no": { "type": "string" },
+                    "a": { "type": "string", "description": "PART:terminal" },
+                    "b": { "type": "string", "description": "PART:terminal" },
+                    "color": { "type": "string" },
+                    "la": { "type": "string", "description": "label of end a; default: part name · terminal" },
+                    "lb": { "type": "string" },
+                    "cable": { "type": "string" },
+                    "size": { "type": "string" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "strings": { "$ref": "#/$defs/strings", "description": "texts of this board over the strings of the guide, such as the words from, to and cable" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,297 @@
+/* Colors are --ag-* custom properties on .ag-guide: a site overrides them there. Each is light-dark(light, dark): the dark value
+   applies where the component's color-scheme is dark (see the end of this file).
+   BuildGuide styles. Everything is scoped to .ag-guide, the class a mounted component carries. Layout follows the width of
+   the component (container queries), not of the window. */
+.ag-guide{
+ --ag-ink:light-dark(#24342e, #e4ebe6);
+ --ag-muted:light-dark(#5e6c5f, #a9b6ac);
+ --ag-accent:light-dark(#21634c, #72d6aa);
+ --ag-line:light-dark(#dce3dc, #3b4740);
+ --ag-text:light-dark(#526253, #bac6bd);
+ --ag-page:light-dark(#f6f7f4, #171c19);
+ --ag-surface:light-dark(#fff, #202722);
+ --ag-surface-soft:light-dark(#edf2e8, #2a332d);
+ --ag-surface-head:light-dark(#eef2e8, #2b352e);
+ --ag-surface-chip:light-dark(#f5f7f2, #273029);
+ --ag-primary:light-dark(#2c664c, #66d3a3);
+ --ag-primary-hover:light-dark(#215339, #8ae2bb);
+ --ag-done:light-dark(#326349, #66d3a3);
+ --ag-focus:light-dark(#408967, #72d6aa);
+ --ag-glow:light-dark(#2fa559, #4ade80);
+ --ag-divider:light-dark(#d8e1d0, #3b4740);
+ --ag-detail-line:light-dark(#dce5d4, #415046);
+ --ag-step-current-bg:light-dark(#e7f1e2, #24382c);
+ --ag-step-current-line:light-dark(#639168, #5fae80);
+ --ag-control-line:light-dark(#81897f, #7f8d84);
+ --ag-control-ink:light-dark(#354d35, #d8e2da);
+ --ag-control-hover:light-dark(#e6eee0, #34413a);
+ --ag-placeholder-line:light-dark(#a9b9ab, #5f6d64);
+ --ag-swatch-line:light-dark(#828f85, #8c9b91);
+ --ag-row-arrow:light-dark(#819375, #9aab92);
+ --ag-arrow:light-dark(#718567, #9aab92);
+ --ag-row-selected:light-dark(#eff5e9, #263b2e);
+ --ag-row-selected-bar:light-dark(#5c8a57, #5fae80);
+ --ag-row-hover:light-dark(#f3f7ee, #2b362f);
+ --ag-bom-hover:light-dark(#fafcf7, #29322c);
+ --ag-done-bg:light-dark(#e6efe1, #2a3b31);
+ --ag-error-bg:light-dark(#fff0d5, #4a3b17);
+ --ag-caution-bg:light-dark(#fff0d5, #4a3b17);
+ --ag-caution-line:light-dark(#9a6700, #e3b341);
+ --ag-warning-bg:light-dark(#fde8e4, #4a2420);
+ --ag-warning-line:light-dark(#b3261e, #ff8a80);
+ --ag-diode-body:light-dark(#202d28, #cfd6d1);
+ --ag-diode-band:light-dark(#c4cdd0, #4a554e);
+}
+/* the selected terminal and the outline of the selected connection in the board drawing: plain colors, since the drawing is light
+   and --ag-board-filter darkens it as a whole in dark */
+.ag-guide{--ag-board-terminal:#237b33;--ag-board-terminal-bg:#e1f7df;--ag-board-terminal-ink:#173d23;--ag-board-outline:#198b47}
+.ag-guide{--ag-done-opacity:1;--ag-done-decoration:none;--ag-font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--ag-text-small:11px}
+.ag-guide{container-type:inline-size;padding:12px;background:var(--ag-page);color:var(--ag-ink);font:14px/1.55 var(--ag-font)}
+.ag-guide *{box-sizing:border-box}
+.ag-guide h2,.ag-guide h3,.ag-guide p{margin:0;color:inherit}
+.ag-guide h2{font-size:20px;font-weight:650;line-height:1.35;letter-spacing:-.3px}
+.ag-guide h3{font-size:13px;font-weight:650}
+.ag-guide a{color:var(--ag-accent);text-decoration:none}
+.ag-guide a:hover{text-decoration:underline}
+.ag-guide button,.ag-guide input,.ag-guide select{font:inherit}
+.ag-guide button{cursor:pointer;color:inherit;background:none;border:0}
+.ag-guide button:disabled{opacity:.4;cursor:default}
+.ag-guide button:focus-visible,.ag-guide a:focus-visible,.ag-guide summary:focus-visible,.ag-guide input:focus-visible,.ag-guide select:focus-visible{outline:3px solid var(--ag-focus);outline-offset:3px}
+.ag-guide input[type=checkbox]{appearance:auto;position:static;width:24px;height:24px;min-width:24px;margin:0;accent-color:var(--ag-accent);cursor:pointer}
+.ag-guide .ag-head{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}
+.ag-guide .ag-head>:only-child{margin-left:auto}
+.ag-guide .ag-head p{color:var(--ag-muted);font-size:12px}
+.ag-guide .ag-progress{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--ag-muted);white-space:nowrap}
+.ag-guide .ag-progress progress{appearance:none;width:80px;height:8px;border:0;border-radius:4px;background:var(--ag-line);overflow:hidden}
+.ag-guide .ag-progress progress::-webkit-progress-bar{background:var(--ag-line)}
+.ag-guide .ag-progress progress::-webkit-progress-value{background:var(--ag-done)}
+.ag-guide .ag-progress progress::-moz-progress-bar{background:var(--ag-done)}
+.ag-guide .ag-primary{display:inline-block;background:var(--ag-primary);color:var(--ag-surface);border:1px solid var(--ag-primary);border-radius:6px;padding:10px 15px;font-size:12px;font-weight:550;text-decoration:none;white-space:nowrap}
+.ag-guide .ag-primary:hover{background:var(--ag-primary-hover);text-decoration:none}
+.ag-guide .ag-quiet{font-size:12px;padding:10px 0;color:var(--ag-muted)}
+.ag-guide .ag-steps{display:flex;gap:6px;overflow:auto;margin-bottom:16px}
+.ag-guide .ag-steps button{display:flex;align-items:center;gap:9px;flex:1;min-width:126px;min-height:57px;text-align:left;padding:8px;background:var(--ag-surface);border:1px solid var(--ag-control-line);border-radius:7px}
+.ag-guide .ag-steps button[aria-current]{background:var(--ag-step-current-bg);border-color:var(--ag-step-current-line)}
+.ag-guide .ag-steps b{font-size:12px;font-weight:600;display:block;line-height:1.3}
+.ag-guide .ag-steps small{opacity:1;display:block;font-size:var(--ag-text-small);color:var(--ag-muted);margin-top:3px}
+.ag-guide .ag-step-id{display:grid;place-items:center;flex-shrink:0;width:27px;height:27px;border-radius:6px;background:var(--ag-surface-chip);border:1px solid var(--ag-line);font:600 12px ui-monospace,monospace;color:var(--ag-muted)}
+.ag-guide [aria-current]>.ag-step-id,.ag-guide .ag-step-id.complete{background:var(--ag-done);border-color:var(--ag-done);color:var(--ag-surface)}
+.ag-guide .ag-work-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ag-guide .ag-board-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 8px}
+.ag-guide .ag-board-toolbar label{display:flex;align-items:center;gap:8px;font-size:var(--ag-text-small);color:var(--ag-muted)}
+.ag-guide .ag-board-controls{display:flex;gap:6px;align-items:center}
+.ag-guide .ag-board-toolbar select,.ag-guide .ag-bom-tools select,.ag-guide .ag-board-controls button,.ag-guide.ag-zoom-dialog>button{background:var(--ag-surface);border:1px solid var(--ag-control-line);border-radius:5px;padding:7px 11px;color:var(--ag-control-ink);font-size:12px;min-width:34px}
+.ag-guide .ag-board-controls button:hover{background:var(--ag-control-hover)}
+.ag-guide .ag-panel{background:var(--ag-surface);border:1px solid var(--ag-line);border-radius:10px;overflow:hidden}
+.ag-guide .ag-board-canvas{position:relative;display:flex;height:var(--ag-canvas-height,240px);overflow:auto;background:var(--ag-surface);font-size:var(--ag-text-small);cursor:grab;overscroll-behavior:auto;touch-action:pan-x pan-y}
+.ag-guide .ag-board-canvas:active{cursor:grabbing}
+.ag-guide .ag-board-canvas>div{margin:auto;flex-shrink:0;filter:var(--ag-board-filter,none)}
+.ag-guide .ag-board-canvas svg{display:block;width:100%;height:100%;max-width:none;font-family:inherit}
+.ag-guide .ag-board-canvas circle.ag-terminal{fill:var(--ag-board-terminal-bg);stroke:var(--ag-board-terminal)}
+.ag-guide .ag-board-canvas text.ag-terminal{fill:var(--ag-board-terminal-ink)}
+.ag-guide .ag-board-canvas .ag-hot{stroke:var(--ag-board-outline)}
+.ag-guide .ag-board-canvas [data-connection],.ag-guide .ag-board-canvas .joint-labels-layer{cursor:pointer}
+.ag-guide .ag-board-canvas [data-connection]:focus{outline:none;filter:drop-shadow(0 0 3px var(--ag-glow))}
+.ag-guide .ag-board-loading{position:absolute;top:45%;left:40%;font-size:13px}
+.ag-guide .ag-board-canvas[data-ready] .ag-board-loading{display:none}
+.ag-guide .ag-board-error{position:absolute;bottom:8px;background:var(--ag-error-bg);padding:8px}
+.ag-guide .ag-board-legend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:9px 14px;border-top:1px solid var(--ag-line);font-size:var(--ag-text-small);color:var(--ag-muted)}
+.ag-guide .ag-board-legend>span:first-child{display:flex;align-items:center;gap:7px}
+.ag-guide .ag-diode-key{display:inline-block;width:28px;height:12px;border-radius:3px;background:linear-gradient(90deg,var(--ag-diode-body) 0 5px,var(--ag-diode-band) 5px 9px,var(--ag-diode-body) 9px)}
+.ag-guide .ag-connection-detail{display:flex;align-items:center;gap:22px;margin-top:8px;padding:12px 16px;background:var(--ag-surface-soft);border:1px solid var(--ag-detail-line);border-radius:8px}
+.ag-guide .ag-connection-detail small{opacity:1;display:block;font-size:var(--ag-text-small);font-weight:650;letter-spacing:1px;text-transform:uppercase;color:var(--ag-muted);margin-bottom:3px}
+.ag-guide .ag-connection-detail strong{font-size:13px;font-weight:600}
+.ag-guide .ag-detail-arrow{color:var(--ag-arrow)}
+.ag-guide .ag-verify{margin-left:auto;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;font-size:12px}
+.ag-guide .ag-wire-navigation{position:sticky;bottom:0;z-index:10;display:flex;justify-content:space-between;align-items:center;margin:8px 0 20px;padding:6px 0;background:var(--ag-page);font-size:var(--ag-text-small);color:var(--ag-muted)}
+.ag-guide .ag-step-note{margin:14px 0 0;padding:9px 12px;border-left:4px solid var(--ag-step-current-line);border-radius:0 6px 6px 0;background:var(--ag-surface-soft);font-size:13px}
+.ag-guide .ag-step-note strong{margin-right:.4em;text-transform:uppercase;letter-spacing:.04em}
+/* The level word is text; the border width and style tell the levels apart where color or background is dropped (print, forced colors). */
+.ag-guide .ag-step-note[data-level=caution]{border-left:6px double var(--ag-caution-line);background:var(--ag-caution-bg)}
+.ag-guide .ag-step-note[data-level=warning]{border-left:8px solid var(--ag-warning-line);background:var(--ag-warning-bg)}
+.ag-guide .ag-list-heading{margin:14px 0 10px}
+.ag-guide .ag-wire-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--ag-line);border-radius:8px;overflow:hidden;background:var(--ag-surface)}
+.ag-guide .ag-wire-row{display:flex;align-items:center;gap:13px;padding:0 14px;border-bottom:1px solid var(--ag-line);border-right:1px solid var(--ag-line)}
+.ag-guide .ag-wire-row.is-done,.ag-guide .ag-bom-table tr.is-done{background:var(--ag-done-bg)}
+.ag-guide .ag-wire-row.selected{background:var(--ag-row-selected);box-shadow:inset 3px 0 var(--ag-row-selected-bar)}
+.ag-guide .ag-wire-row:hover{background:var(--ag-row-hover)}
+.ag-guide .ag-wire-row button{display:grid;grid-template-columns:32px minmax(0,1fr) 16px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:12px 0;text-align:left;font-size:12px}
+.ag-guide .ag-wire-number{font-family:ui-monospace,monospace;color:var(--ag-muted)}
+.ag-guide .ag-row-arrow{color:var(--ag-row-arrow)}
+.ag-guide .ag-row-color{font-size:var(--ag-text-small);color:var(--ag-muted);display:flex;align-items:center;gap:5px}
+.ag-guide .ag-row-color i{display:inline-block;width:17px;height:5px;border:1px solid var(--ag-swatch-line);border-radius:3px;background:var(--wire)}
+/* BOM */
+.ag-guide .ag-bom-tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.ag-guide .ag-search{flex:1 1 200px;max-width:380px}
+.ag-guide .ag-search input{width:100%;border:1px solid var(--ag-control-line);background:var(--ag-surface);border-radius:6px;padding:10px 13px;color:var(--ag-ink);font-size:13px}
+.ag-guide .ag-bom-table{border:1px solid var(--ag-line);border-radius:9px;overflow:auto;background:var(--ag-surface)}
+.ag-guide .ag-bom-table table{display:table;border:0;border-collapse:collapse;width:100%;margin:0;background:var(--ag-surface);color:var(--ag-ink);font-size:12px}
+.ag-guide .ag-bom-table th{padding:12px 17px;border:0;background:var(--ag-surface-head);font-size:var(--ag-text-small);font-weight:600;color:var(--ag-muted);text-align:left;min-width:0;white-space:nowrap}
+.ag-guide .ag-bom-table td{padding:17px;border:0;border-top:1px solid var(--ag-line);vertical-align:middle;color:var(--ag-text)}
+.ag-guide .ag-bom-table th:nth-child(1){width:9%}
+.ag-guide .ag-bom-table th:nth-child(2){width:36%}
+.ag-guide .ag-bom-table th:nth-child(3){width:55%}
+.ag-guide .ag-bom-table tr:hover{background:var(--ag-bom-hover);box-shadow:none}
+.ag-guide .ag-part-cell{display:flex;align-items:center;gap:13px;min-width:240px}
+.ag-guide .ag-zoom{flex-shrink:0;padding:0;border:0;background:none;cursor:zoom-in}
+.ag-guide .ag-zoom img{display:block}
+.ag-guide .ag-part-cell img{width:48px;height:48px;object-fit:contain;flex-shrink:0;background:var(--ag-surface);border:1px solid var(--ag-line);border-radius:6px}
+/* the enlarged image (buildguide-zoom.js): the dialog is .ag-guide itself, in the body */
+.ag-guide.ag-zoom-dialog{container-type:normal;max-width:min(92vw,960px);border:1px solid var(--ag-line);border-radius:8px}
+.ag-guide.ag-zoom-dialog::backdrop{background:#000b}
+.ag-guide.ag-zoom-dialog>button{display:block;margin-left:auto}
+.ag-guide.ag-zoom-dialog figure{margin:10px 0 0}
+.ag-guide.ag-zoom-dialog figure img{display:block;max-width:100%;max-height:75vh;margin:auto}
+.ag-guide.ag-zoom-dialog figcaption{margin-top:8px;color:var(--ag-text)}
+.ag-guide .ag-part-cell strong{display:block;font-size:13px;font-weight:600;color:var(--ag-ink);margin-top:2px}
+.ag-guide .ag-qty{white-space:nowrap;font-weight:650}
+.ag-guide .ag-bom-table tr.ag-group th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ag-muted);padding:18px 10px 6px;border-bottom:1px solid var(--ag-line);background:transparent}
+.ag-guide .ag-have{display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:normal}
+.ag-guide .is-done td,.ag-guide .is-done button{color:var(--ag-muted);opacity:var(--ag-done-opacity);text-decoration:var(--ag-done-decoration)}
+.ag-guide .is-done strong{color:inherit}
+/* Text steps: one row per step, the tick first */
+.ag-guide .ag-step-list{display:block;margin:0;padding:0;list-style:none;border:1px solid var(--ag-line);border-radius:9px;overflow:hidden;background:var(--ag-surface)}
+.ag-guide .ag-step-item{display:flex;align-items:flex-start;gap:12px;margin:0;padding:14px 17px;border-top:1px solid var(--ag-line)}
+.ag-guide .ag-step-item:first-child{border-top:0}
+.ag-guide .ag-step-item.is-done{background:var(--ag-done-bg)}
+.ag-guide .ag-step-item .ag-step-id{margin-top:-1px}
+.ag-guide .ag-step-body{flex:1;min-width:0;overflow-wrap:anywhere}
+.ag-guide .ag-step-title{display:block;font-size:13px;font-weight:600;color:var(--ag-ink)}
+.ag-guide .ag-step-text{margin-top:4px;white-space:pre-line;color:var(--ag-text)}
+.ag-guide .ag-step-item .ag-step-note{margin:8px 0 0}
+.ag-guide .ag-step-parts{margin-top:8px;font-size:var(--ag-text-small);color:var(--ag-muted)}
+.ag-guide .is-done .ag-step-title,.ag-guide .is-done .ag-step-text{color:var(--ag-muted);opacity:var(--ag-done-opacity);text-decoration:var(--ag-done-decoration)}
+/* the check mark has no alternative text where supported: the checked box already says it */
+.ag-guide .is-done strong::before,.ag-guide .is-done .ag-wire-number::before{content:"\2713";display:inline-block;margin-right:4px;color:var(--ag-done);text-decoration:none}
+@supports(content:'a' / ''){.ag-guide .is-done strong::before,.ag-guide .is-done .ag-wire-number::before{content:'\2713' / ''}}
+.ag-guide .ag-step-note strong::before{content:none}
+.ag-guide .ag-bom-table tbody tr:not(.ag-group){cursor:pointer}
+.ag-guide .ag-bom-actions{display:flex;align-items:center;gap:14px}
+.ag-guide .ag-print-list{display:none}
+.ag-guide .ag-source-link{display:block;font-size:var(--ag-text-small);margin-top:3px}
+.ag-guide .ag-result-count{margin-top:12px;color:var(--ag-muted);font-size:var(--ag-text-small)}
+.ag-guide .ag-empty{padding:65px 20px;text-align:center;border:1px dashed var(--ag-line);border-radius:8px}
+.ag-guide .ag-status{margin-top:14px;font-size:var(--ag-text-small);color:var(--ag-muted)}
+.ag-guide .ag-progress-tools{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;font-size:var(--ag-text-small);color:var(--ag-muted)}
+.ag-guide .ag-progress-tools button{min-height:24px;padding:0;color:var(--ag-accent);text-decoration:underline}
+.ag-guide .ag-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Combined component: the tab list over the panel, which is itself a mounted component (padding and background come from the outer one). */
+.ag-guide .ag-tabs{display:flex;gap:4px;overflow:auto hidden;border-bottom:1px solid var(--ag-line)}
+.ag-guide .ag-tabs button{margin-bottom:-1px;padding:10px 16px;border-bottom:3px solid transparent;color:var(--ag-muted);font-size:13px;font-weight:600;white-space:nowrap}
+.ag-guide .ag-tabs button:hover{color:var(--ag-ink)}
+.ag-guide .ag-tabs button[aria-selected=true]{color:var(--ag-ink);border-bottom-color:var(--ag-accent)}
+.ag-guide .ag-tabs button:focus-visible{outline-offset:-3px}
+.ag-tabbed>.ag-guide{padding:14px 0 0;background:none}
+/* Identical fullscreen behavior for both boards. */
+body.ag-no-scroll{overflow:hidden}
+.ag-guide.ag-expanded{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;width:100vw;height:100dvh;padding:10px 18px;overflow:auto;overscroll-behavior:contain;background:var(--ag-page)}
+.ag-guide.ag-expanded .ag-head,.ag-guide.ag-expanded .ag-status,.ag-guide.ag-expanded .ag-progress-tools{display:none}
+.ag-guide.ag-expanded .ag-workspace{display:flex;flex-direction:column;flex:1;min-height:0}
+.ag-guide.ag-expanded .ag-steps{flex-shrink:0;margin-bottom:10px}
+.ag-guide.ag-expanded .ag-work{display:flex;flex-direction:column;flex:1;min-height:0}
+.ag-guide.ag-expanded .ag-work>*{flex-shrink:0}
+.ag-guide.ag-expanded .ag-full-board{display:flex;flex-direction:column;flex:1;min-height:180px}
+.ag-guide.ag-expanded .ag-board-canvas{height:auto;min-height:0;flex:1}
+.ag-guide.ag-expanded .ag-board-legend{flex-shrink:0}
+.ag-guide.ag-expanded .ag-wire-navigation{margin:6px 0 0}
+.ag-guide.ag-expanded .ag-list-heading,.ag-guide.ag-expanded .ag-wire-list{display:none}
+@media(max-width:760px){
+ .ag-guide.ag-expanded{padding:8px}
+}
+@container (max-width:899px){
+ .ag-guide.ag-expanded .ag-board-canvas{min-height:50dvh}   /* fullscreen on a phone: the board takes half the screen, the rest scrolls */
+}
+@container (max-width:760px){
+ .ag-guide h2{font-size:18px}
+ .ag-guide .ag-head{gap:12px}
+ .ag-guide .ag-bom-actions{flex-wrap:wrap}
+ .ag-guide .ag-steps button{min-width:150px}
+ .ag-guide .ag-board-toolbar{flex-wrap:wrap;gap:9px}
+ .ag-guide .ag-board-controls button{padding:7px 8px}
+ .ag-guide .ag-board-toolbar select{max-width:140px;padding:7px}
+ .ag-guide .ag-connection-detail{gap:12px;flex-wrap:wrap;padding:12px}
+ .ag-guide .ag-connection-detail>div{flex:1}
+ .ag-guide .ag-connection-detail>.ag-cable{flex-basis:100%}
+ .ag-guide .ag-connection-detail strong{font-size:12px}
+ .ag-guide .ag-verify{width:100%;margin:0;padding-top:10px;border-top:1px solid var(--ag-divider)}
+ .ag-guide .ag-board-legend{padding:8px 10px}
+ .ag-guide .ag-wire-list{grid-template-columns:1fr}
+ .ag-guide .ag-wire-row{gap:10px;padding:0 10px}
+ .ag-guide .ag-wire-row button{grid-template-columns:26px 1fr 16px 1fr;font-size:var(--ag-text-small);gap:7px}
+ .ag-guide .ag-row-color{display:none}
+ .ag-guide .ag-primary{font-size:var(--ag-text-small);padding:10px 12px}
+}
+/* Components narrower than 560 px (phones): each BOM row stacks, so the specification stays on screen (screen only: print keeps the table). */
+@media screen{
+@container (max-width:560px){
+ .ag-guide .ag-bom-table thead{display:none}
+ .ag-guide .ag-bom-table tr:not(.ag-group){display:grid;grid-template-columns:76px minmax(0,1fr)}
+ .ag-guide .ag-bom-table td:nth-child(3){grid-column:2;border-top:0;padding-top:0}
+ .ag-guide .ag-part-cell{min-width:0}
+}
+}
+/* From a component width of 900 px (also in fullscreen) the board takes the left column at full height; step title, board controls,
+   wire detail, navigation and the step's connection list sit beside it. Below 900 px the controls sit above the board. */
+@container (min-width:900px){
+ .ag-guide .ag-work,.ag-guide.ag-expanded .ag-work{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,30vw,440px);column-gap:20px;
+  grid-template-rows:auto auto auto auto auto auto auto 1fr;
+  grid-template-areas:"board head" "board tool" "board detail" "board nav" "board note" "board lhead" "board list" "board ."}
+ .ag-guide .ag-board-toolbar{grid-area:tool;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+ .ag-guide .ag-work-heading{grid-area:head;margin-bottom:8px}
+ .ag-guide .ag-work-heading h2{margin:0}
+ .ag-guide .ag-full-board{grid-area:board;align-self:start}
+ .ag-guide.ag-expanded .ag-full-board{align-self:stretch;min-height:0}
+ .ag-guide .ag-connection-detail{grid-area:detail;flex-wrap:wrap;gap:8px 12px;margin-top:0;padding:10px 12px}
+ .ag-guide .ag-connection-detail>div{flex:1 1 120px}
+ .ag-guide .ag-connection-detail>.ag-cable{flex-basis:100%}
+ .ag-guide .ag-verify{width:100%;margin:0;padding-top:8px;border-top:1px solid var(--ag-divider)}
+ .ag-guide .ag-wire-navigation{grid-area:nav;margin:8px 0 0}
+ .ag-guide .ag-step-note{grid-area:note;margin:10px 0 6px}
+ .ag-guide .ag-list-heading{grid-area:lhead;margin:4px 0 8px}
+ .ag-guide .ag-wire-list{grid-area:list;align-self:start;grid-template-columns:1fr}
+ .ag-guide .ag-wire-row{border-right:0}
+ .ag-guide .ag-wire-row button{grid-template-columns:30px minmax(0,1fr) 14px minmax(0,1fr) auto;gap:8px;padding:10px 0}
+}
+@media print{
+ .ag-guide,.ag-tabbed>.ag-guide{padding:0;background:#fff}
+ .ag-guide .ag-tabs,.ag-guide .ag-steps,.ag-guide .ag-board-toolbar,.ag-guide .ag-wire-navigation,.ag-guide .ag-bom-tools,.ag-guide [data-action=export],.ag-guide [data-action=print],.ag-guide .ag-progress-tools{display:none}
+ .ag-guide .ag-board-canvas{height:auto;overflow:visible}
+ .ag-guide .ag-bom-table{overflow:visible}
+ .ag-guide .ag-bom-table table{min-width:0}
+ .ag-guide .ag-part-cell{min-width:0}
+ .ag-guide .ag-bom-table th,.ag-guide .ag-bom-table td{padding:8px}
+ .ag-guide .ag-panel,.ag-guide tr,.ag-guide .ag-step-note,.ag-guide .ag-step-item{break-inside:avoid}
+ .ag-guide .ag-wire-list,.ag-guide .ag-list-heading{display:none}
+ .ag-guide .ag-print-list{display:block;grid-column:1/-1}   /* across both columns of a wide component */
+ .ag-guide .ag-print-list th:nth-child(n){width:auto}
+ .ag-guide .ag-print-list .ag-group{break-after:avoid}
+ .ag-guide .is-done td,.ag-guide .is-done button,.ag-guide .is-done .ag-step-title,.ag-guide .is-done .ag-step-text{opacity:1}
+}
+/* Dark: --ag-board-filter turns the drawing, whose colors come from the data, to a dark one (white paper to near black,
+   wire and part colors keep their hue). A host that signals dark sets color-scheme:dark and the filter on .ag-guide;
+   without a host signal the browser preference decides. data-ag-scheme on the component or an ancestor picks the side without
+   a plugin: dark forces dark, light opts out (light wins when both are set), auto leaves it to the browser. A light host signal on
+   .ag-guide (the plugins' rules, which are more specific) still wins over dark. */
+@media screen{
+ .ag-guide:where([data-ag-scheme=dark],[data-ag-scheme=dark] *):not([data-ag-scheme=light],[data-ag-scheme=light] *){color-scheme:dark;--ag-board-filter:invert(.9) hue-rotate(180deg)}
+}
+@media screen and (prefers-color-scheme: dark){
+ .ag-guide:not([data-ag-scheme=light], [data-ag-scheme=light] *){color-scheme:dark;--ag-board-filter:invert(.9) hue-rotate(180deg)}
+}
+@media print{
+ .ag-guide{color-scheme:light}
+}
+/* Forced colors drop box-shadow and background tints: the selected wire row gets an outline, a done row a start border,
+   the current step a thicker border (padding makes up the width, so nothing shifts). CanvasText is the one color a forced-colors
+   palette guarantees to read on Canvas; the shapes tell the markers apart. */
+@media(forced-colors:active){
+ .ag-guide .ag-progress progress{forced-color-adjust:none;border:1px solid CanvasText;background:Canvas}
+ .ag-guide .ag-progress progress::-webkit-progress-bar{background:Canvas}
+ .ag-guide .ag-progress progress::-webkit-progress-value{background:CanvasText}
+ .ag-guide .ag-progress progress::-moz-progress-bar{background:CanvasText}
+ .ag-guide .ag-steps button[aria-current]{border-width:3px;padding:6px}
+ .ag-guide .ag-wire-row.selected{outline:3px solid CanvasText;outline-offset:-3px}
+ .ag-guide .ag-wire-row.is-done{border-inline-start:6px solid CanvasText;padding-inline-start:8px}
+ .ag-guide .ag-bom-table tr.is-done td:first-child{border-inline-start:6px solid CanvasText;padding-inline-start:14px}
+ .ag-guide .ag-step-item.is-done{border-inline-start:6px solid CanvasText;padding-inline-start:11px}
+}

@@ -1,0 +1,103 @@
+name: Release
+# release-please keeps one release PR. Merging it tags each changed component (<component>-vX.Y.Z) and creates its
+# GitHub Release; the assets are built here. The maintainer merges the release PR by hand; no step here merges it or
+# enables auto-merge. release-please runs as the org's release GitHub App (variable
+# RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with GITHUB_TOKEN wait for a maintainer to approve
+# their workflow runs, the App's PRs run them. GitHub signs the App's API commits, which main requires.
+# Publishing to GitHub Packages is off until the repository variable NPM_PUBLISH is `true`; the archives are still
+# attached to the GitHub Release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release-please:
+    if: github.repository == 'LandinHaus/buildguide'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      core: ${{ steps.release.outputs['packages/core--release_created'] }}
+      core-tag: ${{ steps.release.outputs['packages/core--tag_name'] }}
+      docusaurus: ${{ steps.release.outputs['packages/docusaurus--release_created'] }}
+      docusaurus-tag: ${{ steps.release.outputs['packages/docusaurus--tag_name'] }}
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+  core:
+    needs: release-please
+    if: needs.release-please.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.core-tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+      # the TypeScript compiler builds lib/, the folder the archive and the package ship
+      - run: npm ci --ignore-scripts
+      - run: npm run dist -w packages/core
+      - name: Attach the archive and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.core-tag }}
+        run: gh release upload "$TAG" packages/core/dist/*.tar.gz packages/core/dist/SHA256SUMS --clobber
+      - name: Publish to GitHub Packages
+        if: vars.NPM_PUBLISH == 'true'
+        run: npm publish -w packages/core # zizmor: ignore[use-trusted-publishing] GitHub Packages has no trusted publishing
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+  docusaurus:
+    needs: release-please
+    if: needs.release-please.outputs.docusaurus == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.docusaurus-tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+      - run: npm ci --ignore-scripts
+      # prepack builds core, copies its lib/ into the package (#7) and compiles the plugin
+      - run: npm run dist -w packages/docusaurus
+      - name: Attach the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.docusaurus-tag }}
+        run: gh release upload "$TAG" packages/docusaurus/dist/*.tgz --clobber
+      - name: Publish to GitHub Packages
+        if: vars.NPM_PUBLISH == 'true'
+        run: npm publish -w packages/docusaurus # zizmor: ignore[use-trusted-publishing] GitHub Packages has no trusted publishing
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}

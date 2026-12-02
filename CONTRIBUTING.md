@@ -1,0 +1,63 @@
+# Contributing
+
+Bugs, ideas and questions: open an issue with the matching form. A vulnerability goes privately through the [security policy](https://github.com/LandinHaus/.github/blob/main/SECURITY.md), never into an issue.
+
+## Pull requests
+
+1. Branch `<type>/<issue>-<slug>` from `main`, the default branch and the only long-lived one.
+2. Run the [checks](#checks): at least `npm run lint`, `npm test` and `npm run test:browser`.
+3. Title the pull request in [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) form, with the component as scope: `feat(core): ...`, `fix(docusaurus): ...`. `feat` raises the minor version, `fix` the patch version, `!` after the type and optional scope, as in `feat(core)!: ...`, marks a breaking change.
+4. Fill in every section of the pull request template, with `Closes #<issue>`.
+5. Sign your commits (SSH or GPG key).
+
+Pull requests are squash-merged with their title, so history stays linear, and release-please builds each component's version and changelog from it.
+
+A data format change updates the schema, the check, the example and the tests in one pull request.
+
+A contribution is licensed under the repository's license ([MIT](LICENSE)). There is no contributor license agreement (CLA).
+
+## Checks
+
+The commands run in the dev container (`.devcontainer/`, Playwright image):
+
+```sh
+devcontainer up --docker-path podman --workspace-folder .
+devcontainer exec --docker-path podman --workspace-folder . npm run lint
+```
+
+Every command of the table runs the same way, after `devcontainer exec`:
+
+| Command | Runs |
+|---|---|
+| `npm run lint` | Biome, no em dash or emoji, the same image in CI and the dev container, strict TypeScript build of core and the Docusaurus plugin, tsc type check of the site |
+| `npm test` | unit tests of every component and the site scripts, with coverage floors (core: `packages/core/package.json`) |
+| `npm run test:browser` | browser tests: docs site, core example, Docusaurus example |
+| `npm run docs` | docs site (Docusaurus) into `site/build/` |
+| `npm run dist` | release archives |
+
+Audit exceptions (advisories without a fix) are in `scripts/audit.mjs`.
+
+Optional: a pre-push hook runs `npm run lint` in the dev container (start it first) before each push. Enable it with `git config core.hooksPath .githooks`. CI stays the gate.
+
+## Merge queue
+
+A merge queue can be enabled only after every required check reports on `merge_group`.
+
+## Releases and Pages
+
+Every merge to `main` deploys the `next` edition. A release happens when the maintainer merges the release pull request by hand; no workflow merges it.
+
+- **Release pull request:** `release.yml` runs release-please on every push to `main` with the org's release GitHub App token, so its pull request starts the required checks without anyone approving the runs. release-please keeps one release pull request open and updates it.
+- **Release:** merging the release pull request tags each changed component (`<component>-vX.Y.Z`) and creates its GitHub Release. The archives and packages are built and published from those tags by `release.yml`, never from a push to `main`. `npm run dist` in `ci.yml` builds without publishing.
+- **Package checks:** before the npm packages are published, check the packed tarballs with publint 0.3.12 and Are The Types Wrong 0.18.5 (0.18.2 crashes on them). Core is ESM only and `lib/buildguide-check.mjs` is its only typed import; its other files are browser scripts. publint still warns on the plugin's `core/vendor/libavoid/index.js`, the browser copy of core.
+
+  ```sh
+  rm -rf dist/tarballs && mkdir -p dist/tarballs && npm pack -w packages/core -w packages/docusaurus --pack-destination dist/tarballs
+  npx publint@0.3.12 run --pack false dist/tarballs/landinhaus-buildguide-*.tgz
+  npx publint@0.3.12 run --pack false dist/tarballs/landinhaus-docusaurus-plugin-buildguide-*.tgz
+  npx @arethetypeswrong/cli@0.18.5 dist/tarballs/landinhaus-buildguide-*.tgz --profile esm-only --entrypoints ./lib/buildguide-check.mjs
+  npx @arethetypeswrong/cli@0.18.5 dist/tarballs/landinhaus-docusaurus-plugin-buildguide-*.tgz
+  ```
+
+- **Pages:** `pages.yml` builds one site and deploys it in one deployment, on a push to `main`, when a release is published and on manual dispatch. The root of https://landinhaus.github.io/buildguide/ is the latest release of the repository, built from its tag. `/next/` is `main`. Without a release the root redirects to `/next/`; `site/scripts/edition.mts` handles the editions.
+- **Browser storage:** both editions are on one origin and share `localStorage`. The build of `/next/` runs with `BUILDGUIDE_EDITION=next`, which `site/scripts/edition.mts` turns into the suffix `-next` on every guide's `storage` key. The root keeps the keys of the guide data, so saved ticks stay. The docs site has no service worker and no other browser data, apart from Docusaurus' color mode choice (`theme`) and the host tab choice on the examples page (`docusaurus.tab.host`), both in `localStorage` and shared by both editions. A service worker for `/next/` would need the scope `/next/` and a cache name with the same suffix.

@@ -1,0 +1,40 @@
+{
+  "name": "@landinhaus/buildguide",
+  "version": "0.2.7",
+  "description": "Interactive build guides for hardware: BOM checklist, wiring and tubing boards from one JSON file",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LandinHaus/buildguide.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "type": "module",
+  "bin": {
+    "buildguide-check": "lib/buildguide-check.mjs"
+  },
+  "files": [
+    "lib",
+    "schema",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test --enable-source-maps --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
+    "test:browser": "npm run build && playwright test",
+    "serve": "npm run build && node tests/serve.mjs 8080",
+    "dist": "npm run build && node scripts/dist.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@joint/core": "4.3.4",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.10",
+    "ajv": "8.20.0",
+    "typescript": "7.0.2"
+  }
+}

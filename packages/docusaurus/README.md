@@ -1,0 +1,95 @@
+# BuildGuide for Docusaurus
+
+<!-- --8<-- [start:about] -->
+Docusaurus 3 plugin: validates and checks the guide data at build time, serves the core browser files and provides the `<BuildGuide />` component for a BOM checklist, text steps or a wiring or tubing board. Your pages, notices and navigation stay your own.
+<!-- --8<-- [end:about] -->
+
+<!-- --8<-- [start:docs] -->
+## Use
+
+<!-- --8<-- [start:release] -->
+1. Install the package from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a `docusaurus-v*` [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
+   <!-- --8<-- [end:release] -->
+
+   Earlier versions are also on GitHub Packages, which asks for a token with the `read:packages` scope even for public packages. In the site's `.npmrc`:
+
+   ```ini
+   @landinhaus:registry=https://npm.pkg.github.com
+   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+   ```
+
+   ```sh
+   npm install @landinhaus/docusaurus-plugin-buildguide
+   ```
+
+<!-- --8<-- [start:snippet] -->
+2. Add the plugin to `docusaurus.config.js`:
+
+   ```js
+   plugins: [['@landinhaus/docusaurus-plugin-buildguide', { data: 'guide.json' }]],
+   ```
+   <!-- --8<-- [end:snippet] -->
+
+   | Option | Meaning | Default |
+   |---|---|---|
+   | `data` | guide data (JSON, core data format), relative to the site folder | required |
+   | `guides` | more guides on the same site, `id: path` (letters, digits, `-` and `_`), each in the core data format | none |
+   | `assets` | folder of BOM images below `baseUrl` | `assets/` |
+
+3. Use the component in any page, as often as you like on one page. The page has its own title (Docusaurus prints it) and notices (admonitions):
+
+   ```mdx
+   ---
+   title: Wiring
+   ---
+
+   import BuildGuide from '@theme/BuildGuide';
+
+   :::warning[Safety]
+   Work with the supply unplugged.
+   :::
+
+   <BuildGuide view="board" board="wiring" />
+   <BuildGuide view="bom" />
+   ```
+
+   | Prop | Meaning |
+   |---|---|
+   | `view` | `bom`, `steps`, `board`, or `guide` (the BOM, the steps and all boards behind tabs) |
+   | `board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys to show, in that order |
+   | `guide` | an id from `guides`; without it the component shows the guide of `data` |
+
+   One site can hold several guides: `<BuildGuide guide="second" view="board" board="wiring" />`. A page can use several guides.
+
+## Build checks
+
+The build validates the data of every guide against the JSON schema, then runs the core cross-reference check, and stops on a problem. The message names the data file and, one line per problem, the key (`/bom/items/0/quantity: must NOT have additional properties`).
+
+The build also stops when two guides (`data` included) have the same `storage` key: `localStorage` is per origin, so guides with the same key tick each other's connections.
+
+A wrong prop does not stop the build. The page shows it:
+
+| Prop | Shown in the page |
+|---|---|
+| an unknown view or board key | `Unknown guide component` |
+| an id that is not in `guides` | `Guide data unavailable.` (the file is not found; the build does not see the id) |
+
+## What a page loads
+
+The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
+
+## Texts and theme
+
+- A component takes German texts from core when the page's `lang` (the site's locale) is German. A guide in another language sets `strings` in its data ([Texts and language](https://landinhaus.github.io/buildguide/reference/#texts-and-language)).
+- The component takes its own two texts from `strings` too: `noScript` (shown without JavaScript, default `This guide needs JavaScript.`) and `unavailable` (shown when the data does not load).
+- The theme follows Docusaurus's color mode ([Theming](https://landinhaus.github.io/buildguide/theming/)).
+
+<!-- --8<-- [end:docs] -->
+
+## Development
+
+From the repository root, in the dev container: `npm test` (plugin tests), `npm run build -w packages/docusaurus` (example site in `example/build/`, the example pages under `/example/`), `npm run start -w packages/docusaurus` (dev server on port 8080) and `npm run test:browser` (the core browser tests, also against the example build). `npm run dist -w packages/docusaurus` writes the .tgz to `dist/`. Builds, tests and `npm pack` first run `npm run compile`: it builds core, copies its `lib/` into `core/` (git-ignored), so the package ships core at its own tag (#7), and compiles the plugin's TypeScript into `lib/`.
+
+## Licenses
+
+MIT (`LICENSE`). The package bundles core with its vendored JointJS (MPL-2.0) and libavoid-js (LGPL-2.1-or-later), see `core/vendor/README.txt` in the package.

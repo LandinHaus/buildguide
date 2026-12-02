@@ -1,0 +1,12 @@
+{
+  "name": "BuildGuide",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "runArgs": ["--userns=keep-id"],
+  "containerUser": "ubuntu",
+  "remoteUser": "ubuntu",
+  "updateRemoteUserUID": false,
+  "forwardPorts": [8080],
+  "postCreateCommand": "npm ci"
+}

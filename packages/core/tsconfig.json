@@ -1,0 +1,5 @@
+{
+  // tsc -b builds both parts into lib/: the check CLI for Node and the classic browser scripts
+  "files": [],
+  "references": [{ "path": "./tsconfig.check.json" }, { "path": "./tsconfig.browser.json" }]
+}

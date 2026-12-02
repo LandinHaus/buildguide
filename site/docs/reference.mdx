@@ -1,0 +1,198 @@
+# Reference
+
+The surface a site may style or test against. Anything not listed here can change in any release. Texts quoted on this page are the English defaults, which [`strings`](#texts-and-language) replaces. A browser test for your own pages: [Testing your site](testing.mdx). The files a service worker caches: [Offline use](offline.mdx).
+
+## Markup
+
+### Attributes you write
+
+| Name | Meaning |
+|---|---|
+| `data-buildguide` | on the element to fill: `bom`, `steps`, `board` or `guide` |
+| `data-board` | the board key, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys (so no key with a space) to show as tabs, in that order, empty for the BOM, the steps and every board |
+| `data-src` | URL of the guide data; components with the same URL share one request |
+| `data-assets` | folder of BOM images, relative to the page |
+| `#guide-data` | an element holding the guide data as JSON (`<script type="application/json">`, or any element with that id), used by components without `data-src`; its `data-assets` is the default for them |
+| `data-ag-scheme` | `dark` forces the dark tokens and board filter, `light` opts out of the browser's dark preference (it wins over `dark`), `auto` follows the host's scheme when it has a signal and otherwise the browser; set on the component or an ancestor, see [Light and dark](theming.mdx#light-and-dark) |
+
+### What a component renders
+
+| Name | Meaning |
+|---|---|
+| `.ag-guide` | the root of a mounted component |
+| `.ag-*` | the component classes inside it |
+| `.ag-tabbed`, `.ag-tabs`, `role=tab`, `role=tabpanel` | the root of a `guide` component (it carries `.ag-guide` too), its tab list, its tabs and its one panel; the panel is a mounted BOM, steps or board component, see [Tabs](#tabs) |
+| `data-step`, `data-wire`, `data-conn`, `data-connection` | step buttons, connection rows and board connections, see [Ticked connections](#ticked-connections) |
+| `data-zoom`, `.ag-zoom`, `.ag-zoom-dialog` | the button around a BOM image and the modal `<dialog>` it opens in the body, see [Image zoom](#image-zoom) |
+| `.ag-print-list` | on a board: the table of every connection grouped by step (`.ag-group` rows hold the step titles), hidden on screen and shown in print instead of `.ag-wire-list` |
+| `data-role` | `scope`, `search`, `filter`, `import-file`, see [BOM filter](#bom-filter) |
+| `data-level` | on a step note (`.ag-step-note`): `note`, `caution` or `warning` for a note given as `{level, text}`, empty for a plain string note; the level word is a `<strong>` in the note's text, see [Note levels](theming.mdx#note-levels) |
+| `data-complete` | set by the component on its `.ag-guide` root while every item of the BOM, the steps or a board is ticked, see [Completion](#completion) |
+
+#### Tabs
+
+The tabs of a `guide` component load `buildguide-tabs.js` from the folder of `buildguide.js`, requested together with the data. When it does not load, the element says `Guide tabs did not load.` and the next mount tries again.
+
+#### Ticked connections
+
+A ticked connection's drawing shows `✓ <number>` in a tinted pill (a diode has no pill: its name label carries the check mark) and its accessible name ends with `; checked`.
+
+#### Image zoom
+
+`data-zoom` holds the item `id`. The button is named `Enlarge image: ` and the item's `imageAlt` or part name. The dialog holds the image, the `imageAlt` text below it and a Close button.
+
+- Escape, Close or a click on the backdrop closes the dialog and the focus returns to the image. If a render hid the image's row, the focus goes to the filter.
+- The dialog carries `.ag-guide`, the component's computed `--ag-*` values and its `color-scheme`, so it looks like the component, token overrides included.
+
+#### BOM filter
+
+`data-role="filter"` is the BOM's `All / Missing / Done` select next to the search. It composes with the search text.
+
+- A group header reads `<group> · <ticked> / <size>` for the whole group.
+- The empty state reads `No matching components. Filter: <value>.` while a filter other than `All` is on.
+- A tick that the filter hides moves the focus to the select.
+
+#### Completion
+
+While `data-complete` is set, the head reads `All parts checked`, `All steps checked` or `All connections checked` and the status line announces it once. The head's `<progress>` (inside `.ag-progress`, named `parts checked`, `steps checked` or `connections checked`) is filled with `--ag-done`.
+
+### Actions
+
+Buttons carry `data-action`:
+
+| Value | Button |
+|---|---|
+| `fullscreen`, `zoom-in`, `zoom-out`, `zoom-fit` | the Fullscreen, **+**, **−** and Fit buttons of a board |
+| `prev-wire`, `next-wire` | the previous and next connection buttons |
+| `export` | Export CSV |
+| `print` | Print |
+| `export-progress`, `import-progress`, `reset-progress` | the progress buttons |
+| `undo-progress` | Undo, in the status line after a reset or import |
+
+The CSV of a BOM holds what the search and filter show. The CSV of a board holds every connection of every step with the columns `No`, `From`, `To`, `Color`, `Cable`, `Size`, `Done`, in `<board key>.csv`. The last column `Done` holds `Yes` or `No`, and a cell that starts with a formula character gets a leading `'`.
+
+The four progress actions load `buildguide-progress.js` from the folder of `buildguide.js` on first use. When it does not load, the status line says so and the next click tries again.
+
+### Custom properties
+
+| Name | Meaning |
+|---|---|
+| `--ag-font`, `--ag-text-small` | font family (default the system sans-serif stack) and the smallest font size (default `11px`) of the component, the board drawing included, see [Font and size](theming.mdx#font-and-size) |
+| `--ag-board-filter` | filter applied to the board drawing |
+| `--ag-board-terminal`, `--ag-board-terminal-bg`, `--ag-board-terminal-ink`, `--ag-board-outline` | ring, fill and name of the selected connection's terminals and the outline of the selected connection in the board drawing, single colors that the board filter darkens, see [Board selection](theming.mdx#board-selection) |
+| `--ag-board-ratio` | set by the component on a board's `.ag-guide`: the board size from the guide data as `<width> / <height>` (`1360 / 860`), a valid `aspect-ratio` value, see [Board size](theming.mdx#board-size) |
+| `--ag-done-opacity`, `--ag-done-decoration` | opacity (default `1`; applies to a done BOM cell or wire button and its contents, the checkbox in the BOM cell included) and `text-decoration` (default `none`) of a ticked BOM, step or wire row's text, see [Done state](theming.mdx#done-state) |
+
+The [`--ag-*` tokens](theming.mdx#tokens) are stable too.
+
+## Position and storage
+
+| Name | Format |
+|---|---|
+| Hash pair | `<board key>=<step>/<no>`, one per board, joined with `&`: `#wiring=B/4&tubing=3`. `<step>` and `<no>` are percent-encoded; the number is left out for a step with one connection. A fragment without `=` is an anchor and leaves every board where it is. |
+| Tab pair | `guide=<key>`, for the shown tab of a `guide` component, `bom` for the BOM and `steps` for the steps: `#guide=wiring&wiring=B/4`. It sits next to the board pairs. |
+| Tick key | `<prefix>-<no>:<a>:<b>` for a connection, `bom-<id>:<part>` for a BOM item, `step-<id>` for a text step |
+| Storage key | the `storage` of the guide data: one `localStorage` key holding an object of `true` and `false` values. `localStorage` is per origin, so give each guide on an origin its own key, see [`storage`](data-format.mdx#what-the-keys-do) |
+
+A change to a tick key or to the storage key drops the ticks people saved.
+
+A board changes the hash with `history.pushState`, so it fires no `hashchange` and no `popstate` (Material's instant navigation swaps the page on a `popstate`); boards follow `popstate`. Use each board once per page, also across a `guide` component and standalone boards. A foreign fragment stays in the hash and is scrolled to when the components mount.
+
+### Tabs and the hash
+
+A `guide` component mounts the shown tab only: a board is drawn when its tab is shown, never in a hidden box, and a tab that is left releases its drawing, search text and filter. Ticks and each board's position (its hash pair) stay.
+
+When the hash is read (on load, `hashchange`, `popstate`), the first rule that applies picks the tab:
+
+1. The tab pair names the tab.
+2. A board pair that changed (on load: the first) opens its board's tab.
+3. An anchor or a pair of the shown board leaves the tab as it is.
+4. A hash with none of these shows the first tab.
+
+Printing prints the shown component, without the tabs. A board whose key is `guide` or `bom`, or `steps` in a guide with steps, is not usable in a `guide` component.
+
+## Script
+
+| Call | Meaning |
+|---|---|
+| `BuildGuide.mount(root, data, {view, board, assets, lang, strings})` | renders one component into `root` and returns the function that removes it again (listeners, drawing, markup), also while the tabs of a `guide` still load. An unknown view, board, or key in the `board` list of a `guide` shows `Unknown guide component`. `lang` picks the language instead of the nearest `lang` attribute and `strings` replaces texts by key, see [Texts and language](#texts-and-language). |
+| `BuildGuide.scan()` | mounts the components that are not mounted yet and unmounts those that left the document. The script runs it at load, when it is evaluated again, and on each emission of Material's `document$`. |
+
+| Event on `document` | Meaning |
+|---|---|
+| `buildguide-progress` | the saved progress was imported, reset or restored by Undo: `detail: {storage, saved, before}`. Every mounted component takes the new object and adds the ticks it held to `before`. |
+
+## Texts and language
+
+Every text a component shows or speaks (labels, accessible names, messages, CSV and print columns) comes from one table of keys with English defaults.
+
+### German
+
+German ships as `buildguide-de.js` next to `buildguide.js`: a component in German shows its texts, with no `strings` needed.
+
+- A component is in German when the nearest `lang` attribute (its own element, an ancestor or `<html>`) is `de` or starts with `de-`. Any other language shows the English texts.
+- The `lang` mount option (`'de'`, or `'en'` for English inside a German page) wins over the attribute. It also sets the element's `lang` attribute, so screen readers read the texts in that language.
+- For a `data-buildguide` element the file loads together with the data; `BuildGuide.mount` and the Docusaurus component load it before they draw. Either way the component never shows English first.
+- A key the file lacks keeps its English text, and a file that does not load leaves the English texts and the element's `lang` as it is.
+
+### Your own texts
+
+`strings` replaces the texts of the keys it names. The sources apply in this order, the later winning:
+
+1. the shipped language's texts
+2. the `strings` mount option
+3. the guide's `strings`
+4. a board's `strings` (for that board only, for words such as `from`, `to` and `cable` that differ between a wiring and a tubing board)
+
+Rules for a text:
+
+- The schema and the build of the Docusaurus plugin reject an unknown key, `Strings` in `buildguide-check.d.mts` types them.
+- `{name}` in a text is filled in by the component: keep the placeholders of the English text.
+- A text is shown as text, never as markup.
+- Set `lang` on the component's element or on the page to the guide's language, so screen readers read the texts in it. The dialog of an enlarged image takes it over. A guide in English on a German page sets `lang="en"` on its element.
+
+Two texts are set another way:
+
+- `Guide data unavailable.` shows when the data itself does not load, so the guide's data cannot change it. The shipped German file can.
+- With the Docusaurus plugin, that text and `noScript` (the text shown without JavaScript, default `This guide needs JavaScript.`) come from the guide's `strings` at build time, see [Docusaurus](docusaurus.mdx). The shipped German file does not reach these two, so a German guide sets them in its `strings`.
+
+A guide in another language, or German with texts of its own:
+
+```json
+{ "storage": "my-guide", "strings": { "bom": "Stückliste", "print": "Drucken", "checked": "{n} / {m} abgehakt" }, "bom": { "items": [] } }
+```
+
+The keys and their English texts:
+
+```ts
+--8<-- "packages/core/src/buildguide.ts:strings"
+```
+
+## Check CLI
+
+```sh
+npx buildguide-check guide.json [more.json ...]
+# or, from a release archive
+node assets/buildguide-<version>/buildguide-check.mjs guide.json
+```
+
+It prints one line per problem and exits 1, or 2 without a file. `check(data)` from `buildguide-check.mjs` returns the list of problems. It checks what the schema cannot:
+
+- unique ids, numbers and terminal names
+- ends that name an existing part and terminal
+- defined colors
+- diodes with both ends on one part
+- the per-terminal limit
+- a board `title`
+- tick prefixes that are unique across boards and not `bom`
+
+## Types
+
+The npm package ships TypeScript declarations next to the scripts:
+
+- `buildguide-check.d.mts` types `check(data)` and the guide data (`Guide`, `Board`, `Connection` and the rest).
+- `buildguide.d.ts` declares `window.BuildGuide`, the mount options and the `buildguide-progress` event on `document` as globals.
+
+## Plugins
+
+Options and markup of the [Docusaurus](docusaurus.mdx) plugin are on its getting started page.

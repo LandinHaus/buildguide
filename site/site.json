@@ -1,0 +1,7 @@
+{
+  "title": "BuildGuide",
+  "description": "Interactive build guides from one data file, with the Docusaurus plugin and the core browser library.",
+  "url": "https://landinhaus.github.io",
+  "baseUrl": "/buildguide/",
+  "repo": "LandinHaus/buildguide"
+}
