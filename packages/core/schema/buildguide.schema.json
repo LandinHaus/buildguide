@@ -143,7 +143,19 @@
   },
   "additionalProperties": false,
   "$defs": {
-    "matrix": { "type": "array", "items": { "type": "number" }, "minItems": 16, "maxItems": 16, "description": "4x4 transform, column-major, millimeters" },
+    "matrix": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "description": "4x4 transform, column-major, millimeters: a rotation and a translation, no scale, shear or mirror (the check tests the axes), bottom row 0 0 0 1, each within 0.001",
+      "items": { "type": "number" },
+      "prefixItems": [
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": -0.001, "maximum": 0.001 },
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": -0.001, "maximum": 0.001 },
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": -0.001, "maximum": 0.001 },
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": 0.999, "maximum": 1.001 }
+      ]
+    },
     "strings": {
       "type": "object",
       "propertyNames": { "enum": ["saved", "notSaved", "exportProgress", "importProgress", "progressFile", "resetProgress", "undo", "imported", "importedNotSaved", "notProgress", "tooLarge", "reset", "resetNotSaved", "restored", "restoredNotSaved", "toolsFailed", "checked", "allChecked", "whatChecked", "parts", "steps", "connections", "print", "exportCsv", "exportFailed", "bom", "find", "search", "showParts", "all", "missing", "done", "noMatch", "filter", "qty", "component", "specification", "quantity", "group", "components", "link", "enlarge", "image", "close", "zoomFailed", "stepsTitle", "usesParts", "note", "caution", "warning", "stepsOf", "fullscreen", "exitFullscreen", "zoomOut", "zoomIn", "fit", "show", "visible", "thisStep", "selectedConnection", "allConnections", "from", "to", "cable", "ringEnd", "plainEnd", "markChecked", "isChecked", "loading", "previous", "nextStep", "nextConnection", "lastConnection", "inStep", "allOf", "connection", "boardLabel", "connectionLabel", "ringAt", "checkedLabel", "noRenderer", "noRouter", "number", "color", "size", "yes", "no", "byStep", "stepOf", "playStep", "playAll", "stop", "views", "fasteners", "loadingView", "noViewer", "viewerLabel", "guide", "tabsFailed", "unknown", "unavailable", "noScript"] },

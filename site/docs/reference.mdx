@@ -100,6 +100,7 @@ The [`--ag-*` tokens](theming.mdx#tokens) are stable too.
 | Name | Format |
 |---|---|
 | Hash pair | `<board key>=<step>/<no>`, one per board, joined with `&`: `#wiring=B/4&tubing=3`. `<step>` and `<no>` are percent-encoded; the number is left out for a step with one connection. A fragment without `=` is an anchor and leaves every board where it is. |
+| Assembly pair | `assembly=<step>`, `<step>` percent-encoded, is reserved for the step of an assembly: no component writes or reads it yet, and the check rejects a board key `assembly` so that no board pair takes it. |
 | Tab pair | `guide=<key>`, for the shown tab of a `guide` component, `bom` for the BOM and `steps` for the steps: `#guide=wiring&wiring=B/4`. It sits next to the board pairs. |
 | Tick key | `<prefix>-<no>:<a>:<b>` for a connection, `bom-<id>:<part>` for a BOM item, `step-<id>` for a text step, `asm-<id>` for an assembly step |
 | Storage key | the `storage` of the guide data: one `localStorage` key holding an object of `true` and `false` values. `localStorage` is per origin, so give each guide on an origin its own key, see [`storage`](data-format.mdx#what-the-keys-do) |
@@ -195,7 +196,8 @@ It prints one line per problem and exits 1, or 2 without a file. `check(data)` f
 - the per-terminal limit
 - a board `title`
 - tick prefixes that are unique across boards and not `bom`, `step` or `asm` (taken by the BOM, the text steps and the assembly)
-- in an assembly: the steps, models and host parts that parts and fasteners name
+- board keys other than `assembly` (reserved for the [assembly pair](#position-and-storage)), and other than `steps` in a guide with steps
+- in an assembly: the steps, models and host parts that parts and fasteners name, and placement matrices that only turn and move (no scale, shear or mirror, within 0.001)
 
 ## Types
 

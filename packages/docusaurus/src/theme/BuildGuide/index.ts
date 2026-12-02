@@ -57,12 +57,13 @@ export default function BuildGuide({ view, board, guide }: Props): React.ReactEl
     if (document.documentElement.lang.toLowerCase().split('-')[0] === 'de') preload(`${url}buildguide-de.js`);
     let unmount: (() => void) | undefined;
     let gone = false;
-    // the assembly's model paths are relative to the data file
+    // the assembly's model paths are relative to the data file; the plugin publishes a named guide's models in guides/<id>/
     const file = guide ? `${url}guides/${encodeURIComponent(guide)}.json` : `${src}`;
+    const models = guide ? `${url}guides/${encodeURIComponent(guide)}/` : file;
     Promise.all([loadCore(`${url}buildguide.js`), loadData(file)])
       .then(([B, D]) => {
         // the component may be gone before core has loaded (navigation, StrictMode)
-        if (!gone && root.current) unmount = B.mount(root.current, D, { view, board, assets, models: file });
+        if (!gone && root.current) unmount = B.mount(root.current, D, { view, board, assets, models });
       })
       .catch(() => {
         // not after the effect ran again for another guide: that request owns the root now

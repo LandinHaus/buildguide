@@ -137,6 +137,32 @@ test('the assembly models are copied next to guide.json, as they are next to the
   ]);
 });
 
+// the example's assembly in a guide file of its own folder, under its own storage key
+const assemblyGuide = (storage, models) => {
+  const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
+  return guideFile({ storage, assembly: { ...assembly, models: { ...assembly.models, ...models } } });
+};
+
+test('guides: each named guide publishes its models in guides/<id>/, so the same model path in two folders gives two files', async () => {
+  const [a, b] = [assemblyGuide('a'), assemblyGuide('b')];
+  const plugin = site(example, { guides: { a, b } });
+  await plugin.loadContent();
+  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
+  const base = plugins[0].patterns.filter((p) => p.to.endsWith('/models/base.stl')).map((p) => [p.from, p.to]);
+  assert.deepEqual(base, [
+    [new URL('../../core/example/models/base.stl', import.meta.url).pathname, 'assets/buildguide/models/base.stl'],
+    [join(a, '../models/base.stl'), 'assets/buildguide/guides/a/models/base.stl'],
+    [join(b, '../models/base.stl'), 'assets/buildguide/guides/b/models/base.stl'],
+  ]);
+});
+
+test('guides: a model of the data that lands on a named guide\'s model fails the build with both files', async () => {
+  const data = assemblyGuide('data', { base: 'guides/a/models/base.stl' }), a = assemblyGuide('a');
+  const plugin = site(data, { guides: { a } });
+  await plugin.loadContent();
+  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model as assets/buildguide/guides/a/models/base.stl: rename one of the model paths` });
+});
+
 test('without guides the build writes guide.json only', () => {
   const { plugins } = site(example).configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
   assert.equal(plugins[0].patterns.length, 2);

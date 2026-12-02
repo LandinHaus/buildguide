@@ -3,7 +3,8 @@
 window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, data, {models, three, step}) => {
   const T = await import(three) as typeof import('three');
   // a model path is relative to the data file; guide data comes from anyone, so a model never loads from another site
-  const files: Record<string, Promise<import('three').BufferGeometry>> = {};
+  // without a prototype: a model key such as constructor names no inherited member
+  const files: Record<string, Promise<import('three').BufferGeometry>> = Object.create(null);
   const geometry = (key: string) => files[key] ||= (async () => {
     const url = new URL(data.models[key] as string, models);
     if (url.origin !== location.origin) throw new Error(`model ${key} is not on this site`);

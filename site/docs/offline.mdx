@@ -28,7 +28,7 @@ The URLs are the ones the page requests, built from the URL of `buildguide.js` (
 | [Plain HTML](core.mdx) | where you unpacked the archive, for example `assets/buildguide-<version>/` | the guide data (`data-src`), the page itself |
 | [Docusaurus](docusaurus.mdx) | `<baseUrl>assets/buildguide/` | `guide.json` in the same folder (the guide data) and `guides/<id>.json` for each guide of the `guides` option that a page uses, every page that holds a component and the site's own bundles |
 
-BOM images are fetched from the folder of `data-assets` (the `assets` option of the plugins) under the file name in each item's `image`. An assembly fetches every file of `assembly.models`, relative to the guide data (`data-models` sets another base, see [Reference](reference.mdx#attributes-you-write)); the Docusaurus plugin copies them next to `guide.json`. The license files shipped with the libraries are not fetched. To see the exact list for a page, open it and run this in the browser console:
+BOM images are fetched from the folder of `data-assets` (the `assets` option of the plugins) under the file name in each item's `image`. An assembly fetches every file of `assembly.models`, relative to the guide data (`data-models` sets another base, see [Reference](reference.mdx#attributes-you-write)); the Docusaurus plugin copies them next to `guide.json`, and those of a guide of its `guides` option into `guides/<id>/`. The license files shipped with the libraries are not fetched. To see the exact list for a page, open it and run this in the browser console:
 
 ```js
 [location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)]

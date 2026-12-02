@@ -2160,6 +2160,21 @@ test('assembly: play all names its state in the label only, without aria-pressed
   await expect(all).not.toHaveAttribute('aria-pressed');
 });
 
+test('assembly: model keys that name members of every object, constructor and toString, load their models', async ({ page }) => {
+  const renamed = { base: 'constructor', bolt: 'toString' };
+  await page.route('**/guide.json', async route => {
+    const response = await route.fetch(), guide = await response.json(), a = guide.assembly;
+    a.models = Object.fromEntries(Object.entries(a.models).map(([key, path]) => [renamed[key] ?? key, path]));
+    for (const p of [...a.parts, ...a.fasteners]) p.model = renamed[p.model] ?? p.model;
+    await route.fulfill({ response, json: guide });
+  });
+  const models = [];
+  page.on('request', r => r.url().endsWith('.stl') && models.push(new URL(r.url()).pathname.split('/').pop()));
+  await page.goto(url('assembly'));
+  await drawn(asmOf(page));
+  expect(models.sort((a, b) => a.localeCompare(b))).toEqual(['base.stl', 'block.stl', 'bolt.stl', 'lid.stl']);
+});
+
 test('assembly: a step tick is stored in the guide storage with the other ticks', async ({ page }) => {
   await page.goto(url('assembly'));
   const asm = asmOf(page);

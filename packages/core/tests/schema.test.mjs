@@ -80,3 +80,15 @@ test('the schema keeps an assembly model below the data folder, also against a p
     assert.deepEqual(validate.errors.map(e => e.instancePath), ['/assembly/models/x'], path);
   }
 });
+
+test('the schema takes a placement with the bottom row 0 0 0 1 and rejects another row or a value that is not a number', () => {
+  const guide = read('../example/guide.json'), part = guide.assembly.parts[1];
+  part.matrix = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1.0004];
+  assert.equal(validate(guide), true, JSON.stringify(validate.errors));
+  for (const [i, value] of [[3, .1], [11, -.01], [15, 2], [0, '1']]) {
+    const copy = structuredClone(guide);
+    copy.assembly.parts[1].matrix[i] = value;
+    assert.equal(validate(copy), false, `${i}: ${value}`);
+    assert.deepEqual([...new Set(validate.errors.map(e => e.instancePath))], [`/assembly/parts/1/matrix/${i}`]);
+  }
+});

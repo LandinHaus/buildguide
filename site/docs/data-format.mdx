@@ -74,9 +74,9 @@ A step's `note` is plain text, shown with the step above its connection list. It
 
 `assembly` drives `<div data-buildguide="assembly"></div>`: a 3D view that moves each step's parts into place, then their fasteners along their own axes. Units are millimeters, Z points up. It holds:
 
-- `models`: binary STL files by key, as paths relative to the data file and below its folder (the check rejects a URL, a path from the root and a `..` segment). The Docusaurus plugin copies them next to the published data.
-- `parts`: each with an `id`, a `title`, a `model` key, a `step` id, an optional `color` (`#rrggbb`), an optional `matrix` (16 numbers, a 4x4 transform in column-major order) and an optional `explode` vector: where the part starts, relative to its place (default 60 mm above).
-- `fasteners`: a `model`, the `host` part (the fasteners move in its step, after it), an optional `kind` for the step's fastener list, an optional `order` within the step, an optional `explode` distance along the fastener's Z axis (default 30 mm) and one `instances` matrix per fastener.
+- `models`: binary STL files by key, as paths relative to the data file and below its folder (the check rejects a URL, a path from the root and a `..` segment). The Docusaurus plugin copies them next to the published data, those of a guide of its `guides` option into `guides/<id>/`.
+- `parts`: each with an `id`, a `title`, a `model` key, a `step` id, an optional `color` (`#rrggbb`), an optional `matrix` (16 numbers, a 4x4 transform in column-major order that only turns and moves the model: the check rejects scale, shear, a mirror and a bottom row other than `0 0 0 1`, allowing 0.001 for rounding, so `0.7071` passes for 45 degrees) and an optional `explode` vector: where the part starts, relative to its place (default 60 mm above).
+- `fasteners`: a `model`, the `host` part (the fasteners move in its step, after it), an optional `kind` for the step's fastener list, an optional `order` within the step, an optional `explode` distance along the fastener's Z axis (default 30 mm) and one `instances` matrix per fastener, with the rules of a part's `matrix`.
 - `steps`: each with an `id`, a `title`, an optional `text` and an optional `note`, as a text step.
 - `views`: optional camera presets with a `title`, an `azimuth` and an `elevation` in degrees and an optional `zoom`; the first is the start view.
 
@@ -95,7 +95,7 @@ Readers step through with the buttons or the step list, play one step or all of 
 | a text step | `step-<id>` |
 | an assembly step | `asm-<id>` |
 
-Prefixes must be unique across boards and not `bom`, `step` or `asm`. A board key `steps` clashes with the steps tab of the combined component and fails the check when the guide has a `steps` object.
+Prefixes must be unique across boards and not `bom`, `step` or `asm`. A board key `steps` clashes with the steps tab of the combined component and fails the check when the guide has a `steps` object. The board key `assembly` is reserved for the hash pair of the assembly's step and fails the check in every guide.
 
 ## Fields
 

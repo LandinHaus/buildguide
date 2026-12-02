@@ -71,7 +71,7 @@ A wrong prop does not stop the build. The page shows it:
 
 ## What a page loads
 
-The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
+The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. The models of an assembly go below the folder of the published data as they sit below the data file, those of a named guide below `guides/<id>/`; a build where two different files would land on one path fails with both data files named. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
 
 ## Texts and theme
 

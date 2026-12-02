@@ -88,6 +88,17 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
       if (isServer) return {};
       // required here, not imported: an rspack build never loads it. Docusaurus types the instance as webpack's, rspack brings its own copy plugin
       const Copy: typeof CopyPlugin = currentBundler.name === 'rspack' ? (currentBundler.instance as unknown as { CopyRspackPlugin: typeof CopyPlugin }).CopyRspackPlugin : require('copy-webpack-plugin');
+      // the assembly's models below the folder of the published data, as below the data file (the check keeps their paths below its folder);
+      // a named guide's in guides/<id>/, so two guides in different folders with the same model path do not land on one file
+      const models = [{ file: data, at: 'assets/buildguide/', name: options.data as string, models: guide?.assembly?.models }, ...named.map((g) => ({ file: g.path, at: `assets/buildguide/guides/${g.id}/`, name: g.file, models: guides[g.id]?.assembly?.models }))]
+        .flatMap(({ file, at, name, models }) => Object.values(models ?? {}).map((model) => ({ from: path.resolve(path.dirname(file), model), to: at + model, name })));
+      // the data's model paths may still reach into guides/<id>/: the copy would keep one file of two without a word
+      const targets = new Map<string, { from: string; name: string }>();
+      for (const m of models) {
+        const seen = targets.get(m.to);
+        if (seen && seen.from !== m.from) throw new Error(`buildguide: ${seen.name} and ${m.name} both publish a model as ${m.to}: rename one of the model paths`);
+        targets.set(m.to, m);
+      }
       // minimized: the vendored files ship unmodified; the declarations and the check's source map are for Node, not the page.
       // context: webpack matches the ignore patterns from it (by default the build's working directory, which need not hold core/); rspack matches them against absolute paths
       return {
@@ -96,9 +107,7 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
           // `from` makes the build watch the data file; the content is the validated data without its whitespace
           { from: data, to: 'assets/buildguide/guide.json', transform: () => JSON.stringify(guide) },
           ...named.map((g) => ({ from: g.path, to: `assets/buildguide/guides/${g.id}.json`, transform: () => JSON.stringify(guides[g.id]) })),
-          // the assembly's models, next to the published data as next to the data file (the check keeps their paths below its folder)
-          ...[{ file: data, at: 'assets/buildguide/', models: guide?.assembly?.models }, ...named.map((g) => ({ file: g.path, at: 'assets/buildguide/guides/', models: guides[g.id]?.assembly?.models }))]
-            .flatMap(({ file, at, models }) => Object.values(models ?? {}).map((model) => ({ from: path.resolve(path.dirname(file), model), to: at + model, toType: 'file' as const, info: { minimized: true } }))),
+          ...[...targets].map(([to, { from }]) => ({ from, to, toType: 'file' as const, info: { minimized: true } })),
         ] })],
       };
     },
