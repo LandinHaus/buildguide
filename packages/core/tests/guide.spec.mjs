@@ -1,5 +1,5 @@
 // Browser checks of the example guide components. Every expectation is derived from example/guide.json.
-// The example pages exist in the core example and the Docusaurus example: /example/{bom,steps,wiring,tubing,all,guide}/.
+// The example pages exist in the core example and the Docusaurus example: /example/{bom,steps,wiring,tubing,assembly,all,guide}/.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
@@ -2059,4 +2059,73 @@ test.describe('without JavaScript', () => {
     await page.goto(url('bom'));
     expect(await page.content()).toContain('This guide needs JavaScript.');
   });
+});
+
+// the 3D assembly: the example page /example/assembly/ mounts it from example/guide.json
+const A = D.assembly;
+const asmOf = page => page.locator('.ag-guide').filter({ has: page.locator('.ag-assembly') });
+const drawn = scope => expect(scope.locator('.ag-asm-canvas')).toHaveAttribute('data-ready', 'true');
+
+test('assembly: mounts the 3D view, requests each model once and steps through', async ({ page }) => {
+  const models = [];
+  page.on('request', r => r.url().endsWith('.stl') && models.push(new URL(r.url()).pathname.split('/').slice(-2).join('/')));
+  await page.goto(url('assembly'));
+  const asm = asmOf(page);
+  await drawn(asm);
+  await expect(asm.locator('canvas')).toHaveAttribute('aria-label', `3D view, step 1: ${A.steps[0].title}. Arrow keys turn, + and - zoom, Home resets the view.`);
+  expect(models.sort((a, b) => a.localeCompare(b))).toEqual(Object.values(A.models).sort((a, b) => a.localeCompare(b)));
+  await expect(asm.locator('.ag-step-list li')).toHaveText(A.steps.map((s, i) => `${i + 1} ${s.title}`));
+  await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 1 of ${A.steps.length}`);
+  await asm.locator('[data-action=asm-next]').click();
+  await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 2 of ${A.steps.length}`);
+  await expect(asm.locator('.ag-step-title')).toHaveText(A.steps[1].title);
+  await expect(asm.locator('.ag-step-parts')).toHaveText('Fasteners: 4 × M3x14');
+  await expect(asm.locator('[data-action=asm-next]')).toBeFocused();
+  await asm.locator('[data-role=asm-2]').click();
+  await expect(asm.locator('.ag-step-list li').nth(2)).toHaveAttribute('aria-current', 'step');
+  await expect(asm.locator('canvas')).toHaveAttribute('aria-label', new RegExp(`step 3: ${A.steps[2].title}`));
+});
+
+test('assembly: arrow keys turn the view and Home brings the first view back', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const canvas = asmOf(page).locator('canvas');
+  await drawn(asmOf(page));
+  await canvas.focus();
+  const first = await canvas.screenshot();
+  await page.keyboard.press('ArrowLeft');
+  expect((await canvas.screenshot()).equals(first)).toBe(false);
+  await page.keyboard.press('Home');
+  expect((await canvas.screenshot()).equals(first)).toBe(true);
+});
+
+test('assembly: a step tick is stored in the guide storage with the other ticks', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const asm = asmOf(page);
+  await asm.locator(`[data-check="asm-${A.steps[0].id}"]`).check();
+  await expect(asm.locator('.ag-progress')).toHaveText(`1 / ${A.steps.length} checked`);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), D.storage)).toEqual({ [`asm-${A.steps[0].id}`]: true });
+  await page.reload();
+  await expect(asmOf(page).locator(`[data-check="asm-${A.steps[0].id}"]`)).toBeChecked();
+});
+
+for (const scheme of ['light', 'dark']) {
+  test(`assembly: no accessibility violations (WCAG 2.2 AA), ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(url('assembly'));
+    await drawn(asmOf(page));
+    const { violations } = await new AxeBuilder({ page }).include('.ag-guide').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+}
+
+test('assembly: a page without one loads neither the 3D view nor three.js', async ({ page }) => {
+  const asked = [];
+  page.on('request', r => {
+    const path = new URL(r.url()).pathname;
+    if (path.endsWith('/buildguide-assembly.js') || path.includes('/vendor/three/') || path.endsWith('.stl')) asked.push(path);
+  });
+  await page.goto(url('steps'));
+  await expect(stepsOf(page)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
 });

@@ -26,7 +26,7 @@ Docs: https://landinhaus.github.io/buildguide/
 
    then `npm install @landinhaus/buildguide` and copy `node_modules/@landinhaus/buildguide/lib/` into the site's assets (versions released before the TypeScript build carry `src/` instead).
 
-2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps or one board (wiring or tubing). Use as many as you like on one page, each board once:
+2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps, one board (wiring or tubing) or the 3D assembly (`data-buildguide="assembly"`; its STL models are paths relative to the data file). Use as many as you like on one page, each board once:
 
    <!-- --8<-- [start:snippet] -->
    ```html

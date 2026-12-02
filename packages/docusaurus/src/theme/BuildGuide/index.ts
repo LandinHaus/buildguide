@@ -1,4 +1,4 @@
-// <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="wiring"/> and <BuildGuide view="guide"/>: one guide component, any number per page.
+// <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="wiring"/>, <BuildGuide view="assembly"/> and <BuildGuide view="guide"/>: one guide component, any number per page.
 // guide="ID" shows a guide of the plugin's guides option. The URLs come from the plugin's <meta name="buildguide">; the data is fetched once per file (guide.json, guides/ID.json).
 // biome-ignore lint/correctness/noUndeclaredDependencies: Docusaurus alias, provided by @docusaurus/core
 import { usePluginData } from '@docusaurus/useGlobalData';
@@ -7,7 +7,7 @@ import React, { useEffect, useRef } from 'react';
 type Core = NonNullable<Window['BuildGuide']>;
 type Guide = Parameters<Core['mount']>[1];
 /** The props of the component: one BuildGuide view of the site's guide, or of the guide `guide` of the plugin's guides option. */
-export interface Props { view: 'bom' | 'steps' | 'board' | 'guide'; board?: string; guide?: string }
+export interface Props { view: 'bom' | 'steps' | 'board' | 'assembly' | 'guide'; board?: string; guide?: string }
 /** The plugin's global data: the messages of the site's guide and of each guide of the guides option, from their strings. */
 interface Messages { noScript?: string; unavailable?: string }
 
@@ -57,10 +57,12 @@ export default function BuildGuide({ view, board, guide }: Props): React.ReactEl
     if (document.documentElement.lang.toLowerCase().split('-')[0] === 'de') preload(`${url}buildguide-de.js`);
     let unmount: (() => void) | undefined;
     let gone = false;
-    Promise.all([loadCore(`${url}buildguide.js`), loadData(guide ? `${url}guides/${encodeURIComponent(guide)}.json` : `${src}`)])
+    // the assembly's model paths are relative to the data file
+    const file = guide ? `${url}guides/${encodeURIComponent(guide)}.json` : `${src}`;
+    Promise.all([loadCore(`${url}buildguide.js`), loadData(file)])
       .then(([B, D]) => {
         // the component may be gone before core has loaded (navigation, StrictMode)
-        if (!gone && root.current) unmount = B.mount(root.current, D, { view, board, assets });
+        if (!gone && root.current) unmount = B.mount(root.current, D, { view, board, assets, models: file });
       })
       .catch(() => {
         // not after the effect ran again for another guide: that request owns the root now

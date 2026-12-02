@@ -47,7 +47,7 @@ Import and reset change every component on the page at once, through a `buildgui
 - an optional `note`: the same string or `{ "level", "text" }` as a [board step's note](#step-notes)
 - `parts`, the ids of the `bom` items the step uses (the check fails on an id the BOM does not have)
 
-The component lists the steps in order with a tick each, the names of their parts, a progress bar and a `Print` button. A board's steps are another thing: they hold connections. The planned 3D assembly view uses the same step shape.
+The component lists the steps in order with a tick each, the names of their parts, a progress bar and a `Print` button. A board's steps are another thing: they hold connections.
 
 ### `boards`: wiring and tubing
 
@@ -70,6 +70,18 @@ A step's `note` is plain text, shown with the step above its connection list. It
 <p className="ag-step-note" data-level="caution"><strong>caution</strong> Seal the threads with PTFE tape, and keep tape out of the ports.</p>
 <p className="ag-step-note" data-level="warning"><strong>warning</strong> Never cut or pull a tube that is under pressure. Vent the supply first.</p>
 
+### `assembly`: the 3D assembly
+
+`assembly` drives `<div data-buildguide="assembly"></div>`: a 3D view that moves each step's parts into place, then their fasteners along their own axes. Units are millimeters, Z points up. It holds:
+
+- `models`: binary STL files by key, as paths relative to the data file and below its folder (the check rejects a URL, a path from the root and a `..` segment). The Docusaurus plugin copies them next to the published data.
+- `parts`: each with an `id`, a `title`, a `model` key, a `step` id, an optional `color` (`#rrggbb`), an optional `matrix` (16 numbers, a 4x4 transform in column-major order) and an optional `explode` vector: where the part starts, relative to its place (default 60 mm above).
+- `fasteners`: a `model`, the `host` part (the fasteners move in its step, after it), an optional `kind` for the step's fastener list, an optional `order` within the step, an optional `explode` distance along the fastener's Z axis (default 30 mm) and one `instances` matrix per fastener.
+- `steps`: each with an `id`, a `title`, an optional `text` and an optional `note`, as a text step.
+- `views`: optional camera presets with a `title`, an `azimuth` and an `elevation` in degrees and an optional `zoom`; the first is the start view.
+
+Readers step through with the buttons or the step list, play one step or all of them, turn the view by dragging or with the arrow keys, zoom with the wheel or `+` and `-`, and go back to the start view with `Home`. With reduced motion set in the system, each step shows its end state at once. three.js ships with core (`vendor/three/`) and loads only on a page with an assembly.
+
 ### `strings`: the texts
 
 `strings` holds the texts of the components in the language of the guide, by key. A board can hold its own `strings` too, for that board only. See [Texts and language](reference.mdx#texts-and-language).
@@ -81,8 +93,9 @@ A step's `note` is plain text, shown with the step above its connection list. It
 | a connection | `<prefix>-<no>:<a>:<b>` (the prefix is the board's `prefix`, default its key) |
 | a BOM item | `bom-<id>:<part>` |
 | a text step | `step-<id>` |
+| an assembly step | `asm-<id>` |
 
-Prefixes must be unique across boards and not `bom` or `step`. A board key `steps` clashes with the steps tab of the combined component and fails the check when the guide has a `steps` object.
+Prefixes must be unique across boards and not `bom`, `step` or `asm`. A board key `steps` clashes with the steps tab of the combined component and fails the check when the guide has a `steps` object.
 
 ## Fields
 
@@ -103,6 +116,10 @@ Paths read from the top of the object. `<key>` stands for a name the author choo
 ### Boards
 
 <!-- generated: schema board -->
+
+### Assembly
+
+<!-- generated: schema assembly -->
 
 ## Example
 

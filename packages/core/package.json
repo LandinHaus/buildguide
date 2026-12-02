@@ -34,6 +34,7 @@
     "@joint/core": "4.3.4",
     "@playwright/test": "1.65.2",
     "@types/node": "26.6.10",
+    "@types/three": "0.187.0",
     "ajv": "8.20.0",
     "typescript": "7.0.2"
   }

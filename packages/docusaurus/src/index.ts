@@ -1,5 +1,5 @@
 // Docusaurus plugin: validates the guide data against the schema and checks it at build time, serves core and the data (guide.json, more guides in guides/<id>.json)
-// at <baseUrl>assets/buildguide/ and provides <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="KEY"/>, <BuildGuide view="guide"/> and <BuildGuide guide="ID" .../> as @theme/BuildGuide. Core is copied into ../core/ by scripts/copy-core.mjs.
+// at <baseUrl>assets/buildguide/ and provides <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="KEY"/>, <BuildGuide view="assembly"/>, <BuildGuide view="guide"/> and <BuildGuide guide="ID" .../> as @theme/BuildGuide. Core is copied into ../core/ by scripts/copy-core.mjs.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -96,6 +96,9 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
           // `from` makes the build watch the data file; the content is the validated data without its whitespace
           { from: data, to: 'assets/buildguide/guide.json', transform: () => JSON.stringify(guide) },
           ...named.map((g) => ({ from: g.path, to: `assets/buildguide/guides/${g.id}.json`, transform: () => JSON.stringify(guides[g.id]) })),
+          // the assembly's models, next to the published data as next to the data file (the check keeps their paths below its folder)
+          ...[{ file: data, at: 'assets/buildguide/', models: guide?.assembly?.models }, ...named.map((g) => ({ file: g.path, at: 'assets/buildguide/guides/', models: guides[g.id]?.assembly?.models }))]
+            .flatMap(({ file, at, models }) => Object.values(models ?? {}).map((model) => ({ from: path.resolve(path.dirname(file), model), to: at + model, toType: 'file' as const, info: { minimized: true } }))),
         ] })],
       };
     },

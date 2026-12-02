@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks a guide's data before it is published: BOM lines, text steps, and every board connection
+// Checks a guide's data before it is published: BOM lines, text steps, every board connection and the assembly's references
 // against its parts, terminals, colors and the board's per-terminal limit.
 // Use: node buildguide-check.mjs guide.json [...]   (exit 1 and one line per problem)
 import { readFileSync, realpathSync } from 'node:fs';
@@ -18,7 +18,8 @@ export const STRING_KEYS = [
   'note', 'caution', 'warning', 'stepsOf', 'fullscreen', 'exitFullscreen', 'zoomOut', 'zoomIn', 'fit', 'show', 'visible', 'thisStep',
   'selectedConnection', 'allConnections', 'from', 'to', 'cable', 'ringEnd', 'plainEnd', 'markChecked', 'isChecked', 'loading', 'previous',
   'nextStep', 'nextConnection', 'lastConnection', 'inStep', 'allOf', 'connection', 'boardLabel', 'connectionLabel', 'ringAt', 'checkedLabel',
-  'noRenderer', 'noRouter', 'number', 'color', 'size', 'yes', 'no', 'byStep', 'guide', 'tabsFailed', 'unknown', 'unavailable', 'noScript',
+  'noRenderer', 'noRouter', 'number', 'color', 'size', 'yes', 'no', 'byStep', 'stepOf', 'playStep', 'playAll', 'stop', 'views',
+  'fasteners', 'loadingView', 'noViewer', 'viewerLabel', 'guide', 'tabsFailed', 'unknown', 'unavailable', 'noScript',
 ] as const;
 export type Strings = Record<(typeof STRING_KEYS)[number], string>;
 /** `[x, y]` or `[width, height]` in board units. */
@@ -63,13 +64,23 @@ export interface Board {
   /** Texts of this board, over the guide's own: words such as from, to and cable can differ between boards. */
   strings?: Partial<Strings>;
 }
-/** One guide: the data of the BOM, the text steps and the boards. */
+/** A 4x4 transform in millimeters, column-major (16 numbers); the model's Z axis points up. */
+export type Matrix = number[];
+export interface AssemblyPart { id: string; title: string; model: string; color?: string; step: string; matrix?: Matrix; explode?: [number, number, number] }
+export interface Fastener { model: string; kind?: string; host: string; order?: number; explode?: number; instances: Matrix[] }
+export interface AssemblyStep { id: string; title: string; text?: string; note?: Note }
+export interface AssemblyView { title: string; azimuth: number; elevation: number; zoom?: number }
+/** The 3D assembly: binary STL models by key (paths relative to the data file), parts and fasteners placed in steps, camera presets. */
+export interface Assembly { note?: string; models: Record<string, string>; parts: AssemblyPart[]; fasteners?: Fastener[]; steps: AssemblyStep[]; views?: AssemblyView[] }
+
+/** One guide: the data of the BOM, the text steps, the boards and the assembly. */
 export interface Guide {
   $schema?: string;
   storage: string;
   bom?: Bom;
   steps?: TextSteps;
   boards?: Record<string, Board>;
+  assembly?: Assembly;
   /** Texts of the guide's components by key, for a guide in another language. */
   strings?: Partial<Strings>;
 }
@@ -115,6 +126,34 @@ function checkBoard(key: string, board: Board): string[] {
   }
   return found;
 }
+const isMatrix = (m: unknown): boolean => Array.isArray(m) && m.length === 16 && m.every(Number.isFinite);
+// a model path stays below the data file's folder and on the site: no scheme, no root, no .. segment, no query
+const badModel = (path: unknown): boolean => typeof path !== 'string' || !/^[^/\\?#:][^\\?#:]*\.stl$/i.test(path) || path.split('/').includes('..');
+
+function checkAssembly(a: Assembly): string[] {
+  const found: string[] = [];
+  const steps = a.steps || [], parts = a.parts || [], models = a.models || {};
+  const stepIds = steps.map((s) => s.id), partIds = parts.map((p) => p.id);
+  for (const id of repeated(stepIds)) found.push(`assembly: step ${id} used twice`);
+  for (const id of repeated(partIds)) found.push(`assembly: part ${id} used twice`);
+  for (const s of steps) {
+    if (!s.title) found.push(`assembly.${s.id}: title missing`);
+    if (badLevel(s.note)) found.push(`assembly.${s.id}: note level ${s.note.level} unknown`);
+  }
+  for (const [key, path] of Object.entries(models)) if (badModel(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
+  for (const p of parts) {
+    if (!has(models, p.model)) found.push(`assembly.${p.id}: no model ${p.model}`);
+    if (!stepIds.includes(p.step)) found.push(`assembly.${p.id}: no step ${p.step}`);
+    if (p.matrix !== undefined && !isMatrix(p.matrix)) found.push(`assembly.${p.id}: matrix needs 16 numbers`);
+    if (p.explode !== undefined && !(Array.isArray(p.explode) && p.explode.length === 3 && p.explode.every(Number.isFinite))) found.push(`assembly.${p.id}: explode needs 3 numbers`);
+  }
+  for (const [i, f] of (a.fasteners || []).entries()) {
+    if (!has(models, f.model)) found.push(`assembly: fastener ${i + 1} has no model ${f.model}`);
+    if (!partIds.includes(f.host)) found.push(`assembly: fastener ${i + 1} has no host part ${f.host}`);
+    for (const [j, m] of (f.instances || []).entries()) if (!isMatrix(m)) found.push(`assembly: fastener ${i + 1} instance ${j + 1} needs 16 numbers`);
+  }
+  return found;
+}
 
 /** The problems of a guide that the schema cannot find, one line each; an empty list when there are none. */
 export function check(data: Guide): string[] {
@@ -135,11 +174,13 @@ export function check(data: Guide): string[] {
   }
   const boards = Object.entries(data.boards || {});
   for (const [key, board] of boards) found.push(...checkBoard(key, board));
-  // tick keys start with the prefix: boards, the BOM ('bom') and the text steps ('step') must not share one
+  // tick keys start with the prefix: boards, the BOM ('bom'), the text steps ('step') and the assembly ('asm') must not share one
   const prefixes = boards.map(([key, board]) => [key, board.prefix || key] as const);
   for (const prefix of repeated(prefixes.map(([, p]) => p))) found.push(`boards: prefix ${prefix} used twice`);
   for (const [key, prefix] of prefixes) if (prefix === 'bom') found.push(`${key}: prefix bom is taken by the BOM`);
   for (const [key, prefix] of prefixes) if (prefix === 'step') found.push(`${key}: prefix step is taken by the steps`);
+  for (const [key, prefix] of prefixes) if (prefix === 'asm') found.push(`${key}: prefix asm is taken by the assembly`);
+  if (data.assembly) found.push(...checkAssembly(data.assembly));
   // the combined guide's tab 'steps' is the text steps, not a board
   if (data.steps && boards.some(([key]) => key === 'steps')) found.push('boards: key steps is taken by the steps');
   return found;

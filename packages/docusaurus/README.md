@@ -55,7 +55,7 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
 
    | Prop | Meaning |
    |---|---|
-   | `view` | `bom`, `steps`, `board`, or `guide` (the BOM, the steps and all boards behind tabs) |
+   | `view` | `bom`, `steps`, `board`, `assembly` (the 3D assembly), or `guide` (the BOM, the steps and all boards behind tabs) |
    | `board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys to show, in that order |
    | `guide` | an id from `guides`; without it the component shows the guide of `data` |
 

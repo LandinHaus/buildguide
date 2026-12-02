@@ -12,6 +12,7 @@ const { de } = window.BuildGuideModules;
 const VARS = {
   checked: ['n', 'm'], allChecked: ['what'], whatChecked: ['what'], filter: ['filter'], components: ['n', 'm'], enlarge: ['name'], usesParts: ['parts'],
   stepsOf: ['title'], allOf: ['title', 'lower'], connection: ['no'], boardLabel: ['name'], connectionLabel: ['no', 'a', 'b'], ringAt: ['a'], unknown: ['name'],
+  stepOf: ['n', 'm'], fasteners: ['list'], viewerLabel: ['n', 'title'],
 };
 
 test('the German file names every key but the plugins\' noScript, each with a text', () => {

@@ -1,0 +1,85 @@
+{
+  "problems": [
+    "assembly: step a used twice",
+    "assembly: part plate used twice",
+    "assembly.a: title missing",
+    "assembly: model web is not a relative .stl path",
+    "assembly: model up is not a relative .stl path",
+    "assembly.plate: no model lid",
+    "assembly.plate: no step b",
+    "assembly.plate: matrix needs 16 numbers",
+    "assembly.plate: explode needs 3 numbers",
+    "assembly: fastener 1 has no model bolt",
+    "assembly: fastener 1 has no host part frame",
+    "assembly: fastener 1 instance 1 needs 16 numbers"
+  ],
+  "guide": {
+    "storage": "test-guide",
+    "assembly": {
+      "models": {
+        "plate": "models/plate.stl",
+        "web": "https://example.org/plate.stl",
+        "up": "../plate.stl"
+      },
+      "parts": [
+        {
+          "id": "plate",
+          "title": "Plate",
+          "model": "plate",
+          "step": "a"
+        },
+        {
+          "id": "plate",
+          "title": "Plate again",
+          "model": "lid",
+          "step": "b",
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "explode": [
+            0,
+            40
+          ]
+        }
+      ],
+      "fasteners": [
+        {
+          "model": "bolt",
+          "host": "frame",
+          "instances": [
+            [
+              1,
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "a",
+          "title": "Lay the plate"
+        },
+        {
+          "id": "a",
+          "title": ""
+        }
+      ]
+    }
+  }
+}

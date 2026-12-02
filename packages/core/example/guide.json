@@ -118,5 +118,27 @@
         { "id": "6", "title": "Exhaust S", "connections": [{ "no": "6", "a": "V1:S", "b": "SIL:S", "color": "AIR", "la": "Valve S", "lb": "Silencer S" }] }
       ]
     }
+    },
+  "assembly": {
+    "note": "Drag or use the arrow keys to turn the view.",
+    "models": { "base": "models/base.stl", "block": "models/block.stl", "lid": "models/lid.stl", "bolt": "models/bolt.stl" },
+    "parts": [
+      { "id": "base", "title": "Base plate", "model": "base", "color": "#8796a8", "step": "base", "explode": [0, 0, -40] },
+      { "id": "block", "title": "Valve block", "model": "block", "color": "#c08a3e", "step": "block", "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -20, 0, 6, 1], "explode": [0, 0, 60] },
+      { "id": "lid", "title": "Lid", "model": "lid", "color": "#4f8a6b", "step": "lid", "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -20, 0, 36, 1], "explode": [0, 0, 50] }
+    ],
+    "fasteners": [
+      { "model": "bolt", "kind": "M3x14", "host": "block", "instances": [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -40, -15, 36, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -15, 36, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -40, 15, 36, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 15, 36, 1]] },
+      { "model": "bolt", "kind": "M3x14", "host": "lid", "order": 1, "instances": [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -35, 0, 40, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -5, 0, 40, 1]] }
+    ],
+    "steps": [
+      { "id": "base", "title": "Lay out the base plate", "text": "Put the base plate on the bench, the holes up." },
+      { "id": "block", "title": "Mount the valve block", "text": "Set the valve block on the left half of the plate and screw it down with four M3x14 screws.", "note": { "level": "caution", "text": "Tighten the screws crosswise." } },
+      { "id": "lid", "title": "Close the lid", "text": "Put the lid on the block and fix it with two M3x14 screws." }
+    ],
+    "views": [
+      { "title": "Front", "azimuth": -60, "elevation": 30 },
+      { "title": "Top", "azimuth": -90, "elevation": 89 }
+    ]
   }
 }
