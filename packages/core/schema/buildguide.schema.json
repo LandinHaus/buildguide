@@ -70,8 +70,8 @@
         "note": { "type": "string" },
         "models": {
           "type": "object",
-          "description": "binary STL files by key, relative to the data file, below its folder",
-          "additionalProperties": { "type": "string", "pattern": "^[^/\\\\?#:][^\\\\?#:]*\\.[sS][tT][lL]$" }
+          "description": "binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded",
+          "additionalProperties": { "type": "string", "pattern": "^(?!(.*/)?(\\.|%2[eE]){2}/)[^/\\\\?#:][^\\\\?#:]*\\.[sS][tT][lL]$" }
         },
         "parts": {
           "type": "array",

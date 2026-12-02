@@ -2065,6 +2065,14 @@ test.describe('without JavaScript', () => {
 const A = D.assembly;
 const asmOf = page => page.locator('.ag-guide').filter({ has: page.locator('.ag-assembly') });
 const drawn = scope => expect(scope.locator('.ag-asm-canvas')).toHaveAttribute('data-ready', 'true');
+// the share of pixels that differ between two screenshots of the same size: two draws of one view need not match byte for byte
+const changed = (page, a, b) => page.evaluate(async ([a, b]) => {
+  const pixels = async src => { const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode(); const c = new OffscreenCanvas(img.width, img.height).getContext('2d'); c.drawImage(img, 0, 0); return c.getImageData(0, 0, img.width, img.height).data; };
+  const [x, y] = [await pixels(a), await pixels(b)];
+  let n = 0;
+  for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 24) n++;
+  return n / (x.length / 4);
+}, [a.toString('base64'), b.toString('base64')]);
 
 test('assembly: mounts the 3D view, requests each model once and steps through', async ({ page }) => {
   const models = [];
@@ -2096,6 +2104,60 @@ test('assembly: arrow keys turn the view and Home brings the first view back', a
   expect((await canvas.screenshot()).equals(first)).toBe(false);
   await page.keyboard.press('Home');
   expect((await canvas.screenshot()).equals(first)).toBe(true);
+});
+
+test('assembly: a plain wheel scrolls the page over the view, ctrl or cmd with the wheel zooms it', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.goto(url('assembly'));
+  await drawn(asmOf(page));
+  await page.addStyleTag({ content: 'body { padding-bottom: 150vh }' });
+  // whether the view kept the last wheel event from the page: read after the canvas handler, as the event bubbles up
+  await page.evaluate(() => addEventListener('wheel', e => { window.kept = e.defaultPrevented; }));
+  const canvas = asmOf(page).locator('canvas');
+  const pointAt = async () => { await canvas.scrollIntoViewIfNeeded(); const box = await canvas.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); };
+  await pointAt();
+  const y = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+  expect(await page.evaluate(() => window.kept)).toBe(false);
+  for (const key of ['Control', 'Meta']) {
+    await pointAt();
+    const before = await page.evaluate(() => scrollY), shown = await canvas.screenshot();
+    await page.keyboard.down(key);
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up(key);
+    await expect.poll(() => page.evaluate(() => window.kept), key).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    expect(await changed(page, await canvas.screenshot(), shown), key).toBeGreaterThan(.01);
+  }
+});
+
+test('assembly: a step change while the models load shows that step once they are in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/*.stl', async route => { await gate; await route.continue(); });
+  await page.goto(url('assembly'));
+  const asm = asmOf(page), canvas = asm.locator('canvas');
+  await asm.locator('[data-action=asm-next]').click();
+  await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 2 of ${A.steps.length}`);
+  release();
+  await drawn(asm);
+  const loaded = await canvas.screenshot();
+  await asm.locator('[data-action=asm-prev]').click();
+  expect(await changed(page, await canvas.screenshot(), loaded)).toBeGreaterThan(.01);
+  await asm.locator('[data-action=asm-next]').click();
+  expect(await changed(page, await canvas.screenshot(), loaded)).toBeLessThan(.001);
+});
+
+test('assembly: play all names its state in the label only, without aria-pressed', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const all = asmOf(page).locator('[data-action=asm-all]');
+  await drawn(asmOf(page));
+  await expect(all).toHaveText('Play all steps');
+  await all.click();
+  await expect(all).toHaveText('Stop');
+  await expect(all).not.toHaveAttribute('aria-pressed');
 });
 
 test('assembly: a step tick is stored in the guide storage with the other ticks', async ({ page }) => {

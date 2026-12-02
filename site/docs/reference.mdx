@@ -8,11 +8,12 @@ The surface a site may style or test against. Anything not listed here can chang
 
 | Name | Meaning |
 |---|---|
-| `data-buildguide` | on the element to fill: `bom`, `steps`, `board` or `guide` |
+| `data-buildguide` | on the element to fill: `bom`, `steps`, `board`, `assembly` or `guide` |
 | `data-board` | the board key, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys (so no key with a space) to show as tabs, in that order, empty for the BOM, the steps and every board |
 | `data-src` | URL of the guide data; components with the same URL share one request |
 | `data-assets` | folder of BOM images, relative to the page |
-| `#guide-data` | an element holding the guide data as JSON (`<script type="application/json">`, or any element with that id), used by components without `data-src`; its `data-assets` is the default for them |
+| `data-models` | for `assembly`: the URL that the paths in `assembly.models` are relative to, relative to the page; without it the `data-src` URL, then the `data-models` of `#guide-data`, then the page |
+| `#guide-data` | an element holding the guide data as JSON (`<script type="application/json">`, or any element with that id), used by components without `data-src`; its `data-assets` and `data-models` are the defaults for them |
 | `data-ag-scheme` | `dark` forces the dark tokens and board filter, `light` opts out of the browser's dark preference (it wins over `dark`), `auto` follows the host's scheme when it has a signal and otherwise the browser; set on the component or an ancestor, see [Light and dark](theming.mdx#light-and-dark) |
 
 ### What a component renders
@@ -25,13 +26,21 @@ The surface a site may style or test against. Anything not listed here can chang
 | `data-step`, `data-wire`, `data-conn`, `data-connection` | step buttons, connection rows and board connections, see [Ticked connections](#ticked-connections) |
 | `data-zoom`, `.ag-zoom`, `.ag-zoom-dialog` | the button around a BOM image and the modal `<dialog>` it opens in the body, see [Image zoom](#image-zoom) |
 | `.ag-print-list` | on a board: the table of every connection grouped by step (`.ag-group` rows hold the step titles), hidden on screen and shown in print instead of `.ag-wire-list` |
-| `data-role` | `scope`, `search`, `filter`, `import-file`, see [BOM filter](#bom-filter) |
+| `data-role` | `scope`, `search`, `filter`, `import-file`, see [BOM filter](#bom-filter); on an assembly `asm-<n>` for the title button of step `<n>` (from 0) in the step list and `asm-view-<n>` for the button of entry `<n>` of `views` (shown when there are two or more) |
+| `.ag-assembly`, `.ag-asm-work`, `.ag-asm-canvas`, `.ag-asm-side`, `.ag-asm-count`, `.ag-asm-controls`, `.ag-asm-go` | an assembly: its section, the row of the 3D view and the side panel, the box of the view, the side panel, its `Step <n> of <m>` status line, its button rows and the title buttons of the step list, see [Assembly](#assembly) |
 | `data-level` | on a step note (`.ag-step-note`): `note`, `caution` or `warning` for a note given as `{level, text}`, empty for a plain string note; the level word is a `<strong>` in the note's text, see [Note levels](theming.mdx#note-levels) |
 | `data-complete` | set by the component on its `.ag-guide` root while every item of the BOM, the steps or a board is ticked, see [Completion](#completion) |
 
 #### Tabs
 
 The tabs of a `guide` component load `buildguide-tabs.js` from the folder of `buildguide.js`, requested together with the data. When it does not load, the element says `Guide tabs did not load.` and the next mount tries again.
+
+#### Assembly
+
+An assembly loads `buildguide-assembly.js` and three.js (`vendor/three/`) from the folder of `buildguide.js` when it mounts, then the models of `assembly.models`. Until they are in, `.ag-asm-canvas` says `Loading 3D view…`; once the view is drawn it carries `data-ready="true"` and holds a `<canvas>` named `3D view, step <n>: <title>. Arrow keys turn, + and - zoom, Home resets the view.` When a file fails it says `3D view unavailable. Use the step list below.` and carries `data-ready="error"`; the steps, ticks and buttons work without the view.
+
+- Dragging or the arrow keys turn the view, Ctrl or Cmd with the wheel (and a trackpad pinch) or `+` and `-` zoom, `Home` goes back to the first entry of `views`. A plain wheel scrolls the page.
+- The step list's current step carries `aria-current="step"`. The Play all steps button reads `Stop` while it runs.
 
 #### Ticked connections
 
@@ -64,6 +73,7 @@ Buttons carry `data-action`:
 |---|---|
 | `fullscreen`, `zoom-in`, `zoom-out`, `zoom-fit` | the Fullscreen, **+**, **−** and Fit buttons of a board |
 | `prev-wire`, `next-wire` | the previous and next connection buttons |
+| `asm-prev`, `asm-next`, `asm-play`, `asm-all` | the Previous, Next step, Play step and Play all steps buttons of an assembly |
 | `export` | Export CSV |
 | `print` | Print |
 | `export-progress`, `import-progress`, `reset-progress` | the progress buttons |
@@ -91,7 +101,7 @@ The [`--ag-*` tokens](theming.mdx#tokens) are stable too.
 |---|---|
 | Hash pair | `<board key>=<step>/<no>`, one per board, joined with `&`: `#wiring=B/4&tubing=3`. `<step>` and `<no>` are percent-encoded; the number is left out for a step with one connection. A fragment without `=` is an anchor and leaves every board where it is. |
 | Tab pair | `guide=<key>`, for the shown tab of a `guide` component, `bom` for the BOM and `steps` for the steps: `#guide=wiring&wiring=B/4`. It sits next to the board pairs. |
-| Tick key | `<prefix>-<no>:<a>:<b>` for a connection, `bom-<id>:<part>` for a BOM item, `step-<id>` for a text step |
+| Tick key | `<prefix>-<no>:<a>:<b>` for a connection, `bom-<id>:<part>` for a BOM item, `step-<id>` for a text step, `asm-<id>` for an assembly step |
 | Storage key | the `storage` of the guide data: one `localStorage` key holding an object of `true` and `false` values. `localStorage` is per origin, so give each guide on an origin its own key, see [`storage`](data-format.mdx#what-the-keys-do) |
 
 A change to a tick key or to the storage key drops the ticks people saved.
@@ -115,7 +125,7 @@ Printing prints the shown component, without the tabs. A board whose key is `gui
 
 | Call | Meaning |
 |---|---|
-| `BuildGuide.mount(root, data, {view, board, assets, lang, strings})` | renders one component into `root` and returns the function that removes it again (listeners, drawing, markup), also while the tabs of a `guide` still load. An unknown view, board, or key in the `board` list of a `guide` shows `Unknown guide component`. `lang` picks the language instead of the nearest `lang` attribute and `strings` replaces texts by key, see [Texts and language](#texts-and-language). |
+| `BuildGuide.mount(root, data, {view, board, assets, models, lang, strings})` | renders one component into `root` and returns the function that removes it again (listeners, drawing, markup), also while the tabs of a `guide` still load. An unknown view, board, or key in the `board` list of a `guide` shows `Unknown guide component`. `view`, `board`, `assets` and `models` fall back to the root's `data-buildguide`, `data-board`, `data-assets` and `data-models`; without `models` the model paths of an assembly are relative to the page. `lang` picks the language instead of the nearest `lang` attribute and `strings` replaces texts by key, see [Texts and language](#texts-and-language). |
 | `BuildGuide.scan()` | mounts the components that are not mounted yet and unmounts those that left the document. The script runs it at load, when it is evaluated again, and on each emission of Material's `document$`. |
 
 | Event on `document` | Meaning |
@@ -184,7 +194,8 @@ It prints one line per problem and exits 1, or 2 without a file. `check(data)` f
 - diodes with both ends on one part
 - the per-terminal limit
 - a board `title`
-- tick prefixes that are unique across boards and not `bom`
+- tick prefixes that are unique across boards and not `bom`, `step` or `asm` (taken by the BOM, the text steps and the assembly)
+- in an assembly: the steps, models and host parts that parts and fasteners name
 
 ## Types
 

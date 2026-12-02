@@ -5,6 +5,7 @@
     "assembly.a: title missing",
     "assembly: model web is not a relative .stl path",
     "assembly: model up is not a relative .stl path",
+    "assembly: model encoded is not a relative .stl path",
     "assembly.plate: no model lid",
     "assembly.plate: no step b",
     "assembly.plate: matrix needs 16 numbers",
@@ -19,7 +20,8 @@
       "models": {
         "plate": "models/plate.stl",
         "web": "https://example.org/plate.stl",
-        "up": "../plate.stl"
+        "up": "../plate.stl",
+        "encoded": "models/%2E%2e/plate.stl"
       },
       "parts": [
         {

@@ -1,6 +1,6 @@
 # 3D assembly component: own renderer, on demand
 
-Status: proposed (spike #130 for #47).
+Status: proposed (spike #130 for #47). Decisions 1 (no third-party code) and 4 (do not bundle three.js) are superseded by [0004](0004-three-js-from-npm-for-the-assembly.md): the assembly view draws with three.js from npm.
 
 ## Acceptance criteria
 

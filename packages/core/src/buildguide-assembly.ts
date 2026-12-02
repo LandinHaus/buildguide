@@ -95,7 +95,8 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
     });
   }
 
-  // pointer drag and arrow keys turn, the wheel and + or - zoom, Home goes back to the first view
+  // pointer drag and arrow keys turn, ctrl or cmd with the wheel (and a trackpad pinch) and + or - zoom, Home goes back to the first view;
+  // a plain wheel scrolls the page, as over a board
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
@@ -104,7 +105,7 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
   canvas.onpointermove = e => { if (!drag) return; az -= (e.clientX - drag.x) * .4; el += (e.clientY - drag.y) * .4; drag = {x: e.clientX, y: e.clientY}; draw(); };
   canvas.onpointerup = () => { drag = null; };
   canvas.onpointercancel = canvas.onpointerup;
-  canvas.onwheel = e => { e.preventDefault(); zoom = Math.max(.3, Math.min(8, zoom * Math.exp(-e.deltaY * .001))); draw(); };
+  canvas.onwheel = e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom = Math.max(.3, Math.min(8, zoom * Math.exp(-e.deltaY * .001))); draw(); };
   const KEYS: Record<string, () => void> = {ArrowLeft: () => { az -= 10; }, ArrowRight: () => { az += 10; }, ArrowUp: () => { el += 10; }, ArrowDown: () => { el -= 10; },
     '+': () => { zoom = Math.min(8, zoom * 1.25); }, '=': () => { zoom = Math.min(8, zoom * 1.25); }, '-': () => { zoom = Math.max(.3, zoom / 1.25); }, Home: () => view(0)};
   canvas.onkeydown = e => { const run = KEYS[e.key]; if (run && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); run(); draw(); } };
@@ -114,6 +115,6 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
   pose(step, Infinity); view(0);
   return {
     show, view,
-    destroy() { cut?.(false); cancelAnimationFrame(frame); observer.disconnect(); for (const item of items) (item.mesh.material as import('three').Material).dispose(); for (const g of Object.values(files)) g.then(x => x.dispose(), () => {}); renderer.dispose(); canvas.remove(); },
+    destroy() { cut?.(false); cancelAnimationFrame(frame); observer.disconnect(); for (const item of items) (item.mesh.material as import('three').Material).dispose(); for (const g of Object.values(files)) g.then(x => x.dispose(), () => {}); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
   };
 }};

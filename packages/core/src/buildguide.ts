@@ -476,7 +476,7 @@ interface Window {
       const row = (x: { id: string; title: string }, i: number) => { const done = checked(asmKey(x)); return `<li class="ag-step-item ${done ? 'is-done' : ''}" ${i === state.step ? 'aria-current="step"' : ''}><label class="ag-have"><input type="checkbox" data-check="${esc(asmKey(x))}" aria-label="${esc(x.title)}" ${done ? 'checked' : ''}></label><button type="button" class="ag-asm-go" data-role="asm-${i}"><span class="ag-step-id ${done ? 'complete' : ''}" aria-hidden="true">${i + 1}</span> ${esc(x.title)}</button></li>`; };
       return `<section class="ag-assembly"><div class="ag-head"><div>${A().note ? `<p>${esc(A().note)}</p>` : ''}</div><div class="ag-bom-actions">${progress()}</div></div>
         <div class="ag-asm-work"><div class="ag-asm-stage"></div><div class="ag-asm-side"><p class="ag-result-count ag-asm-count" role="status">${esc(t('stepOf', {n, m}))}</p><p><strong class="ag-step-title">${esc(s?.title)}</strong></p>${s?.text ? `<p class="ag-step-text">${esc(s.text)}</p>` : ''}${noteLine(s?.note)}${fasteners.length ? `<p class="ag-step-parts">${esc(t('fasteners', {list: fasteners.join(', ')}))}</p>` : ''}
-        <div class="ag-asm-controls">${button(t('previous'), 'asm-prev', n > 1 ? '' : 'disabled')}${button(t('nextStep'), 'asm-next', n < m ? '' : 'disabled')}${button(t('playStep'), 'asm-play')}${button(playing ? t('stop') : t('playAll'), 'asm-all', `aria-pressed="${playing}"`)}</div>
+        <div class="ag-asm-controls">${button(t('previous'), 'asm-prev', n > 1 ? '' : 'disabled')}${button(t('nextStep'), 'asm-next', n < m ? '' : 'disabled')}${button(t('playStep'), 'asm-play')}${button(playing ? t('stop') : t('playAll'), 'asm-all')}</div>
         ${(A().views || []).length > 1 ? `<div class="ag-asm-controls" role="group" aria-label="${esc(t('views'))}">${(A().views || []).map((v, i) => `<button type="button" data-role="asm-view-${i}">${esc(v.title)}</button>`).join('')}</div>` : ''}
         <ol class="ag-step-list">${asmSteps.map(row).join('')}</ol></div></div></section>`;
     }
@@ -486,7 +486,7 @@ interface Window {
         stageHost = document.createElement('div'); stageHost.className = 'ag-asm-canvas'; stageHost.textContent = t('loadingView');
         const host = stageHost, models = options.models ?? root.dataset.models ?? location.href;
         ext('assembly').then(create => create(host, A(), {models: new URL(models, location.href).href, three: new URL('vendor/three/three.module.js', HERE).href, step: state.step}))
-          .then(made => { if (alive()) { stage = made; host.dataset.ready = 'true'; host.querySelector('canvas')?.setAttribute('aria-label', label()); } else made.destroy(); })
+          .then(made => { if (alive()) { stage = made; void made.show(state.step, false); host.dataset.ready = 'true'; host.querySelector('canvas')?.setAttribute('aria-label', label()); } else made.destroy(); })
           .catch(error => { console.error(error); host.textContent = t('noViewer'); host.dataset.ready = 'error'; });
       }
       root.querySelector('.ag-asm-stage')?.replaceWith(stageHost);
