@@ -4,8 +4,9 @@ name: Release
 # enables auto-merge. release-please runs as the org's release GitHub App (variable
 # RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with GITHUB_TOKEN wait for a maintainer to approve
 # their workflow runs, the App's PRs run them. GitHub signs the App's API commits, which main requires.
-# Publishing to GitHub Packages is off until the repository variable NPM_PUBLISH is `true`; the archives are still
-# attached to the GitHub Release.
+# The jobs core and docusaurus attach the archives to the GitHub Release and pack the npm tarballs; the job publish puts
+# them on npm with provenance through npm trusted publishing (no npm token), core first. Publishing is off until the
+# repository variable NPM_PUBLISH is `true`; the archives are attached either way.
 on:
   push:
     branches: [main]
@@ -48,7 +49,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +57,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          registry-url: https://npm.pkg.github.com
       # the TypeScript compiler builds lib/, the folder the archive and the package ship
       - run: npm ci --ignore-scripts
       - run: npm run dist -w packages/core
@@ -66,11 +65,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.core-tag }}
         run: gh release upload "$TAG" packages/core/dist/*.tar.gz packages/core/dist/SHA256SUMS --clobber
-      - name: Publish to GitHub Packages
-        if: vars.NPM_PUBLISH == 'true'
-        run: npm publish -w packages/core # zizmor: ignore[use-trusted-publishing] GitHub Packages has no trusted publishing
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
+      - run: mkdir -p "$RUNNER_TEMP/npm" && npm pack -w packages/core --pack-destination "$RUNNER_TEMP/npm"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-core
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
   docusaurus:
     needs: release-please
     if: needs.release-please.outputs.docusaurus == 'true'
@@ -78,7 +80,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +88,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          registry-url: https://npm.pkg.github.com
       - run: npm ci --ignore-scripts
       # prepack builds core, copies its lib/ into the package (#7) and compiles the plugin
       - run: npm run dist -w packages/docusaurus
@@ -96,8 +96,53 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.docusaurus-tag }}
         run: gh release upload "$TAG" packages/docusaurus/dist/*.tgz --clobber
-      - name: Publish to GitHub Packages
-        if: vars.NPM_PUBLISH == 'true'
-        run: npm publish -w packages/docusaurus # zizmor: ignore[use-trusted-publishing] GitHub Packages has no trusted publishing
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-docusaurus
+          path: packages/docusaurus/dist/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+  # Holds the OIDC token, so it checks out nothing and runs no repository code: it publishes the tarballs packed above.
+  publish:
+    needs: [core, docusaurus]
+    if: >-
+      ${{ !cancelled() && vars.NPM_PUBLISH == 'true' && !contains(needs.*.result, 'failure') &&
+      contains(needs.*.result, 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: npm-*
+          path: ${{ runner.temp }}/npm
+          merge-multiple: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: npm supports trusted publishing
+        run: |
+          found=$(npm --version)
+          if [ "$(printf '%s\n' 11.5.1 "$found" | sort -V | head -n 1)" != 11.5.1 ]; then
+            echo "::error::npm $found is older than 11.5.1"
+            exit 1
+          fi
+      # Core before the plugin; a rerun skips what is on npm.
+      - name: Publish with provenance
+        run: |
+          for tarball in "$RUNNER_TEMP"/npm/landinhaus-buildguide-*.tgz "$RUNNER_TEMP"/npm/landinhaus-docusaurus-plugin-buildguide-*.tgz; do
+            [ -e "$tarball" ] || continue
+            spec=$(tar -xOzf "$tarball" package/package.json | jq -r '.name + "@" + .version')
+            rc=0
+            found=$(npm view "$spec" version 2>"$RUNNER_TEMP/npm-view.err") || rc=$?
+            if [ "$rc" -ne 0 ] && ! grep -q 'code E404' "$RUNNER_TEMP/npm-view.err"; then cat "$RUNNER_TEMP/npm-view.err" >&2; exit 1; fi
+            if [ "$rc" -eq 0 ] && [ -n "$found" ]; then echo "$spec is on npm: skipped"; continue; fi
+            npm publish "$tarball" --provenance --access public --ignore-scripts
+          done

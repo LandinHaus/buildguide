@@ -11,12 +11,7 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
 1. Install the package from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a `docusaurus-v*` [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
    <!-- --8<-- [end:release] -->
 
-   Earlier versions are also on GitHub Packages, which asks for a token with the `read:packages` scope even for public packages. In the site's `.npmrc`:
-
-   ```ini
-   @landinhaus:registry=https://npm.pkg.github.com
-   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-   ```
+   Or install it from npm:
 
    ```sh
    npm install @landinhaus/docusaurus-plugin-buildguide

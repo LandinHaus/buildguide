@@ -1,1 +1,12 @@
 # Changelog
+
+## [2.0.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v1.6.0...docusaurus-v2.0.0) (2026-12-02)
+
+
+### Documentation
+
+* note the releases from before the move in the changelogs ([#19](https://github.com/LandinHaus/buildguide/issues/19)) ([eff956a](https://github.com/LandinHaus/buildguide/commit/eff956a7b560e640c99623a4597b76f78d907c1a))
+
+## 1.6.0 and earlier
+
+Released as `@openreloading/docusaurus-plugin-buildguide` from [OpenReloading/BuildGuide](https://github.com/OpenReloading/BuildGuide/releases?q=docusaurus-v) (tags `docusaurus-v*`). 2.0.0 is the first release from this repository, as `@landinhaus/docusaurus-plugin-buildguide`: replace the old name in `plugins` of `docusaurus.config.js`. Besides the changes listed for it, it holds the [changes merged there after docusaurus-v1.6.0](https://github.com/OpenReloading/BuildGuide/compare/docusaurus-v1.6.0...7dd9273219db2bdc83a613326dedc3e2ce4ba19b): German texts from core when the page's `lang` is German, the MIT license, and fixes to full screen on quick toggles, the plugin theme marked as ESM and the copy of core's files in the compile.

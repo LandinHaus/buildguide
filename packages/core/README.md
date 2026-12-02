@@ -17,14 +17,7 @@ Docs: https://landinhaus.github.io/buildguide/
    ```
    <!-- --8<-- [end:release] -->
 
-   Or install an earlier version of `@landinhaus/buildguide` from GitHub Packages, which asks for a token with the `read:packages` scope even for public packages. In the project's `.npmrc`:
-
-   ```ini
-   @landinhaus:registry=https://npm.pkg.github.com
-   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-   ```
-
-   then `npm install @landinhaus/buildguide` and copy `node_modules/@landinhaus/buildguide/lib/` into the site's assets (versions released before the TypeScript build carry `src/` instead).
+   Or install `@landinhaus/buildguide` from npm with `npm install @landinhaus/buildguide` and copy `node_modules/@landinhaus/buildguide/lib/` into the site's assets.
 
 2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps, one board (wiring or tubing) or the 3D assembly (`data-buildguide="assembly"`; its STL models are paths relative to the data file). Use as many as you like on one page, each board once:
 

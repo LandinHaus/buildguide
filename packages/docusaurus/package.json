@@ -1,6 +1,6 @@
 {
   "name": "@landinhaus/docusaurus-plugin-buildguide",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "Docusaurus plugin for BuildGuide: interactive build guides (BOM checklist, wiring and tubing boards) from one JSON file",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "directory": "packages/docusaurus"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public"
   },
   "main": "lib/index.js",
   "files": [
