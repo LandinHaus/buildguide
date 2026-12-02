@@ -127,8 +127,9 @@ function checkBoard(key: string, board: Board): string[] {
   return found;
 }
 const isMatrix = (m: unknown): boolean => Array.isArray(m) && m.length === 16 && m.every(Number.isFinite);
-// a model path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query
-const badModel = (path: unknown): boolean => typeof path !== 'string' || !/^[^/\\?#:][^\\?#:]*\.stl$/i.test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
+// a model path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
+// no leading space and no control character, since URL strips leading spaces and C0 characters and removes tab, CR and LF anywhere (' ../x.stl' resolves to ../x.stl)
+const badModel = (path: unknown): boolean => typeof path !== 'string' || path.startsWith(' ') || [...path].some((c) => c < ' ') || !/^[^/\\?#:][^\\?#:]*\.stl$/i.test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
 
 function checkAssembly(a: Assembly): string[] {
   const found: string[] = [];

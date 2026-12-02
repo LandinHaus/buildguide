@@ -67,13 +67,14 @@ test('the schema knows the keys of the string table, accepts strings in the guid
   }
 });
 
-test('the schema keeps an assembly model below the data folder, also against a percent-encoded .. segment', () => {
+test('the schema keeps an assembly model below the data folder, also against a percent-encoded .. segment and characters URL strips', () => {
   const guide = read('../example/guide.json');
-  for (const path of ['models/plate.stl', 'models/..plate.stl', 'models/%2e/plate.STL']) {
+  for (const path of ['models/plate.stl', 'models/..plate.stl', 'models/%2e/plate.STL', 'models/top plate.stl']) {
     guide.assembly.models.x = path;
     assert.equal(validate(guide), true, path);
   }
-  for (const path of ['../plate.stl', 'models/../../plate.stl', 'models/%2e%2e/plate.stl', '%2E./plate.stl', 'models/.%2E/plate.stl', '/plate.stl', 'https://example.org/plate.stl', 'plate.obj']) {
+  for (const path of ['../plate.stl', 'models/../../plate.stl', 'models/%2e%2e/plate.stl', '%2E./plate.stl', 'models/.%2E/plate.stl', '/plate.stl', 'https://example.org/plate.stl', 'plate.obj',
+    ' ../plate.stl', '\n../plate.stl', '\u0001../plate.stl', 'models/.\t./plate.stl', 'models/.\r./plate.stl', 'models/.\n./plate.stl']) {
     guide.assembly.models.x = path;
     assert.equal(validate(guide), false, path);
     assert.deepEqual(validate.errors.map(e => e.instancePath), ['/assembly/models/x'], path);

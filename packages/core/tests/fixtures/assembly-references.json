@@ -6,6 +6,11 @@
     "assembly: model web is not a relative .stl path",
     "assembly: model up is not a relative .stl path",
     "assembly: model encoded is not a relative .stl path",
+    "assembly: model space is not a relative .stl path",
+    "assembly: model newline is not a relative .stl path",
+    "assembly: model control is not a relative .stl path",
+    "assembly: model tab is not a relative .stl path",
+    "assembly: model return is not a relative .stl path",
     "assembly.plate: no model lid",
     "assembly.plate: no step b",
     "assembly.plate: matrix needs 16 numbers",
@@ -21,7 +26,12 @@
         "plate": "models/plate.stl",
         "web": "https://example.org/plate.stl",
         "up": "../plate.stl",
-        "encoded": "models/%2E%2e/plate.stl"
+        "encoded": "models/%2E%2e/plate.stl",
+        "space": " ../plate.stl",
+        "newline": "\n../plate.stl",
+        "control": "\u0001../plate.stl",
+        "tab": "models/.\t./plate.stl",
+        "return": "models/.\r./plate.stl"
       },
       "parts": [
         {
