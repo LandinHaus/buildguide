@@ -100,7 +100,7 @@ export function schemaTable(name: string): string {
   let rows: Row[]
   if (name === 'root')
     rows = Object.entries(schema.properties).map(([key, child]) => [key, describeType(schema, child, key), schema.required.includes(key) ? 'yes' : '', resolve(schema, child).description ?? ''])
-  else if (name === 'bom' || name === 'steps') rows = walk(schema, schema.properties[name], name, false)
+  else if (name === 'bom' || name === 'steps' || name === 'assembly') rows = walk(schema, schema.properties[name], name, false)
   else if (name === 'board') rows = walk(schema, schema.$defs.board, 'boards.<key>', false)
   else throw new Error(`no schema table named ${name}`)
   return table(['Key', 'Type', 'Required', 'Meaning'], rows.map(([path, kind, need, meaning]) => [`\`${path}\``, kind.includes('`') ? kind : `\`${kind}\``, need, meaning]))

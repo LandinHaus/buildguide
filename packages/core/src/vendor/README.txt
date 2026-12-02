@@ -1,4 +1,4 @@
-Unmodified browser distributions used by the board renderer (buildguide-board.js).
+Unmodified browser distributions used by the board renderer (buildguide-board.js) and the assembly view (buildguide-assembly.js).
 
 JointJS @joint/core 4.3.4, MPL-2.0
 Distribution: https://www.npmjs.com/package/@joint/core/v/4.3.4
@@ -12,3 +12,9 @@ Wrapper and build source: https://github.com/Aksem/libavoid-js
 Routing library source: https://github.com/mjwybrow/adaptagrams
 License: libavoid/LICENSE
 These separate JavaScript and WASM files may be replaced with compatible versions.
+
+three.js three 0.187.0, MIT
+Distribution: https://www.npmjs.com/package/three/v/0.187.0
+Source: https://github.com/mrdoob/three.js/tree/r187
+Not kept in the repository: the build copies build/three.module.js, build/three.core.js and LICENSE of the npm package three, which package.json pins, unmodified into three/.
+License: three/LICENSE

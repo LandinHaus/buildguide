@@ -1,5 +1,5 @@
 // Browser checks of the example guide components. Every expectation is derived from example/guide.json.
-// The example pages exist in the core example and the Docusaurus example: /example/{bom,steps,wiring,tubing,all,guide}/.
+// The example pages exist in the core example and the Docusaurus example: /example/{bom,steps,wiring,tubing,assembly,all,guide}/.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
@@ -2059,4 +2059,150 @@ test.describe('without JavaScript', () => {
     await page.goto(url('bom'));
     expect(await page.content()).toContain('This guide needs JavaScript.');
   });
+});
+
+// the 3D assembly: the example page /example/assembly/ mounts it from example/guide.json
+const A = D.assembly;
+const asmOf = page => page.locator('.ag-guide').filter({ has: page.locator('.ag-assembly') });
+const drawn = scope => expect(scope.locator('.ag-asm-canvas')).toHaveAttribute('data-ready', 'true');
+// the share of pixels that differ between two screenshots of the same size: two draws of one view need not match byte for byte
+const changed = (page, a, b) => page.evaluate(async ([a, b]) => {
+  const pixels = async src => { const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode(); const c = new OffscreenCanvas(img.width, img.height).getContext('2d'); c.drawImage(img, 0, 0); return c.getImageData(0, 0, img.width, img.height).data; };
+  const [x, y] = [await pixels(a), await pixels(b)];
+  let n = 0;
+  for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 24) n++;
+  return n / (x.length / 4);
+}, [a.toString('base64'), b.toString('base64')]);
+
+test('assembly: mounts the 3D view, requests each model once and steps through', async ({ page }) => {
+  const models = [];
+  page.on('request', r => r.url().endsWith('.stl') && models.push(new URL(r.url()).pathname.split('/').slice(-2).join('/')));
+  await page.goto(url('assembly'));
+  const asm = asmOf(page);
+  await drawn(asm);
+  await expect(asm.locator('canvas')).toHaveAttribute('aria-label', `3D view, step 1: ${A.steps[0].title}. Arrow keys turn, + and - zoom, Home resets the view.`);
+  expect(models.sort((a, b) => a.localeCompare(b))).toEqual(Object.values(A.models).sort((a, b) => a.localeCompare(b)));
+  await expect(asm.locator('.ag-step-list li')).toHaveText(A.steps.map((s, i) => `${i + 1} ${s.title}`));
+  await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 1 of ${A.steps.length}`);
+  await asm.locator('[data-action=asm-next]').click();
+  await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 2 of ${A.steps.length}`);
+  await expect(asm.locator('.ag-step-title')).toHaveText(A.steps[1].title);
+  await expect(asm.locator('.ag-step-parts')).toHaveText('Fasteners: 4 × M3x14');
+  await expect(asm.locator('[data-action=asm-next]')).toBeFocused();
+  await asm.locator('[data-role=asm-2]').click();
+  await expect(asm.locator('.ag-step-list li').nth(2)).toHaveAttribute('aria-current', 'step');
+  await expect(asm.locator('canvas')).toHaveAttribute('aria-label', new RegExp(`step 3: ${A.steps[2].title}`));
+});
+
+test('assembly: arrow keys turn the view and Home brings the first view back', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const canvas = asmOf(page).locator('canvas');
+  await drawn(asmOf(page));
+  await canvas.focus();
+  const first = await canvas.screenshot();
+  await page.keyboard.press('ArrowLeft');
+  expect((await canvas.screenshot()).equals(first)).toBe(false);
+  await page.keyboard.press('Home');
+  expect((await canvas.screenshot()).equals(first)).toBe(true);
+});
+
+test('assembly: a plain wheel scrolls the page over the view, ctrl or cmd with the wheel zooms it', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.goto(url('assembly'));
+  await drawn(asmOf(page));
+  await page.addStyleTag({ content: 'body { padding-bottom: 150vh }' });
+  // whether the view kept the last wheel event from the page: read after the canvas handler, as the event bubbles up
+  await page.evaluate(() => addEventListener('wheel', e => { window.kept = e.defaultPrevented; }));
+  const canvas = asmOf(page).locator('canvas');
+  const pointAt = async () => { await canvas.scrollIntoViewIfNeeded(); const box = await canvas.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); };
+  await pointAt();
+  const y = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+  expect(await page.evaluate(() => window.kept)).toBe(false);
+  for (const key of ['Control', 'Meta']) {
+    await pointAt();
+    const before = await page.evaluate(() => scrollY), shown = await canvas.screenshot();
+    await page.keyboard.down(key);
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up(key);
+    await expect.poll(() => page.evaluate(() => window.kept), key).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    expect(await changed(page, await canvas.screenshot(), shown), key).toBeGreaterThan(.01);
+  }
+});
+
+test('assembly: a step change while the models load shows that step once they are in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/*.stl', async route => { await gate; await route.continue(); });
+  await page.goto(url('assembly'));
+  const asm = asmOf(page), canvas = asm.locator('canvas');
+  await asm.locator('[data-action=asm-next]').click();
+  await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 2 of ${A.steps.length}`);
+  release();
+  await drawn(asm);
+  const loaded = await canvas.screenshot();
+  await asm.locator('[data-action=asm-prev]').click();
+  expect(await changed(page, await canvas.screenshot(), loaded)).toBeGreaterThan(.01);
+  await asm.locator('[data-action=asm-next]').click();
+  expect(await changed(page, await canvas.screenshot(), loaded)).toBeLessThan(.001);
+});
+
+test('assembly: play all names its state in the label only, without aria-pressed', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const all = asmOf(page).locator('[data-action=asm-all]');
+  await drawn(asmOf(page));
+  await expect(all).toHaveText('Play all steps');
+  await all.click();
+  await expect(all).toHaveText('Stop');
+  await expect(all).not.toHaveAttribute('aria-pressed');
+});
+
+test('assembly: model keys that name members of every object, constructor and toString, load their models', async ({ page }) => {
+  const renamed = { base: 'constructor', bolt: 'toString' };
+  await page.route('**/guide.json', async route => {
+    const response = await route.fetch(), guide = await response.json(), a = guide.assembly;
+    a.models = Object.fromEntries(Object.entries(a.models).map(([key, path]) => [renamed[key] ?? key, path]));
+    for (const p of [...a.parts, ...a.fasteners]) p.model = renamed[p.model] ?? p.model;
+    await route.fulfill({ response, json: guide });
+  });
+  const models = [];
+  page.on('request', r => r.url().endsWith('.stl') && models.push(new URL(r.url()).pathname.split('/').pop()));
+  await page.goto(url('assembly'));
+  await drawn(asmOf(page));
+  expect(models.sort((a, b) => a.localeCompare(b))).toEqual(['base.stl', 'block.stl', 'bolt.stl', 'lid.stl']);
+});
+
+test('assembly: a step tick is stored in the guide storage with the other ticks', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const asm = asmOf(page);
+  await asm.locator(`[data-check="asm-${A.steps[0].id}"]`).check();
+  await expect(asm.locator('.ag-progress')).toHaveText(`1 / ${A.steps.length} checked`);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), D.storage)).toEqual({ [`asm-${A.steps[0].id}`]: true });
+  await page.reload();
+  await expect(asmOf(page).locator(`[data-check="asm-${A.steps[0].id}"]`)).toBeChecked();
+});
+
+for (const scheme of ['light', 'dark']) {
+  test(`assembly: no accessibility violations (WCAG 2.2 AA), ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(url('assembly'));
+    await drawn(asmOf(page));
+    const { violations } = await new AxeBuilder({ page }).include('.ag-guide').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+}
+
+test('assembly: a page without one loads neither the 3D view nor three.js', async ({ page }) => {
+  const asked = [];
+  page.on('request', r => {
+    const path = new URL(r.url()).pathname;
+    if (path.endsWith('/buildguide-assembly.js') || path.includes('/vendor/three/') || path.endsWith('.stl')) asked.push(path);
+  });
+  await page.goto(url('steps'));
+  await expect(stepsOf(page)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
 });

@@ -50,7 +50,7 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
 
    | Prop | Meaning |
    |---|---|
-   | `view` | `bom`, `steps`, `board`, or `guide` (the BOM, the steps and all boards behind tabs) |
+   | `view` | `bom`, `steps`, `board`, `assembly` (the 3D assembly), or `guide` (the BOM, the steps and all boards behind tabs) |
    | `board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys to show, in that order |
    | `guide` | an id from `guides`; without it the component shows the guide of `data` |
 
@@ -71,7 +71,7 @@ A wrong prop does not stop the build. The page shows it:
 
 ## What a page loads
 
-The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
+The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. The models of an assembly go below the folder of the published data as they sit below the data file, those of a named guide below `guides/<id>/`; a build where two different files would land on one path fails with both data files named. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
 
 ## Texts and theme
 
@@ -87,4 +87,4 @@ From the repository root, in the dev container: `npm test` (plugin tests), `npm 
 
 ## Licenses
 
-MIT (`LICENSE`). The package bundles core with its vendored JointJS (MPL-2.0) and libavoid-js (LGPL-2.1-or-later), see `core/vendor/README.txt` in the package.
+MIT (`LICENSE`). The package bundles core with its third-party files: JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT), see `core/vendor/README.txt` in the package.

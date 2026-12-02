@@ -66,3 +66,29 @@ test('the schema knows the keys of the string table, accepts strings in the guid
     assert.deepEqual([...new Set(validate.errors.map(e => e.instancePath))], [path]);
   }
 });
+
+test('the schema keeps an assembly model below the data folder, also against a percent-encoded .. segment and characters URL strips', () => {
+  const guide = read('../example/guide.json');
+  for (const path of ['models/plate.stl', 'models/..plate.stl', 'models/%2e/plate.STL', 'models/top plate.stl']) {
+    guide.assembly.models.x = path;
+    assert.equal(validate(guide), true, path);
+  }
+  for (const path of ['../plate.stl', 'models/../../plate.stl', 'models/%2e%2e/plate.stl', '%2E./plate.stl', 'models/.%2E/plate.stl', '/plate.stl', 'https://example.org/plate.stl', 'plate.obj',
+    ' ../plate.stl', '\n../plate.stl', '\u0001../plate.stl', 'models/.\t./plate.stl', 'models/.\r./plate.stl', 'models/.\n./plate.stl']) {
+    guide.assembly.models.x = path;
+    assert.equal(validate(guide), false, path);
+    assert.deepEqual(validate.errors.map(e => e.instancePath), ['/assembly/models/x'], path);
+  }
+});
+
+test('the schema takes a placement with the bottom row 0 0 0 1 and rejects another row or a value that is not a number', () => {
+  const guide = read('../example/guide.json'), part = guide.assembly.parts[1];
+  part.matrix = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1.0004];
+  assert.equal(validate(guide), true, JSON.stringify(validate.errors));
+  for (const [i, value] of [[3, .1], [11, -.01], [15, 2], [0, '1']]) {
+    const copy = structuredClone(guide);
+    copy.assembly.parts[1].matrix[i] = value;
+    assert.equal(validate(copy), false, `${i}: ${value}`);
+    assert.deepEqual([...new Set(validate.errors.map(e => e.instancePath))], [`/assembly/parts/1/matrix/${i}`]);
+  }
+});

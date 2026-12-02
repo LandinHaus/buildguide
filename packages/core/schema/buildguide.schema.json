@@ -39,7 +39,7 @@
     "steps": {
       "type": "object",
       "required": ["items"],
-      "description": "text steps, one list with a tick each: the steps component and the later 3D assembly view",
+      "description": "text steps, one list with a tick each: the steps component",
       "properties": {
         "title": { "type": "string", "description": "tab label in the combined guide; default: Steps" },
         "note": { "type": "string" },
@@ -62,13 +62,103 @@
       "additionalProperties": false
     },
     "boards": { "type": "object", "additionalProperties": { "$ref": "#/$defs/board" } },
+    "assembly": {
+      "type": "object",
+      "required": ["models", "parts", "steps"],
+      "description": "the 3D assembly: parts move into place step by step, then their fasteners along their axes. Millimeters, Z up",
+      "properties": {
+        "note": { "type": "string" },
+        "models": {
+          "type": "object",
+          "description": "binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character",
+          "additionalProperties": { "type": "string", "pattern": "^(?!(.*/)?(\\.|%2[eE]){2}/)[^/\\\\?#:\\x00-\\x20][^\\\\?#:\\x00-\\x1f]*\\.[sS][tT][lL]$" }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "model", "step"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "description": "unique among the parts" },
+              "title": { "type": "string", "minLength": 1 },
+              "model": { "type": "string", "description": "key in models" },
+              "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "surface color; default: a neutral gray" },
+              "step": { "type": "string", "description": "id of the step that moves the part into place" },
+              "matrix": { "$ref": "#/$defs/matrix", "description": "placement of the model; default: as modeled" },
+              "explode": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "where the part starts, relative to its place, in millimeters; default: 0 0 60" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "fasteners": {
+          "type": "array",
+          "description": "screws, nuts and the like: they move in the step of their host part, after it, along their own Z axis",
+          "items": {
+            "type": "object",
+            "required": ["model", "host", "instances"],
+            "properties": {
+              "model": { "type": "string", "description": "key in models" },
+              "kind": { "type": "string", "description": "name in the step's fastener list, such as M4x12; default: the model key" },
+              "host": { "type": "string", "description": "id of the part the fasteners go into" },
+              "order": { "type": "integer", "minimum": 0, "description": "fasteners with a lower order move first within the step; default: 0" },
+              "explode": { "type": "number", "description": "start distance along the fastener's Z axis, in millimeters; default: 30" },
+              "instances": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/matrix" }, "description": "one placement per fastener" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "description": "unique among the assembly steps; the tick key is asm-<id>" },
+              "title": { "type": "string", "minLength": 1 },
+              "text": { "type": "string", "description": "plain text, shown with the step" },
+              "note": { "$ref": "#/$defs/note" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "views": {
+          "type": "array",
+          "description": "camera presets; the first is the view at the start",
+          "items": {
+            "type": "object",
+            "required": ["title", "azimuth", "elevation"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1 },
+              "azimuth": { "type": "number", "description": "degrees about the Z axis, from the X axis" },
+              "elevation": { "type": "number", "minimum": -90, "maximum": 90, "description": "degrees above the XY plane" },
+              "zoom": { "type": "number", "exclusiveMinimum": 0, "description": "larger is closer; default: 1, the whole assembly in view" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "strings": { "$ref": "#/$defs/strings", "description": "texts of the components in the language of the guide: each replaces the English text of its key" }
   },
   "additionalProperties": false,
   "$defs": {
+    "matrix": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "description": "4x4 transform, column-major, millimeters: a rotation and a translation, no scale, shear or mirror (the check tests the axes), bottom row 0 0 0 1, each within 0.001",
+      "items": { "type": "number" },
+      "prefixItems": [
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": -0.001, "maximum": 0.001 },
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": -0.001, "maximum": 0.001 },
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": -0.001, "maximum": 0.001 },
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number", "minimum": 0.999, "maximum": 1.001 }
+      ]
+    },
     "strings": {
       "type": "object",
-      "propertyNames": { "enum": ["saved", "notSaved", "exportProgress", "importProgress", "progressFile", "resetProgress", "undo", "imported", "importedNotSaved", "notProgress", "tooLarge", "reset", "resetNotSaved", "restored", "restoredNotSaved", "toolsFailed", "checked", "allChecked", "whatChecked", "parts", "steps", "connections", "print", "exportCsv", "exportFailed", "bom", "find", "search", "showParts", "all", "missing", "done", "noMatch", "filter", "qty", "component", "specification", "quantity", "group", "components", "link", "enlarge", "image", "close", "zoomFailed", "stepsTitle", "usesParts", "note", "caution", "warning", "stepsOf", "fullscreen", "exitFullscreen", "zoomOut", "zoomIn", "fit", "show", "visible", "thisStep", "selectedConnection", "allConnections", "from", "to", "cable", "ringEnd", "plainEnd", "markChecked", "isChecked", "loading", "previous", "nextStep", "nextConnection", "lastConnection", "inStep", "allOf", "connection", "boardLabel", "connectionLabel", "ringAt", "checkedLabel", "noRenderer", "noRouter", "number", "color", "size", "yes", "no", "byStep", "guide", "tabsFailed", "unknown", "unavailable", "noScript"] },
+      "propertyNames": { "enum": ["saved", "notSaved", "exportProgress", "importProgress", "progressFile", "resetProgress", "undo", "imported", "importedNotSaved", "notProgress", "tooLarge", "reset", "resetNotSaved", "restored", "restoredNotSaved", "toolsFailed", "checked", "allChecked", "whatChecked", "parts", "steps", "connections", "print", "exportCsv", "exportFailed", "bom", "find", "search", "showParts", "all", "missing", "done", "noMatch", "filter", "qty", "component", "specification", "quantity", "group", "components", "link", "enlarge", "image", "close", "zoomFailed", "stepsTitle", "usesParts", "note", "caution", "warning", "stepsOf", "fullscreen", "exitFullscreen", "zoomOut", "zoomIn", "fit", "show", "visible", "thisStep", "selectedConnection", "allConnections", "from", "to", "cable", "ringEnd", "plainEnd", "markChecked", "isChecked", "loading", "previous", "nextStep", "nextConnection", "lastConnection", "inStep", "allOf", "connection", "boardLabel", "connectionLabel", "ringAt", "checkedLabel", "noRenderer", "noRouter", "number", "color", "size", "yes", "no", "byStep", "stepOf", "playStep", "playAll", "stop", "views", "fasteners", "loadingView", "noViewer", "viewerLabel", "guide", "tabsFailed", "unknown", "unavailable", "noScript"] },
       "additionalProperties": { "type": "string" }
     },
     "note": {

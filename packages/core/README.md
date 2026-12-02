@@ -19,7 +19,7 @@ Docs: https://landinhaus.github.io/buildguide/
 
    Or install `@landinhaus/buildguide` from npm with `npm install @landinhaus/buildguide` and copy `node_modules/@landinhaus/buildguide/lib/` into the site's assets.
 
-2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps or one board (wiring or tubing). Use as many as you like on one page, each board once:
+2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps, one board (wiring or tubing) or the 3D assembly (`data-buildguide="assembly"`; its STL models are paths relative to the data file). Use as many as you like on one page, each board once:
 
    <!-- --8<-- [start:snippet] -->
    ```html
@@ -51,4 +51,4 @@ The source is strict TypeScript in `src/`. `npm run build` compiles it into `lib
 
 ## Licenses
 
-MIT (`LICENSE`). Vendored unmodified in `src/vendor/` (`src/vendor/README.txt`): [JointJS](https://github.com/clientIO/joint) `@joint/core` 4.3.4 (MPL-2.0) and [libavoid-js](https://github.com/Aksem/libavoid-js) 0.5.0-beta.5 (LGPL-2.1-or-later).
+MIT (`LICENSE`). Vendored unmodified in `src/vendor/` (`src/vendor/README.txt`): [JointJS](https://github.com/clientIO/joint) `@joint/core` 4.3.4 (MPL-2.0) and [libavoid-js](https://github.com/Aksem/libavoid-js) 0.5.0-beta.5 (LGPL-2.1-or-later). The build copies [three.js](https://github.com/mrdoob/three.js) `three` 0.187.0 (MIT) from npm, unmodified, into `lib/vendor/three/`.

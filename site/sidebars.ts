@@ -29,6 +29,7 @@ export default {
       { id: 'example/steps', label: 'Steps' },
       { id: 'example/wiring', label: 'Wiring' },
       { id: 'example/tubing', label: 'Tubing' },
+      { id: 'example/assembly', label: '3D assembly' },
       { id: 'example/all', label: 'All components' },
       { id: 'example/guide', label: 'Combined' },
       { id: 'example/second', label: 'Two guides' },

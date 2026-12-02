@@ -1,15 +1,16 @@
-/* BuildGuide components: a BOM checklist, a text step list and board workspaces (wiring, tubing) from one guide data object, alone or behind tabs.
-   Markup: <div data-buildguide="bom"></div>, <div data-buildguide="steps"></div>, <div data-buildguide="board" data-board="wiring"></div> or <div data-buildguide="guide"></div>, any number per page,
+/* BuildGuide components: a BOM checklist, a text step list, board workspaces (wiring, tubing) and a 3D assembly from one guide data object, alone or behind tabs.
+   Markup: <div data-buildguide="bom"></div>, <div data-buildguide="steps"></div>, <div data-buildguide="board" data-board="wiring"></div>, <div data-buildguide="assembly"></div> or <div data-buildguide="guide"></div>, any number per page,
    plus the data in <script type="application/json" id="guide-data"> (any element with that id) or a data-src="guide.json" URL on the div.
    This file is a script, not a module: it compiles to a classic script, and the declarations below are global. */
 
 /** The saved ticks of one guide, stored as one JSON object under its `storage` key: tick key to ticked or not. */
 type BuildGuideProgress = Record<string, boolean>;
-/** The options of `BuildGuide.mount`; view, board and assets fall back to the root's `data-buildguide`, `data-board` and `data-assets`.
+/** The options of `BuildGuide.mount`; view, board, assets and models fall back to the root's `data-buildguide`, `data-board`, `data-assets` and `data-models`.
+    `models` is the URL the assembly's model paths are relative to: the data file's URL (scan passes it), else the page.
     `lang` (a language tag such as `de` or `en`) picks the shipped table of texts instead of the root's nearest `lang` attribute.
     `strings` replaces the texts of the keys it names; the guide's and the board's `strings` win over it. */
 interface BuildGuideMountOptions {
-  view?: 'bom' | 'steps' | 'board' | 'guide' | undefined; board?: string | undefined; assets?: string | undefined; lang?: string | undefined;
+  view?: 'bom' | 'steps' | 'board' | 'assembly' | 'guide' | undefined; board?: string | undefined; assets?: string | undefined; models?: string | undefined; lang?: string | undefined;
   strings?: Partial<Omit<import('./buildguide-check.mjs').Strings, 'noScript'>> | undefined;
 }
 /** The detail of the `buildguide-progress` event, sent on `document` when a component imports, resets or restores progress. */
@@ -45,6 +46,8 @@ interface BuildGuideTabsContext {
   pairs(): string[]; nameOf(pair: string): string | null; pairValue(pair: string): string; putPair(name: string, value: string): boolean;
   mount(root: HTMLElement, data: import('./buildguide-check.mjs').Guide, options: BuildGuideMountOptions): () => void; id: string;
 }
+/** The 3D view of an assembly (buildguide-assembly.js): show resolves true once a step's motion has ended, false when another call cut it short. */
+interface BuildGuideAssemblyStage { show(step: number, animate: boolean): Promise<boolean>; view(index: number): void; destroy(): void }
 /** The features loaded on first use: buildguide-<name>.js sets window.BuildGuideModules[name]; a language's texts are buildguide-<lang>.js. */
 interface BuildGuideModuleMap {
   de: Partial<Omit<import('./buildguide-check.mjs').Strings, 'noScript'>>;
@@ -52,6 +55,7 @@ interface BuildGuideModuleMap {
   zoom: (context: { root: HTMLElement; t: BuildGuideText }, key: string) => () => void;
   export: (context: BuildGuideExportContext, action: 'csv' | 'print') => void;
   tabs: (context: BuildGuideTabsContext, root: HTMLElement, data: import('./buildguide-check.mjs').Guide, options: BuildGuideMountOptions) => () => void;
+  assembly: (host: HTMLElement, data: import('./buildguide-check.mjs').Assembly, options: { models: string; three: string; step: number }) => Promise<BuildGuideAssemblyStage>;
 }
 // biome-ignore lint/correctness/noUnusedVariables: merges into the DOM's Window
 interface Window {
@@ -186,6 +190,16 @@ interface Window {
     yes: 'Yes',
     no: 'No',
     byStep: 'All connections by step',
+    // the assembly
+    stepOf: 'Step {n} of {m}',
+    playStep: 'Play step',
+    playAll: 'Play all steps',
+    stop: 'Stop',
+    views: 'Views',
+    fasteners: 'Fasteners: {list}',
+    loadingView: 'Loading 3D view…',
+    noViewer: '3D view unavailable. Use the step list below.',
+    viewerLabel: '3D view, step {n}: {title}. Arrow keys turn, + and - zoom, Home resets the view.',
     // the combined guide and the errors of a component
     guide: 'Guide',
     tabsFailed: 'Guide tabs did not load.',
@@ -265,7 +279,7 @@ interface Window {
       if (tabs) start(tabs); else ext('tabs').then(start).catch(error => { console.error(error); if (mounted.get(root) === destroy) root.textContent = t('tabsFailed'); });
       return destroy;
     }
-    if (view === 'bom' ? !D.bom : view === 'steps' ? !D.steps : !board) { root.textContent = t('unknown', {name: `${view}${boardKey ? ' ' + boardKey : ''}`}); return () => {}; }
+    if (view === 'bom' ? !D.bom : view === 'steps' ? !D.steps : view === 'assembly' ? !D.assembly : !board) { root.textContent = t('unknown', {name: `${view}${boardKey ? ' ' + boardKey : ''}`}); return () => {}; }
     const ASSETS = new URL(options.assets ?? root.dataset.assets ?? 'assets/', location.href);
     const steps = board?.steps || [];
     // the key, title and prefix of a board; only a board view reads them
@@ -288,8 +302,9 @@ interface Window {
     const count = <T,>(list: T[], key: (item: T) => string) => list.filter(x => checked(key(x))).length;
     const stepKey = (s: TextStep) => `step-${s.id}`;
     const all = () => steps.flatMap(s => s.connections);
-    const tally = (): [number, number] => view === 'steps' ? [count(textSteps, stepKey), textSteps.length] : board ? [count(all(), connKey), all().length] : [count(items, bomKey), items.length];
-    const what = t(board ? 'connections' : view === 'steps' ? 'steps' : 'parts');
+    const asmSteps = D.assembly?.steps || [], asmKey = (s: { id: string }) => `asm-${s.id}`;
+    const tally = (): [number, number] => view === 'steps' ? [count(textSteps, stepKey), textSteps.length] : view === 'assembly' ? [count(asmSteps, asmKey), asmSteps.length] : board ? [count(all(), connKey), all().length] : [count(items, bomKey), items.length];
+    const what = t(board ? 'connections' : view === 'steps' || view === 'assembly' ? 'steps' : 'parts');
     let wasDone: boolean | undefined;
     const state: { step: number; wire: number; scope: string; zoom: number; expanded: boolean; search: string; filter: 'All' | 'Missing' | 'Done'; message: string; pageY?: number } =
       {step: 0, wire: 0, scope: board?.scope || 'step', zoom: 0, expanded: false, search: '', filter: 'All', message: ''};
@@ -355,7 +370,7 @@ interface Window {
       if (last) message = t('allChecked', {what});
       wasDone = done;
       root.toggleAttribute('data-complete', done);
-      root.innerHTML = `${board ? renderBoard() : view === 'steps' ? renderSteps() : renderBOM()}<p class="ag-status">${esc(t(persistent ? 'saved' : 'notSaved'))}</p>
+      root.innerHTML = `${board ? renderBoard() : view === 'steps' ? renderSteps() : view === 'assembly' ? renderAssembly() : renderBOM()}<p class="ag-status">${esc(t(persistent ? 'saved' : 'notSaved'))}</p>
         <div class="ag-progress-tools">${button(t('exportProgress'), 'export-progress')}${button(t('importProgress'), 'import-progress')}<input type="file" accept=".json,application/json" data-role="import-file" aria-label="${esc(t('progressFile'))}" hidden>${button(t('resetProgress'), 'reset-progress')}<span class="ag-message" role="status">${message ? '' : line('')}</span></div>`;
       // a live region announces text added to an existing element, not text that arrives with it
       if (message) setTimeout(() => { const live = root.querySelector('.ag-message'); if (live && alive() && (!last || root.hasAttribute('data-complete'))) { live.innerHTML = line(message); bind(); } }, 50);
@@ -377,6 +392,7 @@ interface Window {
         });
         stopSizing = fitWorkspace();
       }
+      if (view === 'assembly') attachStage();
       updateScreenButton();
       if (refocus) root.querySelector<HTMLElement>(refocus)?.focus({preventScroll: true});
       const strip = root.querySelector('.ag-steps'), current = strip?.querySelector('[aria-current]');
@@ -450,6 +466,49 @@ interface Window {
     const filteredParts = () => items.filter(p => `${p.part} ${p.spec ?? ''} ${p.group}`.toLowerCase().includes(state.search.toLowerCase()) && (state.filter === 'All' || checked(bomKey(p)) === (state.filter === 'Done')));
     function renderBOM() {
       return `<section class="ag-bom"><div class="ag-head"><div>${bom.note ? `<p>${esc(bom.note)}</p>` : ''}</div>${actions()}</div><div class="ag-bom-tools"><label class="ag-search"><input type="search" data-role="search" placeholder="${esc(t('find'))}" aria-label="${esc(t('search'))}" value="${esc(state.search)}"></label><select data-role="filter" aria-label="${esc(t('showParts'))}">${(['All', 'Missing', 'Done'] as const).map(v => `<option value="${v}">${esc(t(v.toLowerCase() as Lowercase<typeof v>))}</option>`).join('')}</select></div><div class="ag-bom-results">${bomRows()}</div></section>`;
+    }
+    // the assembly: the stage element and its canvas outlive a render, so a tick or a step change keeps the 3D view and its camera
+    let stage: BuildGuideAssemblyStage | undefined, stageHost: HTMLElement | undefined, playing = false;
+    const A = () => D.assembly as import('./buildguide-check.mjs').Assembly;
+    function renderAssembly() {
+      const s = asmSteps[state.step], n = state.step + 1, m = asmSteps.length;
+      const fasteners = (A().fasteners || []).filter(f => A().parts.find(p => p.id === f.host)?.step === s?.id).map(f => `${(f.instances || []).length} × ${f.kind || f.model}`);
+      const row = (x: { id: string; title: string }, i: number) => { const done = checked(asmKey(x)); return `<li class="ag-step-item ${done ? 'is-done' : ''}" ${i === state.step ? 'aria-current="step"' : ''}><label class="ag-have"><input type="checkbox" data-check="${esc(asmKey(x))}" aria-label="${esc(x.title)}" ${done ? 'checked' : ''}></label><button type="button" class="ag-asm-go" data-role="asm-${i}"><span class="ag-step-id ${done ? 'complete' : ''}" aria-hidden="true">${i + 1}</span> ${esc(x.title)}</button></li>`; };
+      return `<section class="ag-assembly"><div class="ag-head"><div>${A().note ? `<p>${esc(A().note)}</p>` : ''}</div><div class="ag-bom-actions">${progress()}</div></div>
+        <div class="ag-asm-work"><div class="ag-asm-stage"></div><div class="ag-asm-side"><p class="ag-result-count ag-asm-count" role="status">${esc(t('stepOf', {n, m}))}</p><p><strong class="ag-step-title">${esc(s?.title)}</strong></p>${s?.text ? `<p class="ag-step-text">${esc(s.text)}</p>` : ''}${noteLine(s?.note)}${fasteners.length ? `<p class="ag-step-parts">${esc(t('fasteners', {list: fasteners.join(', ')}))}</p>` : ''}
+        <div class="ag-asm-controls">${button(t('previous'), 'asm-prev', n > 1 ? '' : 'disabled')}${button(t('nextStep'), 'asm-next', n < m ? '' : 'disabled')}${button(t('playStep'), 'asm-play')}${button(playing ? t('stop') : t('playAll'), 'asm-all')}</div>
+        ${(A().views || []).length > 1 ? `<div class="ag-asm-controls" role="group" aria-label="${esc(t('views'))}">${(A().views || []).map((v, i) => `<button type="button" data-role="asm-view-${i}">${esc(v.title)}</button>`).join('')}</div>` : ''}
+        <ol class="ag-step-list">${asmSteps.map(row).join('')}</ol></div></div></section>`;
+    }
+    function attachStage() {
+      const label = () => t('viewerLabel', {n: state.step + 1, title: asmSteps[state.step]?.title ?? ''});
+      if (!stageHost) {
+        stageHost = document.createElement('div'); stageHost.className = 'ag-asm-canvas'; stageHost.textContent = t('loadingView');
+        const host = stageHost, models = options.models ?? root.dataset.models ?? location.href;
+        ext('assembly').then(create => create(host, A(), {models: new URL(models, location.href).href, three: new URL('vendor/three/three.module.js', HERE).href, step: state.step}))
+          .then(made => { if (alive()) { stage = made; void made.show(state.step, false); host.dataset.ready = 'true'; host.querySelector('canvas')?.setAttribute('aria-label', label()); } else made.destroy(); })
+          .catch(error => { console.error(error); host.textContent = t('noViewer'); host.dataset.ready = 'error'; });
+      }
+      root.querySelector('.ag-asm-stage')?.replaceWith(stageHost);
+      stageHost.querySelector('canvas')?.setAttribute('aria-label', label());
+      const go = (i: number, animate = true) => { playing = false; state.step = i; render(); void stage?.show(i, animate); };
+      for (const b of root.querySelectorAll<HTMLElement>('[data-role^="asm-"]')) {
+        const [, kind, i] = (b.dataset.role as string).split('-');
+        b.onclick = () => kind === 'view' ? stage?.view(Number(i)) : go(Number(kind));
+      }
+      const on = (action: string, run: () => void) => { const b = root.querySelector<HTMLElement>(`[data-action="${action}"]`); if (b) b.onclick = run; };
+      on('asm-prev', () => go(state.step - 1));
+      on('asm-next', () => go(state.step + 1));
+      on('asm-play', () => go(state.step));
+      on('asm-all', async () => {
+        if (playing) { go(state.step, false); return; }
+        playing = true;
+        for (let i = 0; i < asmSteps.length && playing && alive(); i++) {
+          state.step = i; render();
+          if (!stage || !await stage.show(i, true)) break;
+        }
+        if (alive()) { playing = false; render(); }
+      });
     }
     function renderSteps() {
       const row = (s: TextStep, i: number) => {
@@ -565,7 +624,7 @@ interface Window {
     const destroy = () => {
       if (mounted.get(root) !== destroy) return;
       for (const stop of cleanups) stop();
-      stopSizing?.(); drawing?.destroy(); drawing = null;
+      stopSizing?.(); drawing?.destroy(); drawing = null; playing = false; stage?.destroy();
       if (state.expanded) { document.body.classList.remove('ag-no-scroll'); if (document.fullscreenElement === root) document.exitFullscreen().catch(ignore); }
       root.replaceChildren(); root.classList.remove('ag-guide', 'ag-expanded'); root.removeAttribute('data-complete'); root.style.removeProperty('--ag-board-ratio');
       mounted.delete(root);
@@ -592,7 +651,7 @@ interface Window {
       const data = root.dataset.src ? fetchData(root.dataset.src) : Promise.resolve().then(() => inlineData ||= inline && JSON.parse(inline.textContent as string));
       // data that fails to load waits for the language's texts too, so its message is in the component's language
       // a language file that did not load leaves the English texts and the element's lang, without a second request
-      pending.push(Promise.all([data.catch(ignore), tabs, texts]).then(([D, , table]) => { if (!D) throw new Error('no guide data'); if (!entry.dead) entry.stop = mount(root, D, {assets: root.dataset.assets ?? inline?.dataset.assets}, table || {}); })
+      pending.push(Promise.all([data.catch(ignore), tabs, texts]).then(([D, , table]) => { if (!D) throw new Error('no guide data'); if (!entry.dead) entry.stop = mount(root, D, {assets: root.dataset.assets ?? inline?.dataset.assets, models: root.dataset.models ?? (root.dataset.src ? new URL(root.dataset.src, location.href).href : inline?.dataset.models)}, table || {}); })
         .catch(() => { if (!entry.dead) root.textContent = (lang && window.BuildGuideModules?.[lang])?.unavailable || EN.unavailable; }));
     }
     // a fragment such as #top&wiring=B/1 names no element, so the browser does not scroll: do it once the components have their height

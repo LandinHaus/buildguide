@@ -1,6 +1,6 @@
 # Offline use
 
-A guide works without a network once the browser holds the files below, for example on a workshop tablet. The components fetch only these files, the guide data and the BOM images. Cache these files, the page that holds the component and the guide data, and every component works offline. Ticks need no network: they live in `localStorage`.
+A guide works without a network once the browser holds the files below, for example on a workshop tablet. The components fetch only these files, the guide data, the BOM images and the models of an assembly. Cache these files, the page that holds the component, the guide data and its images and models, and every component works offline. Ticks need no network: they live in `localStorage`.
 
 ## Files
 
@@ -15,6 +15,7 @@ The page fetches a file when the component needs it:
 | `buildguide-zoom.js` | on the first click on a BOM image |
 | `buildguide-tabs.js` | with the data of a `guide` component |
 | `buildguide-de.js` | with a component in German ([Texts and language](reference.mdx#texts-and-language)) |
+| `buildguide-assembly.js`, `vendor/three/three.module.js` and `vendor/three/three.core.js` (three.js) | with an assembly |
 
 The sizes are generated from the files of this release.
 
@@ -27,7 +28,7 @@ The URLs are the ones the page requests, built from the URL of `buildguide.js` (
 | [Plain HTML](core.mdx) | where you unpacked the archive, for example `assets/buildguide-<version>/` | the guide data (`data-src`), the page itself |
 | [Docusaurus](docusaurus.mdx) | `<baseUrl>assets/buildguide/` | `guide.json` in the same folder (the guide data) and `guides/<id>.json` for each guide of the `guides` option that a page uses, every page that holds a component and the site's own bundles |
 
-BOM images are fetched from the folder of `data-assets` (the `assets` option of the plugins) under the file name in each item's `image`. The license files shipped with the libraries are not fetched. To see the exact list for a page, open it and run this in the browser console:
+BOM images are fetched from the folder of `data-assets` (the `assets` option of the plugins) under the file name in each item's `image`. An assembly fetches every file of `assembly.models`, relative to the guide data (`data-models` sets another base, see [Reference](reference.mdx#attributes-you-write)); the Docusaurus plugin copies them next to `guide.json`, and those of a guide of its `guides` option into `guides/<id>/`. The license files shipped with the libraries are not fetched. To see the exact list for a page, open it and run this in the browser console:
 
 ```js
 [location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)]
@@ -35,7 +36,7 @@ BOM images are fetched from the folder of `data-assets` (the `assets` option of 
 
 ## A service worker
 
-Save it as `sw.js` at the root of the site (a worker controls only the folder it is in) and replace the list with the URLs of your site: the core files, the guide data, the images of the BOM and each page that holds a component.
+Save it as `sw.js` at the root of the site (a worker controls only the folder it is in) and replace the list with the URLs of your site: the core files, the guide data, the images of the BOM, the models of an assembly and each page that holds a component.
 
 ```js title="sw.js"
 // change the name with every release of the site: the old cache is deleted when the new worker activates
