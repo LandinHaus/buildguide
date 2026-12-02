@@ -1,7 +1,7 @@
 /* OpenMarksman brand for Docusaurus sites, version 1 (from OpenMarksman/Brand, docusaurus/brand.css; copy, do not link): the palette tokens and their mapping to Infima, Pagefind's search modal
    and BuildGuide components. Colors only, no layout: each site adds its own layout file.
    Slate neutrals from the Mantine color generator (seed #63687C), Mantine blue as the one accent (blue.8 light,
-   blue.4 dark, as primaryColor in the Ballistics app), amber only for safety. Docusaurus sets data-theme on <html>.
+   blue.4 dark, as primaryColor in the Workbench app), amber only for safety. Docusaurus sets data-theme on <html>.
    The light tokens are the first rule, so a site's tools can read them (AutoLever: tools/social_card.py). */
 :root,
 [data-theme="light"] {
