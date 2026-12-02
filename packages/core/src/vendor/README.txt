@@ -16,6 +16,5 @@ These separate JavaScript and WASM files may be replaced with compatible version
 three.js three 0.187.0, MIT
 Distribution: https://www.npmjs.com/package/three/v/0.187.0
 Source: https://github.com/mrdoob/three.js/tree/r187
-SHA-256 of three/three.module.js (build/three.module.js of the npm tarball): 104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341
-SHA-256 of three/three.core.js (build/three.core.js of the npm tarball): 613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578
+Not kept in the repository: the build copies build/three.module.js, build/three.core.js and LICENSE of the npm package three, which package.json pins, unmodified into three/.
 License: three/LICENSE

@@ -36,6 +36,7 @@
     "@types/node": "26.6.10",
     "@types/three": "0.187.0",
     "ajv": "8.20.0",
+    "three": "0.187.0",
     "typescript": "7.0.2"
   }
 }
