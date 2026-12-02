@@ -9,7 +9,7 @@
     "directory": "packages/docusaurus"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public"
   },
   "main": "lib/index.js",
   "files": [
