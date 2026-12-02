@@ -5,8 +5,7 @@ name: Release
 # RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with GITHUB_TOKEN wait for a maintainer to approve
 # their workflow runs, the App's PRs run them. GitHub signs the App's API commits, which main requires.
 # The jobs core and docusaurus attach the archives to the GitHub Release and pack the npm tarballs; the job publish puts
-# them on npm with provenance through npm trusted publishing (no npm token), core first. Publishing is off until the
-# repository variable NPM_PUBLISH is `true`; the archives are attached either way.
+# them on npm with provenance through npm trusted publishing (no npm token), core first.
 on:
   push:
     branches: [main]
@@ -107,7 +106,7 @@ jobs:
   publish:
     needs: [core, docusaurus]
     if: >-
-      ${{ !cancelled() && vars.NPM_PUBLISH == 'true' && !contains(needs.*.result, 'failure') &&
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') &&
       contains(needs.*.result, 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -134,6 +133,29 @@ jobs:
             echo "::error::npm $found is older than 11.5.1"
             exit 1
           fi
+      # Before the first publish, every package must accept this run's OIDC token (the exchange `npm publish` makes,
+      # lib/utils/oidc.js of the npm CLI), so a missing or expired trusted publisher stops the run with nothing
+      # published. The npm token the exchange returns is discarded.
+      - name: Trusted publishers accept this run
+        env:
+          TARBALLS: ${{ runner.temp }}/npm
+        run: |
+          id_token=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -r '.value // empty')
+          if [ -z "$id_token" ]; then echo "::error::GitHub gave no OIDC token (id-token: write)"; exit 1; fi
+          echo "::add-mask::$id_token"
+          failed=0
+          while IFS= read -r tarball; do
+            name=$(tar -xzOf "$tarball" package/package.json | jq -r .name)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $id_token" "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${name/\//%2f}")
+            case "$code" in
+              2??) echo "$name: the trusted publisher accepts this run" ;;
+              *)
+                echo "::error::$name: npm refused this run's OIDC token (HTTP $code). Its trusted publisher must name $GITHUB_REPOSITORY, workflow release.yml, environment npm, with npm publish allowed: https://www.npmjs.com/package/$name/access"
+                failed=1
+                ;;
+            esac
+          done < <(find "$TARBALLS" -name '*.tgz')
+          exit "$failed"
       # Core before the plugin; a rerun skips what is on npm.
       - name: Publish with provenance
         run: |
