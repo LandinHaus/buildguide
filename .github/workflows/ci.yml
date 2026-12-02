@@ -63,6 +63,12 @@ jobs:
         with:
           version: 1.31.1
           advanced-security: false
+      # every public package is on npm (trusted publishing needs the name), no release-as left from a past release
+      - name: Release guards
+        env:
+          DOC: CONTRIBUTING.md#releases-and-pages
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/release-guard.sh
   # compares a pull request with its base: only a pull request runs the step, the job still reports on merge_group
   dependency-review:
     runs-on: ubuntu-latest

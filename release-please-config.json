@@ -60,7 +60,6 @@
   "packages": {
     "packages/core": {
       "component": "core",
-      "release-as": "0.3.0",
       "extra-files": [
         {
           "type": "json",
@@ -71,7 +70,6 @@
     },
     "packages/docusaurus": {
       "component": "docusaurus",
-      "release-as": "2.0.0",
       "extra-files": [
         {
           "type": "json",
