@@ -3,10 +3,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { STRING_KEYS } from '../lib/buildguide-check.mjs';
+import { DE } from './german-strings.mjs';
 
 const D = JSON.parse(readFileSync(new URL('../example/guide.json', import.meta.url)));
-// the German texts the components show (expected values; the shipped table is src/buildguide-de.ts)
-const DE = JSON.parse(readFileSync(new URL('./strings-de.json', import.meta.url)));
 const PREFIX = process.env.BUILDGUIDE_PREFIX ?? '';
 const ORIGIN = 'http://127.0.0.1:8080', BASE = `${ORIGIN}${PREFIX}/example/`;
 const CORE = process.env.BUILDGUIDE_SITE ? `${PREFIX}/assets/buildguide/` : '/lib/';
@@ -31,8 +30,9 @@ const csv = async (page, scope) => {
   return readFileSync(await (await download).path(), 'utf8').replace(/^\uFEFF/, '');
 };
 
-test('the German table names every key once', () => {
-  expect(Object.keys(DE)).toEqual([...STRING_KEYS]);
+// noScript is the plugins' own text: the German table leaves it out
+test('the German table names every key but noScript once', () => {
+  expect(Object.keys(DE)).toEqual(STRING_KEYS.filter(key => key !== 'noScript'));
 });
 
 // The words a person meets: every text node and the accessible names, placeholders and alt texts in the page, the CSV files too.
