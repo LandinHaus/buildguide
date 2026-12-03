@@ -146,15 +146,19 @@ function crossings(g) {
   return found;
 }
 
-// the example wiring board avoids the crossings its layout can avoid: wire 9 stays clear of wires 6 and 7, and wires 8, 10 and 12 do not interleave at relay K1
-for (const [view, go, avoid] of [
-  ['step C', page => page.goto(`${ORIGIN}/example/wiring/#wiring=C`), ['7x9']],
-  ['all connections', async page => { await page.goto(`${ORIGIN}/example/wiring/`); await page.locator('[data-role=scope]').selectOption('all'); }, ['6x9', '7x9', '8x10', '8x12', '10x12']],
+// the example wiring board keeps to the crossings its layout cannot avoid: wire 9 stays clear of wires 6 and 7, wires 8, 10 and 12 do not interleave at relay K1,
+// and a new crossing in any view fails here
+const wiring = D.boards.wiring, wiringAll = wiring.steps.flatMap(s => s.connections);
+for (const [view, shown, go, expected] of [
+  ...wiring.steps.map(s => [`step ${s.id}`, s.connections, page => page.goto(`${ORIGIN}/example/wiring/#wiring=${s.id}`), s.id === 'D' ? ['11x12'] : []]),
+  ['all connections', wiringAll, async page => { await page.goto(`${ORIGIN}/example/wiring/`); await page.locator('[data-role=scope]').selectOption('all'); },
+    ['2x3', '2x7', '5x11', '6x11', '7x11', '7x12', '9x11', '11x12']],
 ]) {
-  test(`wiring, ${view}: no avoidable crossing`, async ({ page }) => {
+  test(`wiring, ${view}: only the crossings the layout cannot avoid`, async ({ page }) => {
     await go(page);
     await expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'true');
-    expect(crossings(await drawn(page)).filter(pair => avoid.includes(pair))).toEqual([]);
+    await expect(page.locator('[data-connection]')).toHaveCount(shown.length);
+    expect(crossings(await drawn(page))).toEqual(expected);
   });
 }
 
