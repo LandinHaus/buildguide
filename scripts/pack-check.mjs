@@ -9,7 +9,12 @@ const PACKAGES = {
   'landinhaus-buildguide-': ['--profile', 'esm-only', '--entrypoints', './lib/buildguide-check.mjs'],
   'landinhaus-docusaurus-plugin-buildguide-': [],
 };
-const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit' }).status === 0;
+// shortcut: paths relative to the repo root and Unix .bin links, as npm run dist runs it; add .cmd shims when CI needs Windows
+const run = (cmd, args) => {
+  const { status, error } = spawnSync(cmd, args, { stdio: 'inherit' });
+  if (error) console.error(`${cmd}: ${error.message}`);
+  return status === 0;
+};
 // npm runs from the folder of this node binary, as in scripts/audit.mjs
 const npm = join(dirname(process.execPath), 'npm');
 
