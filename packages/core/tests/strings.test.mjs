@@ -1,13 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { STRING_KEYS } from '../lib/buildguide-check.mjs';
+import { DE as de } from './german-strings.mjs';
 
-// the shipped German table as a page gets it: the emitted classic script run against a bare window
-const window = {};
-runInNewContext(readFileSync(new URL('../lib/buildguide-de.js', import.meta.url), 'utf8'), { window });
-const { de } = window.BuildGuideModules;
 // the {name} placeholders the components fill in, by key (buildguide*.ts); every other key gets none
 const VARS = {
   checked: ['n', 'm'], allChecked: ['what'], whatChecked: ['what'], filter: ['filter'], components: ['n', 'm'], enlarge: ['name'], usesParts: ['parts'],
