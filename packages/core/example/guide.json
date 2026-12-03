@@ -41,8 +41,8 @@
       "legend": [{ "key": "diode", "text": "Silver ring = cathode" }, "Green = selected connection"],
       "colors": {
         "RD": { "line": "#dc2626", "outline": "#7f1d1d" },
-        "BK": { "line": "#1f2937", "outline": "#000000" },
-        "BN": { "line": "#92400e", "outline": "#451a03" },
+        "BK": { "line": "#1f2937", "outline": "#9ca3af" },
+        "BN": { "line": "#92400e", "outline": "#a3836a" },
         "BU": { "line": "#2563eb", "outline": "#1e3a8a" },
         "DIODE": { "line": "#d1d5db", "outline": "#111827", "diode": true }
       },
@@ -60,8 +60,8 @@
       },
       "parts": {
         "PSU": { "kind": "box", "name": "Power supply", "sub": "12 V DC", "at": [180, 70], "size": [150, 80], "ports": { "bottom": ["+", "-"] } },
-        "Y1": { "kind": "plug", "name": "Valve Y1", "sub": "12 V coil", "at": [460, 80], "size": [100, 60], "ports": { "bottom": ["1", "2"] } },
-        "B1": { "kind": "sensor", "name": "Sensor B1", "sub": "PNP, NO", "at": [720, 70], "size": [140, 70], "ports": { "bottom": ["BN", "BU", "BK"] } },
+        "Y1": { "kind": "plug", "name": "Valve Y1", "sub": "12 V coil", "at": [740, 80], "size": [100, 60], "ports": { "bottom": ["1", "2"] } },
+        "B1": { "kind": "sensor", "name": "Sensor B1", "sub": "PNP, NO", "at": [440, 70], "size": [140, 70], "ports": { "bottom": ["BK", "BU", "BN"] } },
         "F1": { "kind": "box", "name": "Fuse F1", "sub": "2 A", "at": [140, 420], "size": [90, 50], "ports": { "left": ["1"], "right": ["2"] } },
         "S0": { "kind": "button", "name": "STOP S0", "color": "#c62828", "at": [330, 400], "size": [56, 56], "ports": { "bottom": ["1", "2"] } },
         "S1": { "kind": "button", "name": "START S1", "color": "#2e7d32", "at": [440, 400], "size": [56, 56], "ports": { "bottom": ["3", "4"] } },

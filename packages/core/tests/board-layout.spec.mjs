@@ -131,6 +131,33 @@ async function loose(page, shown) {
   }, shown.map(({ no, a, b }) => ({ no, a, b })));
 }
 
+// the pairs of connections that cross: a horizontal and a vertical segment meeting strictly inside both, so shared terminals do not count
+function crossings(g) {
+  const found = [], nos = Object.keys(g.connections);
+  const meet = ([p, q], [r, s]) => {
+    if (!horizontal([p, q]) || !vertical([r, s])) return false;
+    const x = r[0], y = p[1];
+    return Math.min(p[0], q[0]) + SLACK < x && x < Math.max(p[0], q[0]) - SLACK && Math.min(r[1], s[1]) + SLACK < y && y < Math.max(r[1], s[1]) - SLACK;
+  };
+  for (const [i, a] of nos.entries()) for (const b of nos.slice(i + 1)) {
+    const sa = segments(g.connections[a]), sb = segments(g.connections[b]);
+    if (sa.some(x => sb.some(y => meet(x, y) || meet(y, x)))) found.push(`${a}x${b}`);
+  }
+  return found;
+}
+
+// the example wiring board avoids the crossings its layout can avoid: wire 9 stays clear of wires 6 and 7, and wires 8, 10 and 12 do not interleave at relay K1
+for (const [view, go, avoid] of [
+  ['step C', page => page.goto(`${ORIGIN}/example/wiring/#wiring=C`), ['7x9']],
+  ['all connections', async page => { await page.goto(`${ORIGIN}/example/wiring/`); await page.locator('[data-role=scope]').selectOption('all'); }, ['6x9', '7x9', '8x10', '8x12', '10x12']],
+]) {
+  test(`wiring, ${view}: no avoidable crossing`, async ({ page }) => {
+    await go(page);
+    await expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'true');
+    expect(crossings(await drawn(page)).filter(pair => avoid.includes(pair))).toEqual([]);
+  });
+}
+
 // the tick keys of a board's connections, stored as the component stores them
 const ticks = (key, b, list) => Object.fromEntries(list.map(c => [`${b.prefix || key}-${c.no}:${c.a}:${c.b}`, true]));
 const tick = (page, key, b, list) => page.addInitScript(([storage, saved]) => localStorage.setItem(storage, JSON.stringify(saved)), [D.storage, ticks(key, b, list)]);
