@@ -33,7 +33,7 @@
     "@axe-core/playwright": "4.14.1",
     "@joint/core": "4.3.4",
     "@playwright/test": "1.65.2",
-    "@types/node": "26.6.10",
+    "@types/node": "26.6.11",
     "@types/three": "0.187.0",
     "ajv": "8.20.0",
     "three": "0.187.0",
