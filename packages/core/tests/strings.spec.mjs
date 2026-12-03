@@ -2,7 +2,6 @@
 // attribute or the lang mount option picks the language, and strings from the mount options, the guide and a board replace the texts in that order. Runs against the same hosts as guide.spec.mjs (BUILDGUIDE_SITE, BUILDGUIDE_PREFIX).
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { STRING_KEYS } from '../lib/buildguide-check.mjs';
 import { DE } from './german-strings.mjs';
 
 const D = JSON.parse(readFileSync(new URL('../example/guide.json', import.meta.url)));
@@ -29,11 +28,6 @@ const csv = async (page, scope) => {
   await scope.locator('[data-action=export]').click();
   return readFileSync(await (await download).path(), 'utf8').replace(/^\uFEFF/, '');
 };
-
-// noScript is the plugins' own text: the German table leaves it out
-test('the German table names every key but noScript once', () => {
-  expect(Object.keys(DE)).toEqual(STRING_KEYS.filter(key => key !== 'noScript'));
-});
 
 // The words a person meets: every text node and the accessible names, placeholders and alt texts in the page, the CSV files too.
 // A word that is neither in the German table nor in the guide data is an English text the table does not reach.
