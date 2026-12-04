@@ -27,8 +27,10 @@ for (const [prefix, attwArgs] of Object.entries(PACKAGES)) {
   const found = files.filter((f) => f.startsWith(prefix) && f.endsWith('.tgz'));
   if (found.length !== 1) { console.error(`expected one ${prefix}*.tgz in ${out}, found ${found.length}`); ok = false; continue; }
   const tgz = join(out, found[0]);
-  // publint exits non-zero on errors only; its known warning on the plugin's vendored libavoid passes
+  // publint exits non-zero on errors only; its known warnings on the ESM files under the plugin's core/vendor/ pass
   ok = run('node_modules/.bin/publint', ['run', '--pack', 'false', tgz]) && ok;
+  // attw exits 0 on a tarball with no types at all, so core's declaration must be in it
+  if (prefix === 'landinhaus-buildguide-') ok = run('tar', ['-tzf', tgz, 'package/lib/buildguide-check.d.mts']) && ok;
   ok = run('node_modules/.bin/attw', [tgz, ...attwArgs]) && ok;
 }
 process.exit(ok ? 0 : 1);
