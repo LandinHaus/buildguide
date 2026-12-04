@@ -131,6 +131,37 @@ async function loose(page, shown) {
   }, shown.map(({ no, a, b }) => ({ no, a, b })));
 }
 
+// the pairs of connections that cross: a horizontal and a vertical segment meeting strictly inside both, so shared terminals do not count
+function crossings(g) {
+  const found = [], nos = Object.keys(g.connections);
+  const meet = ([p, q], [r, s]) => {
+    if (!horizontal([p, q]) || !vertical([r, s])) return false;
+    const x = r[0], y = p[1];
+    return Math.min(p[0], q[0]) + SLACK < x && x < Math.max(p[0], q[0]) - SLACK && Math.min(r[1], s[1]) + SLACK < y && y < Math.max(r[1], s[1]) - SLACK;
+  };
+  for (const [i, a] of nos.entries()) for (const b of nos.slice(i + 1)) {
+    const sa = segments(g.connections[a]), sb = segments(g.connections[b]);
+    if (sa.some(x => sb.some(y => meet(x, y) || meet(y, x)))) found.push(`${a}x${b}`);
+  }
+  return found;
+}
+
+// the example wiring board keeps to the crossings its layout cannot avoid: wire 9 stays clear of wires 6 and 7, wires 8, 10 and 12 do not interleave at relay K1,
+// and a new crossing in any view fails here
+const wiring = D.boards.wiring, wiringAll = wiring.steps.flatMap(s => s.connections);
+for (const [view, shown, go, expected] of [
+  ...wiring.steps.map(s => [`step ${s.id}`, s.connections, page => page.goto(`${ORIGIN}/example/wiring/#wiring=${s.id}`), s.id === 'D' ? ['11x12'] : []]),
+  ['all connections', wiringAll, async page => { await page.goto(`${ORIGIN}/example/wiring/`); await page.locator('[data-role=scope]').selectOption('all'); },
+    ['2x3', '2x7', '5x11', '6x11', '7x11', '7x12', '9x11', '11x12']],
+]) {
+  test(`wiring, ${view}: only the crossings the layout cannot avoid`, async ({ page }) => {
+    await go(page);
+    await expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'true');
+    await expect(page.locator('[data-connection]')).toHaveCount(shown.length);
+    expect(crossings(await drawn(page))).toEqual(expected);
+  });
+}
+
 // the tick keys of a board's connections, stored as the component stores them
 const ticks = (key, b, list) => Object.fromEntries(list.map(c => [`${b.prefix || key}-${c.no}:${c.a}:${c.b}`, true]));
 const tick = (page, key, b, list) => page.addInitScript(([storage, saved]) => localStorage.setItem(storage, JSON.stringify(saved)), [D.storage, ticks(key, b, list)]);
