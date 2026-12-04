@@ -13,10 +13,12 @@
     "test": "npm test --workspaces --if-present",
     "test:browser": "npm run test:browser --workspaces --if-present && npm run build -w packages/docusaurus && BUILDGUIDE_SITE=../docusaurus/example/build npm run test:browser -w packages/core",
     "docs": "npm run build -w site",
-    "dist": "npm run dist --workspaces --if-present"
+    "dist": "npm run dist --workspaces --if-present && node scripts/pack-check.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9"
+    "@arethetypeswrong/cli": "0.18.5",
+    "@biomejs/biome": "2.6.9",
+    "publint": "0.3.12"
   },
   "overrides": {
     "postcss-selector-parser": "7.1.7",

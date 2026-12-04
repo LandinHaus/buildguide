@@ -33,7 +33,7 @@ Every command of the table runs the same way, after `devcontainer exec`:
 | `npm test` | unit tests of every component and the site scripts, with coverage floors (core: `packages/core/package.json`) |
 | `npm run test:browser` | browser tests: docs site, core example, Docusaurus example |
 | `npm run docs` | docs site (Docusaurus) into `site/build/` |
-| `npm run dist` | release archives |
+| `npm run dist` | release archives, then both npm packages packed and checked (`scripts/pack-check.mjs`) |
 
 Audit exceptions (advisories without a fix) are in `scripts/audit.mjs`.
 
@@ -51,15 +51,7 @@ Every merge to `main` deploys the `next` edition. A release happens when the mai
 - **Release:** merging the release pull request tags each changed component (`<component>-vX.Y.Z`) and creates its GitHub Release. The archives and packages are built and published from those tags by `release.yml`, never from a push to `main`. `npm run dist` in `ci.yml` builds without publishing.
 - **npm:** the `publish` job puts `@landinhaus/buildguide` and `@landinhaus/docusaurus-plugin-buildguide` on npm through trusted publishing (OIDC, environment `npm`, no npm token) with provenance. Before the first publish it checks that every package's trusted publisher accepts the run, so a missing or expired one stops the run with nothing published. The release guards in `ci.yml` (`.github/scripts/release-guard.sh`) fail while a public package is not on npm, or while `release-please-config.json` keeps a `release-as` that is already released (release-please would propose it again).
 - **New npm package, once:** npm adds a trusted publisher only to a package that exists ([npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust)). Stage a `0.0.0` placeholder with `npm stage publish` from the maintainer's account ([npm stage](https://docs.npmjs.com/cli/v11/commands/npm-stage)), then on `https://www.npmjs.com/package/<name>/access` add the trusted publisher (GitHub Actions, `LandinHaus`, `buildguide`, `release.yml`, environment `npm`, allowed actions `npm publish`) and set "Require two-factor authentication and disallow tokens". Merge the release pull request within 2 days, before the trusted publisher expires.
-- **Package checks:** before the npm packages are published, check the packed tarballs with publint 0.3.12 and Are The Types Wrong 0.18.5 (0.18.2 crashes on them). Core is ESM only and `lib/buildguide-check.mjs` is its only typed import; its other files are browser scripts. publint still warns on the plugin's `core/vendor/libavoid/index.js`, the browser copy of core.
-
-  ```sh
-  rm -rf dist/tarballs && mkdir -p dist/tarballs && npm pack -w packages/core -w packages/docusaurus --pack-destination dist/tarballs
-  npx publint@0.3.12 run --pack false dist/tarballs/landinhaus-buildguide-*.tgz
-  npx publint@0.3.12 run --pack false dist/tarballs/landinhaus-docusaurus-plugin-buildguide-*.tgz
-  npx @arethetypeswrong/cli@0.18.5 dist/tarballs/landinhaus-buildguide-*.tgz --profile esm-only --entrypoints ./lib/buildguide-check.mjs
-  npx @arethetypeswrong/cli@0.18.5 dist/tarballs/landinhaus-docusaurus-plugin-buildguide-*.tgz
-  ```
+- **Package checks:** `npm run dist`, and with it CI, packs both npm packages into `dist/tarballs/` and checks each tarball with publint and Are The Types Wrong (`scripts/pack-check.mjs`, versions pinned in `package.json`; attw 0.18.2 crashes on them). An error of either tool fails the run. Core is ESM only and `lib/buildguide-check.mjs` is its only typed import; its other files are browser scripts. publint still warns on the ESM files under the plugin's `core/vendor/`, the browser copy of core; a warning does not fail the run.
 
 - **Pages:** `pages.yml` builds one site and deploys it in one deployment, on a push to `main`, when a release is published and on manual dispatch. The root of https://landinhaus.github.io/buildguide/ is the latest release of the repository, built from its tag. `/next/` is `main`. Without a release the root redirects to `/next/`; `site/scripts/edition.mts` handles the editions. A run on a published release runs on its tag, so the `github-pages` environment allows the tags `core-v*` and `docusaurus-v*` besides `main`; a new component needs its tag pattern there.
 - **Browser storage:** both editions are on one origin and share `localStorage`. The build of `/next/` runs with `BUILDGUIDE_EDITION=next`, which `site/scripts/edition.mts` turns into the suffix `-next` on every guide's `storage` key. The root keeps the keys of the guide data, so saved ticks stay. The docs site has no service worker and no other browser data, apart from Docusaurus' color mode choice (`theme`) and the host tab choice on the examples page (`docusaurus.tab.host`), both in `localStorage` and shared by both editions. A service worker for `/next/` would need the scope `/next/` and a cache name with the same suffix.
