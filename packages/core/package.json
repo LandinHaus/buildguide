@@ -1,6 +1,6 @@
 {
   "name": "@landinhaus/buildguide",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Interactive build guides for hardware: BOM checklist, wiring and tubing boards from one JSON file",
   "license": "MIT",
   "repository": {
