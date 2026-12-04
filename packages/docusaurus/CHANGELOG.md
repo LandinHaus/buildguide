@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v2.0.0...docusaurus-v3.0.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* boards may no longer use the tick prefix asm or the key assembly, which the assembly takes for its tick keys and its hash pair; the check, and with it the Docusaurus build, now fails on such a board. Rename the board's prefix or key.
+
+### Features
+
+* 3D assembly component ([81b004f](https://github.com/LandinHaus/buildguide/commit/81b004f82098548bbd89ce84f84c56236ace0bd1))
+
 ## [2.0.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v1.6.0...docusaurus-v2.0.0) (2026-12-02)
 
 
