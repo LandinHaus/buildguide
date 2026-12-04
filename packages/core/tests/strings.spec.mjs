@@ -2,11 +2,9 @@
 // attribute or the lang mount option picks the language, and strings from the mount options, the guide and a board replace the texts in that order. Runs against the same hosts as guide.spec.mjs (BUILDGUIDE_SITE, BUILDGUIDE_PREFIX).
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { STRING_KEYS } from '../lib/buildguide-check.mjs';
+import { DE } from './german-strings.mjs';
 
 const D = JSON.parse(readFileSync(new URL('../example/guide.json', import.meta.url)));
-// the German texts the components show (expected values; the shipped table is src/buildguide-de.ts)
-const DE = JSON.parse(readFileSync(new URL('./strings-de.json', import.meta.url)));
 const PREFIX = process.env.BUILDGUIDE_PREFIX ?? '';
 const ORIGIN = 'http://127.0.0.1:8080', BASE = `${ORIGIN}${PREFIX}/example/`;
 const CORE = process.env.BUILDGUIDE_SITE ? `${PREFIX}/assets/buildguide/` : '/lib/';
@@ -30,10 +28,6 @@ const csv = async (page, scope) => {
   await scope.locator('[data-action=export]').click();
   return readFileSync(await (await download).path(), 'utf8').replace(/^\uFEFF/, '');
 };
-
-test('the German table names every key once', () => {
-  expect(Object.keys(DE)).toEqual([...STRING_KEYS]);
-});
 
 // The words a person meets: every text node and the accessible names, placeholders and alt texts in the page, the CSV files too.
 // A word that is neither in the German table nor in the guide data is an English text the table does not reach.

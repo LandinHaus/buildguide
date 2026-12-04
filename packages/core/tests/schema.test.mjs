@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { STRING_KEYS } from '../lib/buildguide-check.mjs';
+import { DE } from './german-strings.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const validate = new Ajv({ allErrors: true }).compile(read('../schema/buildguide.schema.json'));
@@ -54,9 +55,9 @@ test('the schema accepts the steps and rejects a step without title, a stray key
 });
 
 test('the schema knows the keys of the string table, accepts strings in the guide and in a board, rejects an unknown key and a value that is not text', () => {
-  const schema = read('../schema/buildguide.schema.json'), guide = read('../example/guide.json'), german = read('./strings-de.json');
+  const schema = read('../schema/buildguide.schema.json'), guide = read('../example/guide.json');
   assert.deepEqual(schema.$defs.strings.propertyNames.enum, [...STRING_KEYS]);
-  guide.strings = german;
+  guide.strings = { ...DE };
   guide.boards.tubing.strings = { cable: 'Schlauch' };
   assert.equal(validate(guide), true, JSON.stringify(validate.errors));
   for (const [change, path] of [[g => { g.strings.Color = 'Farbe'; }, '/strings'], [g => { g.boards.tubing.strings.cable = 1; }, '/boards/tubing/strings/cable']]) {
