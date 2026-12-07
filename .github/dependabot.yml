@@ -16,11 +16,16 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      npm:
-        update-types: [minor, patch]
+      all:
+        patterns:
+          - '*'
   - package-ecosystem: docker
     directory: /.devcontainer
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      all:
+        patterns:
+          - '*'
