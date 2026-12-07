@@ -18,7 +18,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.9",
-    "publint": "0.3.12"
+    "publint": "0.3.25"
   },
   "overrides": {
     "postcss-selector-parser": "7.1.7",
