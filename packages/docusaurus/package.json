@@ -13,11 +13,10 @@
   },
   "main": "lib/index.js",
   "files": [
-    "lib",
-    "core"
+    "lib"
   ],
   "scripts": {
-    "compile": "npm run build -w @landinhaus/buildguide && node scripts/copy-core.mjs && tsc -b",
+    "compile": "npm run build -w @landinhaus/buildguide && node scripts/prepare-lib.mjs && tsc -b",
     "test": "npm run compile && node --test --enable-source-maps --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
     "build": "npm run compile && docusaurus build example",
     "start": "npm run compile && docusaurus start example --host 0.0.0.0 --port 8080",
@@ -25,6 +24,7 @@
     "dist": "mkdir -p dist && npm pack --pack-destination dist"
   },
   "dependencies": {
+    "@landinhaus/buildguide": "0.3.0",
     "ajv": "^8.20.0",
     "copy-webpack-plugin": "^14.0.0"
   },

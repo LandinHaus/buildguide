@@ -7,15 +7,15 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
 <!-- --8<-- [start:docs] -->
 ## Use
 
-<!-- --8<-- [start:release] -->
-1. Install the package from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a `docusaurus-v*` [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
-   <!-- --8<-- [end:release] -->
-
-   Or install it from npm:
+<!-- --8<-- [start:release] x-release-please-start-version -->
+1. Install the package from npm at an exact version. It brings core (`@landinhaus/buildguide`) as a dependency:
 
    ```sh
-   npm install @landinhaus/docusaurus-plugin-buildguide
+   npm install --save-exact @landinhaus/docusaurus-plugin-buildguide@2.0.0
    ```
+   <!-- --8<-- [end:release] x-release-please-end -->
+
+   Or install it from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a `docusaurus-v*` [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
 
 <!-- --8<-- [start:snippet] -->
 2. Add the plugin to `docusaurus.config.js`:
@@ -83,8 +83,8 @@ The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (
 
 ## Development
 
-From the repository root, in the dev container: `npm test` (plugin tests), `npm run build -w packages/docusaurus` (example site in `example/build/`, the example pages under `/example/`), `npm run start -w packages/docusaurus` (dev server on port 8080) and `npm run test:browser` (the core browser tests, also against the example build). `npm run dist -w packages/docusaurus` writes the .tgz to `dist/`. Builds, tests and `npm pack` first run `npm run compile`: it builds core, copies its `lib/` into `core/` (git-ignored), so the package ships core at its own tag (#7), and compiles the plugin's TypeScript into `lib/`.
+From the repository root, in the dev container: `npm test` (plugin tests), `npm run build -w packages/docusaurus` (example site in `example/build/`, the example pages under `/example/`), `npm run start -w packages/docusaurus` (dev server on port 8080) and `npm run test:browser` (the core browser tests, also against the example build). `npm run dist -w packages/docusaurus` writes the .tgz to `dist/`. Builds, tests and `npm pack` first run `npm run compile`: it builds core, which the plugin takes from its `@landinhaus/buildguide` dependency (in the repository, the workspace's `packages/core`), and compiles the plugin's TypeScript into `lib/`. The dependency is pinned to one core version; release-please raises it with each core release.
 
 ## Licenses
 
-MIT (`LICENSE`). The package bundles core with its third-party files: JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT), see `core/vendor/README.txt` in the package.
+MIT (`LICENSE`). The build serves core from its dependency `@landinhaus/buildguide` with core's third-party files: JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT), see `lib/vendor/README.txt` in that package.

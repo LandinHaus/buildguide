@@ -1,5 +1,5 @@
 // Docusaurus plugin: validates the guide data against the schema and checks it at build time, serves core and the data (guide.json, more guides in guides/<id>.json)
-// at <baseUrl>assets/buildguide/ and provides <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="KEY"/>, <BuildGuide view="assembly"/>, <BuildGuide view="guide"/> and <BuildGuide guide="ID" .../> as @theme/BuildGuide. Core is copied into ../core/ by scripts/copy-core.mjs.
+// at <baseUrl>assets/buildguide/ and provides <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="KEY"/>, <BuildGuide view="assembly"/>, <BuildGuide view="guide"/> and <BuildGuide guide="ID" .../> as @theme/BuildGuide. Core comes from its npm package, @landinhaus/buildguide.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,13 +7,14 @@ import type { LoadContext, Plugin } from '@docusaurus/types';
 import Ajv, { type ErrorObject } from 'ajv/dist/2020';
 import type CopyPlugin from 'copy-webpack-plugin';
 
-// core's declarations, copied with core into ../core/ (scripts/copy-core.mjs)
-type Guide = import('../core/buildguide-check.mjs').Guide;
-type Check = typeof import('../core/buildguide-check.mjs');
+type Guide = import('@landinhaus/buildguide/lib/buildguide-check.mjs').Guide;
+type Check = typeof import('@landinhaus/buildguide/lib/buildguide-check.mjs');
 /** The plugin options: `data` is the guide of the site, `guides` more guides by id, `assets` the folder of BOM images below baseUrl. */
 interface Options { data: string; guides?: Record<string, string>; assets?: string }
 
-const CORE = path.join(__dirname, '..', 'core');
+// core's package folder: lib/ is what the pages load, schema/ what the build validates against
+const CORE = path.dirname(require.resolve('@landinhaus/buildguide/package.json'));
+const LIB = path.join(CORE, 'lib'), SCHEMA = path.join(CORE, 'schema', 'buildguide.schema.json');
 // one line per schema error: the path of the key (a surplus, missing or unknown key named at its end), then what is wrong
 const schemaProblem = (e: ErrorObject) => {
   const key: unknown = e.params.additionalProperty ?? e.params.missingProperty ?? e.propertyName;
@@ -44,8 +45,8 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
     getClientModules: () => [path.join(__dirname, 'buildguide-docusaurus.css')],
     getPathsToWatch: () => [data, ...named.map((g) => g.path)],
     async loadContent() {
-      const validate = new Ajv({ allErrors: true, allowUnionTypes: true }).compile<Guide>(JSON.parse(readFileSync(path.join(CORE, 'buildguide.schema.json'), 'utf8')));
-      const { check, versionProblem } = (await import(pathToFileURL(path.join(CORE, 'buildguide-check.mjs')).href)) as Check;
+      const validate = new Ajv({ allErrors: true, allowUnionTypes: true }).compile<Guide>(JSON.parse(readFileSync(SCHEMA, 'utf8')));
+      const { check, versionProblem } = (await import(pathToFileURL(path.join(LIB, 'buildguide-check.mjs')).href)) as Check;
       const load = (file: string, name: string) => {
         let loaded: unknown;
         try { loaded = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { throw new Error(`${name}: ${(error as Error).message}`); }
@@ -104,10 +105,10 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
         targets.set(m.to, m);
       }
       // minimized: the vendored files ship unmodified; the declarations and the check's source map are for Node, not the page.
-      // context: webpack matches the ignore patterns from it (by default the build's working directory, which need not hold core/); rspack matches them against absolute paths
+      // context: webpack matches the ignore patterns from it (by default the build's working directory, which need not hold core); rspack matches them against absolute paths
       return {
         plugins: [new Copy({ patterns: [
-          { from: CORE, context: CORE, to: 'assets/buildguide', info: { minimized: true }, globOptions: { ignore: ['**/*.d.ts', '**/*.d.mts', '**/*.map'] } },
+          { from: LIB, context: LIB, to: 'assets/buildguide', info: { minimized: true }, globOptions: { ignore: ['**/*.d.ts', '**/*.d.mts', '**/*.map'] } },
           // `from` makes the build watch the data file; the content is the validated data without its whitespace
           { from: data, to: 'assets/buildguide/guide.json', transform: () => JSON.stringify(guide) },
           ...named.map((g) => ({ from: g.path, to: `assets/buildguide/guides/${g.id}.json`, transform: () => JSON.stringify(guides[g.id]) })),
