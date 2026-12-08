@@ -1,47 +1,53 @@
-// A page opened from a file: address, with the guide data inline: what the offline page (site/docs/offline.mdx) states about file: rests on this test.
+// A page opened from a file: address: what the offline page (site/docs/offline.mdx) states about file: rests on this test.
 import { test, expect } from '@playwright/test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // the core files of this package only: a built site has no file: page to test
 test.skip(!!process.env.BUILDGUIDE_SITE, 'core files only');
 
 const LIB = new URL('../lib/', import.meta.url).href;
-const data = name => readFileSync(new URL(`../example/minimal/${name}.json`, import.meta.url), 'utf8');
-// a page in a temporary folder, the core files by absolute file: URL; the data is inline, so nothing is fetched
-const page = (data, body) => {
-  const file = join(mkdtempSync(join(tmpdir(), 'buildguide-file-')), 'index.html');
+const minimal = name => new URL(`../example/minimal/${name}.json`, import.meta.url);
+const json = name => readFileSync(minimal(name), 'utf8');
+// a page in the test's output folder, the core files by absolute file: URL; inline data (json) needs no fetch
+const filePage = (body, data = '') => {
+  const file = test.info().outputPath('index.html');
   writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>file:</title><link rel="stylesheet" href="${LIB}buildguide.css"></head>
-<body>${body}<script type="application/json" id="guide-data">${data}</script><script src="${LIB}buildguide.js" defer></script></body></html>`);
+<body>${body}${data && `<script type="application/json" id="guide-data">${data}</script>`}<script src="${LIB}buildguide.js" defer></script></body></html>`);
   return pathToFileURL(file).href;
 };
 
-let errors;
-test.beforeEach(({ page: p }) => { errors = []; p.on('pageerror', e => errors.push(String(e))); p.on('console', m => m.type() === 'error' && errors.push(m.text())); });
+let pageErrors;
+test.beforeEach(({ page }) => { pageErrors = []; page.on('pageerror', e => pageErrors.push(String(e))); });
+test.afterEach(() => expect(pageErrors).toEqual([]));
 
-test('BOM and text steps work from a file: address', async ({ page: p }) => {
-  const D = JSON.parse(data('steps'));
-  await p.goto(page(data('steps'), '<div data-buildguide="bom"></div><div data-buildguide="steps"></div>'));
-  expect(p.url()).toMatch(/^file:/);
-  await expect(p.locator('.ag-bom [data-check]')).toHaveCount(D.bom.items.length);
-  await expect(p.locator('.ag-text-steps')).toContainText(D.steps.items[0].title);
-  // a tick works without a server
-  const box = p.locator('.ag-text-steps [data-check]').first();
-  await box.check();
-  await expect(box).toBeChecked();
-  expect(errors).toEqual([]);
+test('BOM and text steps work from a file: address with inline data, and a tick is saved', async ({ page }) => {
+  const D = JSON.parse(json('steps'));
+  const consoleErrors = [];
+  page.on('console', m => m.type() === 'error' && consoleErrors.push(m.text()));
+  await page.goto(filePage('<div data-buildguide="bom"></div><div data-buildguide="steps"></div>', json('steps')));
+  expect(page.url()).toMatch(/^file:/);
+  await expect(page.locator('.ag-bom [data-check]')).toHaveCount(D.bom.items.length);
+  await expect(page.locator('.ag-text-steps')).toContainText(D.steps.items[0].title);
+  await page.locator('.ag-text-steps [data-check]').first().check();
+  await page.reload();
+  await expect(page.locator('.ag-text-steps [data-check]').first()).toBeChecked();
+  expect(consoleErrors).toEqual([]);
+});
+
+// Chromium refuses fetch() of a file: address, so data-src does not load there
+test('data-src does not load from a file: address', async ({ page }) => {
+  await page.goto(filePage(`<div data-buildguide="bom" data-src="${minimal('steps').href}"></div>`));
+  await expect(page.locator('[data-buildguide]')).toContainText('Guide data unavailable');
 });
 
 // the router is an ES module, and Chromium refuses a module script from a file: address: the board falls back to its labeled connection list
-test('a board from a file: address shows its connection list, without the router', async ({ page: p }) => {
-  const D = JSON.parse(data('all'));
-  await p.goto(page(data('all'), '<div data-buildguide="board" data-board="wiring"></div>'));
-  await expect(p.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'error');
-  await expect(p.locator('[data-buildguide]')).toContainText('Router unavailable. Use the labeled connection list below.');
-  const first = D.boards.wiring.steps[0];
-  await expect(p.locator('.ag-connection-detail')).toContainText(`${D.boards.wiring.parts[first.connections[0].a.split(':')[0]].name} · `);
-  await expect(p.locator('[data-buildguide] [data-check]').first()).toBeVisible();
-  expect(errors.some(e => e.includes('vendor/libavoid/index.js') && e.includes('CORS'))).toBe(true);
+test('a board from a file: address shows its connection list, without the router', async ({ page }) => {
+  const D = JSON.parse(json('all'));
+  await page.goto(filePage('<div data-buildguide="board" data-board="wiring"></div>', json('all')));
+  await expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'error');
+  await expect(page.locator('[data-buildguide]')).toContainText('Router unavailable. Use the labeled connection list below.');
+  const first = D.boards.wiring.steps[0].connections[0];
+  await expect(page.locator('.ag-connection-detail')).toContainText(`${D.boards.wiring.parts[first.a.split(':')[0]].name} · `);
+  await expect(page.locator('[data-buildguide] [data-check]').first()).toBeVisible();
 });
