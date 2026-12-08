@@ -2,11 +2,12 @@
    docs-doc-id-index on <html>, which scopes its rules. Every control is a 44 px target (site/tests/site.spec.mjs). */
 
 /* Links in running text are underlined, so they do not rely on color against the text around them */
-.markdown :is(p, li, td) > a:not(.button) {
+:is(.markdown, .not-found) :is(p, li, td) > a:not(.button) {
   text-decoration: underline;
 }
 
 :is(.navbar, .markdown, .menu, .pagination-nav, .footer, .breadcrumbs, .theme-doc-toc-mobile) :is(a, button):focus-visible,
+.markdown table:focus-visible,
 .tabs__item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

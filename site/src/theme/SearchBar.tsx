@@ -34,9 +34,10 @@ export default function SearchBar(): ReactNode {
     if (base && pagefind && !pagefind.getInstanceManager().hasInstance('default'))
       pagefind.configureInstance('default', { bundlePath: `${base}pagefind/` })
     // phone width (the navbar's breakpoint): the icon only, so the site title fits
-    const compact = matchMedia('(max-width: 996px)').matches ? ' compact hide-shortcut' : ''
+    const compact = matchMedia('(max-width: 996px)').matches ? ' compact' : ''
+    // no shortcut hint: its keys are not in the button's name (WCAG 2.5.3); aria-keyshortcuts still names Ctrl+K
     if (box.current)
-      box.current.innerHTML = `<pagefind-modal-trigger${compact}></pagefind-modal-trigger>${modal}`
+      box.current.innerHTML = `<pagefind-modal-trigger${compact} hide-shortcut></pagefind-modal-trigger>${modal}`
   }, [])
   return <div ref={box} />
 }

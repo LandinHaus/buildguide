@@ -1,7 +1,7 @@
 // Browser checks of the docs site: the board on the home page, every page on a phone and a tablet, the navigation menu
-// by keyboard and the text contrast in both schemes. The components themselves are tested by packages/core/tests against
+// by keyboard and every page against WCAG 2.2 AA in light, dark and print at 390 and 1440 px. The components themselves are tested by packages/core/tests against
 // the core and Docusaurus examples.
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
@@ -155,20 +155,31 @@ test('the navigation menu works by keyboard at 360, 390 and 820 px, and is a sid
   await expect(page.locator('.theme-doc-sidebar-container').getByRole('link', { name: 'Two guides' })).toBeVisible()
 })
 
-// every text of the page, the components included, reaches 4.5:1 (3:1 large) in both schemes
-for (const scheme of ['light', 'dark'])
-  test(`text contrast in ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme })
-    const found = []
-    for (const path of ['', 'docusaurus/', 'theming/', 'example/wiring/', 'example/bom/', '404.html']) {
-      await page.goto(`${BASE}${path}`)
-      await settled(page)
-      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
-      const { violations } = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
-      found.push(...violations.flatMap((v) => v.nodes.map((n) => `${path || 'home'}: ${n.target.join(' ')}: ${n.failureSummary?.split('\n').at(-1)}`)))
-    }
-    expect(found).toEqual([])
-  })
+// every docs page and the 404 page, components included: no WCAG 2.2 AA violation at a phone and a desktop width,
+// in light, dark and print (printed light although the reader asked for dark); text contrast is part of it
+const DOCS = readdirSync(new URL('../docs', import.meta.url), { recursive: true })
+  .filter((f) => f.endsWith('.mdx'))
+  .map((f) => f.replace(/\.mdx$/, '/').replace(/(^|\/)index\/$/, '$1'))
+for (const [name, media] of [
+  ['light', { colorScheme: 'light' }],
+  ['dark', { colorScheme: 'dark' }],
+  ['print', { media: 'print', colorScheme: 'dark' }],
+])
+  for (const width of [390, 1440])
+    test(`no accessibility violations (WCAG 2.2 AA) on every page at ${width} px, ${name}`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia(media)
+      const found = []
+      for (const path of [...DOCS, '404.html']) {
+        await page.goto(`${BASE}${path}`)
+        await settled(page)
+        await expect(page.locator('html')).toHaveAttribute('data-theme', media.colorScheme)
+        const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+        found.push(...violations.flatMap((v) => v.nodes.map((n) => `${path || 'home'}: ${v.id}: ${n.target.join(' ')}`)))
+      }
+      expect(found).toEqual([])
+    })
 
 // brand.css maps Infima to the tokens by specificity, not by load order: a copy of Infima's dark rule loaded last changes nothing
 test('the Infima mapping of brand.css holds against a later Infima dark rule', async ({ page }) => {

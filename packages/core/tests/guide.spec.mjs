@@ -59,8 +59,9 @@ const settled = async page => { for (const canvas of await page.locator('.ag-boa
 const tickAll = guide => guide.evaluate(el => { for (let i = 0; i < 200; i++) { const box = el.querySelector('[data-check]:not(:checked)'); if (!box) break; box.click(); } });
 
 for (const key of PAGES) {
-  for (const scheme of ['light', 'dark']) for (const ticked of [false, true]) {
-    test(`${key}: no accessibility violations in the components (WCAG 2.2 AA), ${scheme}${ticked ? ', items ticked' : ''}`, async ({ page }) => {
+  for (const width of [390, 1440]) for (const scheme of ['light', 'dark']) for (const ticked of [false, true]) {
+    test(`${key}: no accessibility violations in the components (WCAG 2.2 AA) at ${width} px, ${scheme}${ticked ? ', items ticked' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(url(key)); await settled(page);
       const found = [];
