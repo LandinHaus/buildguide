@@ -2,7 +2,7 @@
   "name": "@landinhaus/buildguide",
   "version": "0.3.0",
   "description": "Interactive build guides for hardware: BOM checklist, wiring and tubing boards from one JSON file",
-  "license": "MIT",
+  "license": "MIT AND MPL-2.0 AND LGPL-2.1-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LandinHaus/buildguide.git",

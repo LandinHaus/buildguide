@@ -10,8 +10,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  # Dependabot does not track this image: bump it by hand
+  # Dependabot does not track these images: bump them by hand
   ACTIONLINT_IMAGE: docker.io/rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+  REUSE_IMAGE: docker.io/fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -59,6 +60,9 @@ jobs:
           persist-credentials: false
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo "$ACTIONLINT_IMAGE" -color
+      # every file has a license and a copyright notice (REUSE.toml, LICENSES/)
+      - name: REUSE lint
+        run: docker run --rm -v "$PWD:/data" -w /data "$REUSE_IMAGE" lint
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: 1.31.1
