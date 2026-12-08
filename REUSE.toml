@@ -1,0 +1,25 @@
+version = 1
+
+# Everything else: the code, the docs, the examples and the tooling.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 the LandinHaus contributors"
+SPDX-License-Identifier = "MIT"
+
+# JointJS @joint/core, unmodified (packages/core/src/vendor/README.txt).
+[[annotations]]
+path = "packages/core/src/vendor/joint/**"
+SPDX-FileCopyrightText = "2013 client IO"
+SPDX-License-Identifier = "MPL-2.0"
+
+# libavoid-js and the Adaptagrams routing library, unmodified (packages/core/src/vendor/README.txt).
+[[annotations]]
+path = "packages/core/src/vendor/libavoid/**"
+SPDX-FileCopyrightText = ["2004-2009 Monash University", "Vladyslav Hnatiuk"]
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+# The BuildGuide logos: no open license. Show them unmodified to refer to BuildGuide.
+[[annotations]]
+path = "site/static/assets/buildguide-*.svg"
+SPDX-FileCopyrightText = "2026 the LandinHaus contributors"
+SPDX-License-Identifier = "LicenseRef-Brand"
