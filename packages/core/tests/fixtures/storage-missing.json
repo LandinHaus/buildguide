@@ -3,6 +3,7 @@
     "storage: missing"
   ],
   "guide": {
+    "formatVersion": 1,
     "bom": {
       "items": [
         {

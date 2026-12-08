@@ -1291,6 +1291,17 @@ test('inline data in #guide-data works like data-src', async ({ page }) => {
   await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(D.bom.items.length);
 });
 
+test('data of another format version is refused whole, data without one is read as format 1', async ({ page }) => {
+  await inlinePage(page, 'newer/', { ...D, formatVersion: 2 }, '<div data-buildguide="bom"></div>');
+  await page.goto(BASE + 'newer/');
+  await expect(page.locator('[data-buildguide]')).toHaveText('Guide data unavailable.');
+  const unversioned = structuredClone(D);
+  delete unversioned.formatVersion;
+  await inlinePage(page, 'unversioned/', unversioned, '<div data-buildguide="bom"></div>');
+  await page.goto(BASE + 'unversioned/');
+  await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(D.bom.items.length);
+});
+
 test('BOM images are decorative by default: empty alt, the part name sits in the same cell and names the zoom button', async ({ page }) => {
   const data = structuredClone(D);
   data.bom.items[0].image = 'part.gif';

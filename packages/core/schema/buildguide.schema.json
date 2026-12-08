@@ -4,9 +4,10 @@
   "title": "BuildGuide guide data",
   "description": "One object per guide: the data of the BOM component and of the board components. Cross references (terminals, colors, limits) are checked by buildguide-check.mjs.",
   "type": "object",
-  "required": ["storage"],
+  "required": ["formatVersion", "storage"],
   "properties": {
     "$schema": { "type": "string" },
+    "formatVersion": { "enum": [1], "description": "the version of the format; a reader refuses data of a version it does not read" },
     "storage": { "type": "string", "minLength": 1, "description": "localStorage key for the ticks" },
     "bom": {
       "type": "object",

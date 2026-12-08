@@ -20,6 +20,7 @@
     "assembly: fastener 1 instance 1 needs 16 numbers"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "assembly": {
       "models": {

@@ -3,6 +3,7 @@
     "wiring: step A note level danger unknown"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [

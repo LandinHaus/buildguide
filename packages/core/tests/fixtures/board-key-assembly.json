@@ -79,6 +79,7 @@
         "title": "Wiring"
       }
     },
+    "formatVersion": 1,
     "storage": "test-guide"
   }
 }

@@ -649,9 +649,10 @@ interface Window {
       // and the language's texts load while the data does
       const tabs = root.dataset.buildguide === 'guide' && ext('tabs').catch(ignore), lang = language(root, {}), texts = lang && ext(lang).catch(ignore);
       const data = root.dataset.src ? fetchData(root.dataset.src) : Promise.resolve().then(() => inlineData ||= inline && JSON.parse(inline.textContent as string));
-      // data that fails to load waits for the language's texts too, so its message is in the component's language
+      // data that fails to load waits for the language's texts too, so its message is in the component's language;
+      // data of another format version is refused whole, data without one predates the key and is format 1
       // a language file that did not load leaves the English texts and the element's lang, without a second request
-      pending.push(Promise.all([data.catch(ignore), tabs, texts]).then(([D, , table]) => { if (!D) throw new Error('no guide data'); if (!entry.dead) entry.stop = mount(root, D, {assets: root.dataset.assets ?? inline?.dataset.assets, models: root.dataset.models ?? (root.dataset.src ? new URL(root.dataset.src, location.href).href : inline?.dataset.models)}, table || {}); })
+      pending.push(Promise.all([data.catch(ignore), tabs, texts]).then(([D, , table]) => { if (!D || (D.formatVersion ?? 1) !== 1) throw new Error('no guide data of format 1'); if (!entry.dead) entry.stop = mount(root, D, {assets: root.dataset.assets ?? inline?.dataset.assets, models: root.dataset.models ?? (root.dataset.src ? new URL(root.dataset.src, location.href).href : inline?.dataset.models)}, table || {}); })
         .catch(() => { if (!entry.dead) root.textContent = (lang && window.BuildGuideModules?.[lang])?.unavailable || EN.unavailable; }));
     }
     // a fragment such as #top&wiring=B/1 names no element, so the browser does not scroll: do it once the components have their height
