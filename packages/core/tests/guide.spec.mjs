@@ -69,7 +69,7 @@ for (const key of PAGES) {
       for (const guide of await page.locator('.ag-guide').all()) {
         if (ticked) await tickAll(guide);
         await guide.evaluate(el => { el.scrollIntoView({ block: 'start' }); el.setAttribute('data-axe', ''); });
-        const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+        const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
         found.push(...violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`));
         await guide.evaluate(el => el.removeAttribute('data-axe'));
       }
@@ -578,7 +578,7 @@ const tickTwoGuides = async page => {
     await page.emulateMedia({ colorScheme: scheme });
     for (const guide of [minimal, main]) {
       await guide.evaluate(el => { el.scrollIntoView({ block: 'start' }); el.setAttribute('data-axe', ''); });
-      const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+      const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
       expect(violations.map(v => v.id), scheme).toEqual([]);
       await guide.evaluate(el => el.removeAttribute('data-axe'));
     }
@@ -2208,7 +2208,7 @@ for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(url('assembly'));
     await drawn(asmOf(page));
-    const { violations } = await new AxeBuilder({ page }).include('.ag-guide').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    const { violations } = await new AxeBuilder({ page }).include('.ag-guide').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
   });
 }

@@ -21,10 +21,10 @@ test.beforeEach(async ({ page }) => {
 })
 test.afterEach(() => expect(problems).toEqual({ errors: [], missing: [], external: [] }))
 
-// the components mount after the page has loaded core and the guide data
+// the components mount after the page has loaded core and the guide data; a board and a 3D assembly draw after that
 const settled = async (page) => {
   await page.waitForLoadState('networkidle')
-  for (const canvas of await page.locator('.ag-board-canvas').all()) await expect(canvas).toHaveAttribute('data-ready', 'true')
+  for (const canvas of await page.locator('.ag-board-canvas, .ag-asm-canvas').all()) await expect(canvas).toHaveAttribute('data-ready', 'true')
 }
 
 test('the site serves core without its declarations and source map, which are for Node only', async ({ request }) => {
@@ -176,7 +176,7 @@ for (const [name, media] of [
         await settled(page)
         await expect(page.locator('html')).toHaveAttribute('data-theme', media.colorScheme)
         const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
-        found.push(...violations.flatMap((v) => v.nodes.map((n) => `${path || 'home'}: ${v.id}: ${n.target.join(' ')}`)))
+        found.push(...violations.flatMap((v) => v.nodes.map((n) => `${path || 'home'}: ${v.id}: ${n.target.join(' ')}: ${n.failureSummary?.split('\n').at(-1)}`)))
       }
       expect(found).toEqual([])
     })
