@@ -28,11 +28,11 @@ What refuses what:
 
 | Reader | Without `formatVersion` | Another version |
 |---|---|---|
-| Check CLI and `check(data)` | one line naming both versions, no other problem | one line naming both versions, no other problem |
+| Check CLI and `check(data)` | one line naming the key as missing and the version the check reads, no other problem | one line naming both versions, no other problem |
 | Docusaurus plugin | fails the build with that line | fails the build with that line |
 | Components in the browser | read as format 1 | show `Guide data unavailable.` |
 
-The browser components read a guide without the key as format 1, so a page published before the key keeps working until its data is checked again.
+The browser components read a guide without `formatVersion` as format 1, so published pages without the key keep working.
 
 ### `storage`: saved progress
 

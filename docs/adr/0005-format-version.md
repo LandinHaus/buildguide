@@ -14,7 +14,7 @@ Saved progress lives in `localStorage` under tick keys built from the data: `bom
 2. Ids, numbers and ends are persistent identifiers. A format version never changes how a tick key is built from them.
 3. An added key, a new value of a closed set or a changed meaning raises the version. Removing a key raises it too.
 4. A reader refuses data of a version it does not read, whole: it reports or shows nothing else of the file.
-   - The check and `check(data)` return one line that names the data's version and the one the check reads, and no other problem.
+   - The check and `check(data)` return one line that names the data's version (or says the key is missing) and the one the check reads, and no other problem.
    - The Docusaurus plugin checks the version before the schema and fails the build with that line.
    - The browser components show `Guide data unavailable.` for any version other than 1.
 5. The check and the plugin also refuse data without `formatVersion`. The browser components read such data as format 1, so a page published before the key keeps working.

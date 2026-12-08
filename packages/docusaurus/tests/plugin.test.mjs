@@ -98,6 +98,8 @@ test('a missing or newer format version fails the build with that line alone', a
   await assert.rejects(site(file).loadContent(), { message: `${file}:\nformatVersion: missing, this check reads version 1` });
   file = guideFile({ ...guide, formatVersion: 2, added: 'in version 2' });
   await assert.rejects(site(file).loadContent(), { message: `${file}:\nformatVersion: 2 is not readable, this check reads version 1` });
+  file = guideFile([guide]);
+  await assert.rejects(site(file).loadContent(), { message: `${file}:\n: must be object` });
 });
 
 test('data of the wrong shape is a schema problem, not a TypeError', async () => {

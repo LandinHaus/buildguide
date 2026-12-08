@@ -1295,6 +1295,12 @@ test('data of another format version is refused whole, data without one is read 
   await inlinePage(page, 'newer/', { ...D, formatVersion: 2 }, '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'newer/');
   await expect(page.locator('[data-buildguide]')).toHaveText('Guide data unavailable.');
+  const texts = await page.evaluate(data => [2, null, '1'].map(formatVersion => {
+    const el = document.createElement('div'); document.body.append(el);
+    window.BuildGuide.mount(el, { ...data, formatVersion }, { view: 'bom' });
+    return el.textContent;
+  }), D);
+  expect(texts).toEqual(Array(3).fill('Guide data unavailable.'));
   const unversioned = structuredClone(D);
   delete unversioned.formatVersion;
   await inlinePage(page, 'unversioned/', unversioned, '<div data-buildguide="bom"></div>');
