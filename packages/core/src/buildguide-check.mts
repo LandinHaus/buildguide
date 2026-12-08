@@ -36,6 +36,9 @@ declare const DATA: unique symbol;
 export type Schema<T = unknown> = Keywords & { readonly [DATA]?: T };
 type Infer<S> = S extends Optional<infer O> ? Infer<O> : Exclude<S extends Schema<infer T> ? T : never, undefined>;
 type Flat<T> = { [K in keyof T]: T[K] } & {};
+type Tuple<T, N extends number, R extends T[] = []> = R['length'] extends N ? R : Tuple<T, N, [...R, T]>;
+/** The keywords a builder takes: a pattern comes only through matching(), with the text of its problem line. */
+type Options = Omit<Keywords, 'pattern'>;
 
 const IS = {
   string: (v: unknown) => typeof v === 'string',
@@ -46,15 +49,28 @@ const IS = {
   object: (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v),
 };
 type Scalars = { string: string; number: number; integer: number; boolean: boolean };
-const t = <K extends keyof Scalars>(type: K | K[], keywords: Keywords = {}): Schema<Scalars[K]> => ({ type, ...keywords });
-const oneOfValues = <const V extends readonly (string | number)[]>(values: V, keywords: Keywords = {}): Schema<V[number]> => ({ enum: values, ...keywords });
-const arr = <S extends Schema>(items: S, keywords: Keywords = {}): Schema<Infer<S>[]> => ({ type: 'array', items, ...keywords });
-const record = <S extends Schema>(values: S, keywords: Keywords = {}): Schema<Record<string, Infer<S>>> => ({ type: 'object', ...keywords, additionalProperties: values });
+const t = <K extends keyof Scalars>(type: K | K[], keywords: Options = {}): Schema<Scalars[K]> => ({ type, ...keywords });
+const oneOfValues = <const V extends readonly (string | number)[]>(values: V, keywords: Options = {}): Schema<V[number]> => ({ enum: values, ...keywords });
+const tuple = <S extends Schema, const N extends number>(items: S, length: N, keywords: Options = {}): Schema<Tuple<Infer<S>, N>> =>
+  ({ type: 'array', items, minItems: length, maxItems: length, ...keywords });
+const prefixed = <S extends Schema[]>(...items: S): Schema<{ -readonly [I in keyof S]: Infer<S[I]> }> =>
+  ({ type: 'array', prefixItems: items, minItems: items.length, maxItems: items.length });
+const PATTERN_TEXTS = new Map<string, string>();
+const matching = (pattern: string, text: string, keywords: Options = {}): Schema<string> => {
+  PATTERN_TEXTS.set(pattern, text);
+  return { type: 'string', pattern, ...keywords };
+};
+const arr = <S extends Schema>(items: S, keywords: Options = {}): Schema<Infer<S>[]> => ({ type: 'array', items, ...keywords });
+const record = <S extends Schema>(values: S, keywords: Options = {}): Schema<Record<string, Infer<S>>> => ({ type: 'object', ...keywords, additionalProperties: values });
 const keyed = <const K extends readonly string[], S extends Schema>(keys: K, values: S): Schema<Partial<Record<K[number], Infer<S>>>> =>
   ({ type: 'object', propertyNames: { enum: keys }, additionalProperties: values });
 const oneOf = <S extends Schema[]>(...choices: S): Schema<Infer<S[number]>> => ({ oneOf: choices });
-// a reference to one of the $defs below: the name for the schema, the node for the type
-const ref = <T,>(name: string, _node: Schema<T>, keywords: Keywords = {}): Schema<T> => ({ $ref: `#/$defs/${name}`, ...keywords });
+// a reference to one of the $defs below: the name for the schema and the walker, the node for the type (checked below defs)
+const refs: [string, Schema][] = [];
+const ref = <T,>(name: string, node: Schema<T>, keywords: Options = {}): Schema<T> => {
+  refs.push([name, node]);
+  return { $ref: `#/$defs/${name}`, ...keywords };
+};
 class Optional<S extends Schema> { constructor(readonly schema: S) {} }
 const opt = <S extends Schema>(schema: S) => new Optional(schema);
 type Fields = Record<string, Schema | Optional<Schema>>;
@@ -63,7 +79,7 @@ type ObjectOf<F extends Fields> = Flat<
   { -readonly [K in keyof F as F[K] extends Optional<Schema> ? K : never]?: Infer<F[K]> }
 >;
 /** A closed object: the keys of `fields` and no other, each required unless wrapped in opt(). */
-function obj<F extends Fields>(fields: F, keywords: Keywords = {}): Schema<ObjectOf<F>> {
+function obj<F extends Fields>(fields: F, keywords: Options = {}): Schema<ObjectOf<F>> {
   const required = Object.keys(fields).filter((key) => !(fields[key] instanceof Optional));
   const properties = Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f instanceof Optional ? f.schema : f]));
   return { type: 'object', ...(required.length ? { required } : {}), ...keywords, properties, additionalProperties: false };
@@ -91,8 +107,8 @@ const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 const string = t('string');
 const strings = keyed(STRING_KEYS, string);
 /** `[x, y]` or `[width, height]` in board units. */
-export type Point = [number, number];
-const point = arr(t('number'), { minItems: 2, maxItems: 2 }) as Schema<Point>;
+const point = tuple(t('number'), 2);
+export type Point = Infer<typeof point>;
 const noteObject = obj({ level: oneOfValues(LEVELS), text: string });
 const note: Schema<string | Infer<typeof noteObject>> = { ...noteObject, type: ['string', 'object'] };
 // the bottom row 0 0 0 1 of a column-major matrix: items 3, 7, 11 and 15
@@ -182,7 +198,7 @@ const area = obj({
   size: ref('point', point),
   color: opt(string),
   frame: opt(t('boolean')),
-  glands: opt(arr({ type: 'array', prefixItems: [t('number'), string], minItems: 2, maxItems: 2 } as Schema<[number, string]>, { description: '[x, name] openings in the top wall' })),
+  glands: opt(arr(prefixed(t('number'), string), { description: '[x, name] openings in the top wall' })),
 });
 const board = obj({
   title: t('string', { minLength: 1, description: 'name of the board: step navigation label, connection list heading and accessible name' }),
@@ -208,10 +224,10 @@ const assemblyPart = obj({
   id: t('string', { minLength: 1, description: 'unique among the parts' }),
   title: t('string', { minLength: 1 }),
   model: t('string', { description: 'key in models' }),
-  color: opt(t('string', { pattern: '^#[0-9a-fA-F]{6}$', description: 'surface color; default: a neutral gray' })),
+  color: opt(matching('^#[0-9a-fA-F]{6}$', 'a color written #rrggbb', { description: 'surface color; default: a neutral gray' })),
   step: t('string', { description: 'id of the step that moves the part into place' }),
   matrix: opt(ref('matrix', matrix, { description: 'placement of the model; default: as modeled' })),
-  explode: opt(arr(t('number'), { minItems: 3, maxItems: 3, description: 'where the part starts, relative to its place, in millimeters; default: 0 0 60' }) as Schema<[number, number, number]>),
+  explode: opt(tuple(t('number'), 3, { description: 'where the part starts, relative to its place, in millimeters; default: 0 0 60' })),
 });
 const fastener = obj({
   model: t('string', { description: 'key in models' }),
@@ -237,7 +253,7 @@ const assemblyView = obj({
 const MODEL = String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.[sS][tT][lL]$`;
 const assembly = obj({
   note: opt(string),
-  models: record(t('string', { pattern: MODEL }), { description: 'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character' }),
+  models: record(matching(MODEL, 'a relative .stl path below the data folder'), { description: 'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character' }),
   parts: arr(assemblyPart),
   fasteners: opt(arr(fastener, { description: 'screws, nuts and the like: they move in the step of their host part, after it, along their own Z axis' })),
   steps: arr(assemblyStep),
@@ -255,6 +271,7 @@ const guide = obj({
   strings: opt(ref('strings', strings, { description: 'texts of the components in the language of the guide: each replaces the English text of its key' })),
 });
 const defs: Readonly<Record<string, Schema>> = { matrix, strings, note, point, board };
+for (const [name, node] of refs) if (defs[name] !== node) throw new Error(`ref ${name} names another node than $defs.${name}`);
 
 /** The schema of format 1, as schema/buildguide.schema.json holds it. */
 export const schema = {
@@ -307,7 +324,7 @@ function walk(node: Schema, value: unknown, path: string, found: string[]): void
   if (node.oneOf && node.oneOf.filter((choice) => !problemsOf(choice, value, path).length).length !== 1) found.push(`${where}: matches not exactly one of its forms`);
   if (typeof value === 'string') {
     if (node.minLength && !value) found.push(`${where}: empty`);
-    if (node.pattern && !new RegExp(node.pattern, 'u').test(value)) found.push(`${where}: does not match ${node.pattern}`);
+    if (node.pattern && !new RegExp(node.pattern, 'u').test(value)) found.push(`${where}: is not ${PATTERN_TEXTS.get(node.pattern)}`);
   }
   if (typeof value === 'number') {
     if (node.minimum !== undefined && value < node.minimum) found.push(`${where}: ${value}, needs at least ${node.minimum}`);
@@ -470,7 +487,7 @@ export function check(data: Guide): string[] {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const args = process.argv.slice(2), files = args.filter((arg) => arg !== '--json'), json = files.length < args.length;
-  if (!files.length) { process.stderr.write('Use: buildguide-check.mjs [--json] guide.json [...]\n'); process.exit(2); }
+  if (!files.length || files.some((file) => file.startsWith('--'))) { process.stderr.write('Use: buildguide-check.mjs [--json] guide.json [...]\n'); process.exit(2); }
   const results = files.map((file) => {
     let data: unknown;
     try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return { file, problems: [(error as Error).message] }; }

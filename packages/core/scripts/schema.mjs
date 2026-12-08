@@ -3,4 +3,4 @@
 import { writeFileSync } from 'node:fs';
 import { schema } from '../lib/buildguide-check.mjs';
 
-writeFileSync('schema/buildguide.schema.json', `${JSON.stringify(schema, null, 2)}\n`);
+writeFileSync(new URL('../schema/buildguide.schema.json', import.meta.url), `${JSON.stringify(schema, null, 2)}\n`);

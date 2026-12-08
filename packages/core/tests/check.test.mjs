@@ -40,6 +40,9 @@ test('command line: runs through a symlink, exit 2 without files', () => {
   failed = null;
   try { execFileSync('node', [link], { stdio: 'pipe' }); } catch (e) { failed = e; }
   assert.equal(failed?.status, 2);
+  failed = null;
+  try { execFileSync('node', [link, '--help'], { stdio: 'pipe' }); } catch (e) { failed = e; }
+  assert.equal(failed?.status, 2);
 });
 
 test('command line: the schema before the rules, --json prints the problems of each file', () => {

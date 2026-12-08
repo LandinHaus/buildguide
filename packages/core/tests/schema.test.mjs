@@ -29,6 +29,8 @@ test('schemaProblems names each problem by its path, one line each', () => {
   guide.boards.wiring.legend = [1];
   guide.boards.wiring.strings = { Color: 'Farbe', cable: 2 };
   guide.boards.wiring.steps[0].note = { level: 'danger', text: 'x' };
+  guide.assembly.models.x = '../plate.stl';
+  guide.assembly.parts[0].color = 'red';
   guide.assembly.views = [{ title: 'v', azimuth: 0, elevation: 100, zoom: 0 }];
   assert.deepEqual(schemaProblems(guide), [
     'storage: empty',
@@ -40,6 +42,8 @@ test('schemaProblems names each problem by its path, one line each', () => {
     'boards.wiring.strings.Color: unknown key',
     'boards.wiring.strings.cable: needs string',
     'boards.tubing.title: missing',
+    'assembly.models.x: is not a relative .stl path below the data folder',
+    'assembly.parts.0.color: is not a color written #rrggbb',
     'assembly.views.0.elevation: 100, needs at most 90',
     'assembly.views.0.zoom: 0, needs more than 0',
   ]);

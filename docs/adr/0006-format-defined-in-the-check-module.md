@@ -13,7 +13,7 @@ Two ways keep core free of them: a validator generated from the schema at build 
 ## Decision
 
 1. `src/buildguide-check.mts` defines the format's keys with small typed builders (`obj`, `arr`, `record`, `opt` and the rest). Each builder returns the JSON Schema node and carries the type of the data it accepts. The exported data types (`Guide`, `Board`, `Connection` and the rest) are inferred from these nodes.
-2. `schemaProblems(data)` in the same module walks the nodes and reports one line per problem, with the path of the value. It reads the subset of JSON Schema 2020-12 the format uses; the `Keywords` type lists that subset, so a builder cannot use a keyword the walker does not read.
+2. `schemaProblems(data)` in the same module walks the nodes and reports one line per problem, with the path of the value. It reads the subset of JSON Schema 2020-12 the format uses; the `Keywords` type lists that subset, so a builder cannot use a keyword the walker does not read. A pattern comes only through `matching()`, with the text its problem line shows. Each `$ref` is checked, when the module loads, against the node that gives its type.
 3. `schema/buildguide.schema.json` is the module's output: `npm run schema` writes it after the build. It is the golden copy of format 1: a test fails while the file differs from the module's output, and an ajv test asserts that `schemaProblems` and ajv agree on every schema case.
 4. The CLI checks the version, then the schema, then the rules of `check(data)`, and only data that matches the schema reaches the rules. `--json` prints the problems of each file as JSON.
 5. `check(data)` keeps its problem lines unchanged, so the fixtures and the Docusaurus plugin keep working.

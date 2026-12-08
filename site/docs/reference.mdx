@@ -157,7 +157,7 @@ German ships as `buildguide-de.js` next to `buildguide.js`: a component in Germa
 
 Rules for a text:
 
-- The schema and the build of the Docusaurus plugin reject an unknown key, `Strings` in `buildguide-check.d.mts` types them.
+- The schema, the check CLI and the build of the Docusaurus plugin reject an unknown key, `Strings` in `buildguide-check.d.mts` types them.
 - `{name}` in a text is filled in by the component: keep the placeholders of the English text.
 - A text is shown as text, never as markup.
 - Set `lang` on the component's element or on the page to the guide's language, so screen readers read the texts in it. The dialog of an enlarged image takes it over. A guide in English on a German page sets `lang="en"` on its element.
@@ -209,7 +209,7 @@ Data that matches the schema gets the checks the schema cannot do, which `check(
 
 The npm package ships TypeScript declarations next to the scripts:
 
-- `buildguide-check.d.mts` types `check(data)` and the guide data (`Guide`, `Board`, `Connection` and the rest).
+- `buildguide-check.d.mts` types `check(data)`, `schemaProblems(data)`, the `schema` object and the guide data (`Guide`, `Board`, `Connection` and the rest).
 - `buildguide.d.ts` declares `window.BuildGuide`, the mount options and the `buildguide-progress` event on `document` as globals.
 
 ## Plugins
