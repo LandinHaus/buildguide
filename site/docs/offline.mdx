@@ -34,6 +34,12 @@ BOM images are fetched from the folder of `data-assets` (the `assets` option of 
 [location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)]
 ```
 
+## From a file: address
+
+A page opened from the disk (a `file:` address) needs its guide data inline, in `<script type="application/json" id="guide-data">`. Chromium refuses to fetch a `data-src` file there, and the component shows `Guide data unavailable`. With inline data, the BOM and the text steps work without a server, and ticks are saved. A browser test checks this in Chromium.
+
+A board does not fully work there. Chromium refuses its router, an ES module, from a `file:` address. The board then shows `Router unavailable` and its labeled connection list instead of the routed drawing. An assembly loads three.js as an ES module too, so expect it to fail the same way; no test covers it. For boards and assemblies, serve the folder over HTTP, for example from `localhost`.
+
 ## A service worker
 
 Save it as `sw.js` at the root of the site (a worker controls only the folder it is in) and replace the list with the URLs of your site: the core files, the guide data, the images of the BOM, the models of an assembly and each page that holds a component.
