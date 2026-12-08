@@ -24,4 +24,4 @@ Install with [`core`](packages/core/) (plain HTML) or [`docusaurus`](packages/do
 
 [Releases](https://github.com/LandinHaus/buildguide/releases). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [policy](https://github.com/LandinHaus/.github/blob/main/SECURITY.md).
 
-MIT (`LICENSE`). Core bundles JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT) unmodified, see its [licenses](packages/core/README.md#licenses).
+MIT (`LICENSE`). Core bundles JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT) unmodified, see its [licenses](packages/core/README.md#licenses). The logos in `site/static/assets/` have no open license (`LICENSES/LicenseRef-Brand.txt`). `REUSE.toml` gives the license of every file.
