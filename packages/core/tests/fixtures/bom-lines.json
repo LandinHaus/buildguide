@@ -5,6 +5,7 @@
     "bom.psu: qty missing"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [

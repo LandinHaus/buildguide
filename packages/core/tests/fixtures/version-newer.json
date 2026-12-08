@@ -1,0 +1,11 @@
+{
+  "problems": [
+    "formatVersion: 2 is not readable, this check reads version 1"
+  ],
+  "guide": {
+    "formatVersion": 2,
+    "storage": "test-guide",
+    "steps": { "items": [{ "id": "a", "title": "" }] },
+    "parts": { "added": "in version 2" }
+  }
+}

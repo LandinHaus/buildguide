@@ -3,6 +3,7 @@
     "wiring: 3 connections on PSU:+ (1, 2, 6), at most 2"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [

@@ -76,6 +76,8 @@ export interface Assembly { note?: string; models: Record<string, string>; parts
 /** One guide: the data of the BOM, the text steps, the boards and the assembly. */
 export interface Guide {
   $schema?: string;
+  /** The version of the format the data is written in. */
+  formatVersion: typeof FORMAT_VERSION;
   storage: string;
   bom?: Bom;
   steps?: TextSteps;
@@ -83,6 +85,15 @@ export interface Guide {
   assembly?: Assembly;
   /** Texts of the guide's components by key, for a guide in another language. */
   strings?: Partial<Strings>;
+}
+
+/** The format version this module reads; a reader refuses data of any other version whole. */
+export const FORMAT_VERSION = 1;
+/** The problem with the data's format version, naming both versions, or '' when this module reads it. */
+export function versionProblem(data: unknown): string {
+  const version = data !== null && typeof data === 'object' ? (data as { formatVersion?: unknown }).formatVersion : undefined;
+  if (version === FORMAT_VERSION) return '';
+  return `formatVersion: ${version === undefined ? 'missing' : `${JSON.stringify(version)} is not readable`}, this check reads version ${FORMAT_VERSION}`;
 }
 
 const repeated = <T,>(values: T[]): T[] => [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];
@@ -170,8 +181,11 @@ function checkAssembly(a: Assembly): string[] {
   return found;
 }
 
-/** The problems of a guide that the schema cannot find, one line each; an empty list when there are none. */
+/** The problems of a guide that the schema cannot find, one line each, or only the version problem; an empty list when there are none. */
 export function check(data: Guide): string[] {
+  // data of another version is refused whole: its keys may mean something else
+  const version = versionProblem(data);
+  if (version) return [version];
   const found: string[] = [];
   if (!data.storage) found.push('storage: missing');
   const items = data.bom?.items || [];

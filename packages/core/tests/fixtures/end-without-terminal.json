@@ -3,6 +3,7 @@
     "wiring 1: end LAMP is not PART:terminal"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [

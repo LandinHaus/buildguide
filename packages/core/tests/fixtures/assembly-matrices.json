@@ -7,6 +7,7 @@
     "assembly: fastener 1 instance 2 is not a rotation and a translation (no scale, shear or mirror)"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "assembly": {
       "models": { "m": "m.stl" },

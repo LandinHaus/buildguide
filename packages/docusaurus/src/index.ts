@@ -45,10 +45,14 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
     getPathsToWatch: () => [data, ...named.map((g) => g.path)],
     async loadContent() {
       const validate = new Ajv({ allErrors: true, allowUnionTypes: true }).compile<Guide>(JSON.parse(readFileSync(path.join(CORE, 'buildguide.schema.json'), 'utf8')));
-      const { check } = (await import(pathToFileURL(path.join(CORE, 'buildguide-check.mjs')).href)) as Check;
+      const { check, versionProblem } = (await import(pathToFileURL(path.join(CORE, 'buildguide-check.mjs')).href)) as Check;
       const load = (file: string, name: string) => {
         let loaded: unknown;
         try { loaded = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { throw new Error(`${name}: ${(error as Error).message}`); }
+        // the version first: data of another version is refused whole, without the schema's problems with its keys;
+        // a root that is no object keeps the schema's message
+        const version = loaded && typeof loaded === 'object' && !Array.isArray(loaded) && versionProblem(loaded);
+        if (version) throw new Error(`${name}:\n${version}`);
         // before the check: it reads the data as the schema describes it
         // a key outside a closed set (propertyNames) gives two errors: the one of its value names the key, the other repeats it without
         if (!validate(loaded)) throw new Error(`${name}:\n${(validate.errors ?? []).filter((e) => e.keyword !== 'propertyNames').map(schemaProblem).join('\n')}`);

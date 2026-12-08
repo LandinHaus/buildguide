@@ -91,6 +91,17 @@ test('a missing key is named with its path', async () => {
   });
 });
 
+test('a missing or newer format version fails the build with that line alone', async () => {
+  const guide = JSON.parse(readFileSync(example, 'utf8'));
+  delete guide.formatVersion;
+  let file = guideFile(guide);
+  await assert.rejects(site(file).loadContent(), { message: `${file}:\nformatVersion: missing, this check reads version 1` });
+  file = guideFile({ ...guide, formatVersion: 2, added: 'in version 2' });
+  await assert.rejects(site(file).loadContent(), { message: `${file}:\nformatVersion: 2 is not readable, this check reads version 1` });
+  file = guideFile([guide]);
+  await assert.rejects(site(file).loadContent(), { message: `${file}:\n: must be object` });
+});
+
 test('data of the wrong shape is a schema problem, not a TypeError', async () => {
   const guide = JSON.parse(readFileSync(example, 'utf8'));
   guide.boards.wiring.steps = { not: 'a list' };
@@ -140,7 +151,7 @@ test('the assembly models are copied next to guide.json, as they are next to the
 // the example's assembly in a guide file of its own folder, under its own storage key
 const assemblyGuide = (storage, models) => {
   const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
-  return guideFile({ storage, assembly: { ...assembly, models: { ...assembly.models, ...models } } });
+  return guideFile({ formatVersion: 1, storage, assembly: { ...assembly, models: { ...assembly.models, ...models } } });
 };
 
 test('guides: each named guide publishes its models in guides/<id>/, so the same model path in two folders gives two files', async () => {

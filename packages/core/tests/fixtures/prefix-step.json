@@ -80,6 +80,7 @@
         "prefix": "step"
       }
     },
+    "formatVersion": 1,
     "storage": "test-guide",
     "steps": {
       "items": [

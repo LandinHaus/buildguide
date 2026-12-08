@@ -4,6 +4,7 @@
     "wiring 2: no part FAN"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [

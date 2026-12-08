@@ -5,6 +5,7 @@
     "wiring 2: diode ends on two parts"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [

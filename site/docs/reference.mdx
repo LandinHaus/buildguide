@@ -164,13 +164,13 @@ Rules for a text:
 
 Two texts are set another way:
 
-- `Guide data unavailable.` shows when the data itself does not load, so the guide's data cannot change it. The shipped German file can.
+- `Guide data unavailable.` shows when the data itself does not load or is of another [format version](data-format.mdx#formatversion-the-format-version), so the guide's data cannot change it. The shipped German file can.
 - With the Docusaurus plugin, that text and `noScript` (the text shown without JavaScript, default `This guide needs JavaScript.`) come from the guide's `strings` at build time, see [Docusaurus](docusaurus.mdx). The shipped German file does not reach these two, so a German guide sets them in its `strings`.
 
 A guide in another language, or German with texts of its own:
 
 ```json
-{ "storage": "my-guide", "strings": { "bom": "Stückliste", "print": "Drucken", "checked": "{n} / {m} abgehakt" }, "bom": { "items": [] } }
+{ "formatVersion": 1, "storage": "my-guide", "strings": { "bom": "Stückliste", "print": "Drucken", "checked": "{n} / {m} abgehakt" }, "bom": { "items": [] } }
 ```
 
 The keys and their English texts:
@@ -187,7 +187,11 @@ npx buildguide-check guide.json [more.json ...]
 node assets/buildguide-<version>/buildguide-check.mjs guide.json
 ```
 
-It prints one line per problem and exits 1, or 2 without a file. `check(data)` from `buildguide-check.mjs` returns the list of problems. It checks what the schema cannot:
+It prints one line per problem and exits 1, or 2 without a file. `check(data)` from `buildguide-check.mjs` returns the list of problems.
+
+It first checks the [format version](data-format.mdx#formatversion-the-format-version). Data with a version other than 1 gives one line that names both versions and nothing else, for example `formatVersion: 2 is not readable, this check reads version 1`. Data without `formatVersion` gives `formatVersion: missing, this check reads version 1` and nothing else.
+
+Then it checks what the schema cannot:
 
 - unique ids, numbers and terminal names
 - ends that name an existing part and terminal

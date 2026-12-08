@@ -264,6 +264,8 @@ interface Window {
       ext(lang).catch(error => { console.error(error); return {}; }).then(next => { if (mounted.get(root) === destroy) stop = mount(root, D, options, next); }).catch(ignore);
       return destroy;
     }
+    // data of another format version is refused whole, data without the key is format 1 (FORMAT_VERSION of buildguide-check)
+    if (D.formatVersion !== undefined && D.formatVersion !== 1) { root.textContent = (texts || EN).unavailable || EN.unavailable; return () => {}; }
     const view = options.view ?? root.dataset.buildguide, boardKey = options.board ?? root.dataset.board;
     const board = view === 'board' ? own(D.boards, boardKey) : null;
     // guide data comes from anyone: a key without a text keeps the English one, String() keeps any other value from breaking the component

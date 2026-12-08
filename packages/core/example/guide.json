@@ -1,5 +1,6 @@
 {
   "$schema": "../schema/buildguide.schema.json",
+  "formatVersion": 1,
   "storage": "buildguide-demo",
   "bom": {
     "note": "Substitute parts as local availability and cost require. Cable and tube lengths are estimates.",

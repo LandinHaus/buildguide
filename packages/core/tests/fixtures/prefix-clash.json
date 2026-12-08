@@ -4,6 +4,7 @@
     "bom: prefix bom is taken by the BOM"
   ],
   "guide": {
+    "formatVersion": 1,
     "storage": "test-guide",
     "bom": {
       "items": [
