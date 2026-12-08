@@ -14,7 +14,7 @@ import { gzipSync } from 'node:zlib'
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 // the shipped core files: the emitted lib/ (npm run build -w packages/core)
 export const SRC = join(ROOT, 'packages/core/lib')
-const SCHEMA = join(ROOT, 'packages/core/schema/buildguide.schema.json')
+export const SCHEMA = join(ROOT, 'packages/core/schema/buildguide.schema.json')
 const SNIPPET = /^([ \t]*)--8<-- "([^"]+)"[ \t]*$/gm
 const MARKER = /<!-- generated: (schema|tokens|files|precache)(?: (\S+))? -->/g
 const SECTION = /--8<-- \[(start|end):[\w-]+\]/

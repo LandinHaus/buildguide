@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/LandinHaus/buildguide/schema/buildguide.schema.json",
+  "$id": "https://landinhaus.github.io/buildguide/schema/1/buildguide.schema.json",
   "title": "BuildGuide guide data",
   "description": "One object per guide: the data of the BOM component and of the board components. Cross references (terminals, colors, limits) are checked by buildguide-check.mjs.",
   "type": "object",
