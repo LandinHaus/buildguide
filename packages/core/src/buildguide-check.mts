@@ -42,7 +42,8 @@ type Options = Omit<Keywords, 'pattern'>;
 
 const IS = {
   string: (v: unknown) => typeof v === 'string',
-  number: (v: unknown) => typeof v === 'number',
+  // as ajv: NaN and Infinity are no numbers
+  number: Number.isFinite,
   integer: Number.isInteger,
   boolean: (v: unknown) => typeof v === 'boolean',
   array: Array.isArray,
@@ -491,8 +492,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.a
   const results = files.map((file) => {
     let data: unknown;
     try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return { file, problems: [(error as Error).message] }; }
-    // the version first, then the schema; check() reads data that matches the schema
-    const version = versionProblem(data), schema = version ? [] : schemaProblems(data);
+    // the version first, then the schema; check() reads data that matches the schema. A root that is no object keeps the schema's line
+    const version = IS.object(data) ? versionProblem(data) : '', schema = version ? [] : schemaProblems(data);
     return { file, problems: version ? [version] : schema.length ? schema : check(data as Guide) };
   });
   if (json) process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);

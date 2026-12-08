@@ -48,21 +48,23 @@ test('command line: runs through a symlink, exit 2 without files', () => {
 test('command line: the schema before the rules, --json prints the problems of each file', () => {
   const cli = new URL('../lib/buildguide-check.mjs', import.meta.url).pathname;
   const example = new URL('../example/guide.json', import.meta.url).pathname;
-  const dir = mkdtempSync(join(tmpdir(), 'bg-')), unknown = join(dir, 'unknown.json'), broken = join(dir, 'broken.json'), clash = join(dir, 'clash.json');
+  const dir = mkdtempSync(join(tmpdir(), 'bg-')), unknown = join(dir, 'unknown.json'), broken = join(dir, 'broken.json'), clash = join(dir, 'clash.json'), list = join(dir, 'list.json');
   const guide = JSON.parse(readFileSync(example));
   writeFileSync(unknown, JSON.stringify({ ...guide, colour: 'red' }));
   writeFileSync(broken, '{');
+  writeFileSync(list, '[]');
   // a rule problem: shown only when the data matches the schema
   writeFileSync(clash, JSON.stringify({ ...guide, boards: { ...guide.boards, assembly: guide.boards.tubing } }));
   let failed;
-  try { execFileSync('node', [cli, '--json', example, unknown, broken, clash], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { failed = e; }
+  try { execFileSync('node', [cli, '--json', example, unknown, broken, clash, list], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { failed = e; }
   assert.equal(failed.status, 1);
   const results = JSON.parse(failed.stdout);
-  assert.deepEqual(results.map((r) => r.file), [example, unknown, broken, clash]);
+  assert.deepEqual(results.map((r) => r.file), [example, unknown, broken, clash, list]);
   assert.deepEqual(results[0].problems, []);
   assert.deepEqual(results[1].problems, ['colour: unknown key']);
   assert.equal(results[2].problems.length, 1);
   assert.ok(results[3].problems.includes('boards: key assembly is reserved for the assembly'), results[3].problems);
+  assert.deepEqual(results[4].problems, ['guide: needs object']);
   assert.equal(failed.stderr, '');
   assert.equal(execFileSync('node', [cli, example, '--json'], { encoding: 'utf8' }), `${JSON.stringify([{ file: example, problems: [] }], null, 2)}\n`);
 });

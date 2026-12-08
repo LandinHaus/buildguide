@@ -48,6 +48,12 @@ test('schemaProblems names each problem by its path, one line each', () => {
     'assembly.views.0.zoom: 0, needs more than 0',
   ]);
   assert.deepEqual(schemaProblems([]), ['guide: needs object']);
+  // data built in code: ajv and schemaProblems refuse NaN and Infinity as numbers
+  const view = read('../example/guide.json');
+  for (const zoom of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    view.assembly.views = [{ title: 'v', azimuth: 0, elevation: 0, zoom }];
+    assert.equal(validate(view), false, String(zoom));
+  }
 });
 
 test('the example guide matches the schema', () => {
