@@ -59,8 +59,9 @@ const settled = async page => { for (const canvas of await page.locator('.ag-boa
 const tickAll = guide => guide.evaluate(el => { for (let i = 0; i < 200; i++) { const box = el.querySelector('[data-check]:not(:checked)'); if (!box) break; box.click(); } });
 
 for (const key of PAGES) {
-  for (const scheme of ['light', 'dark']) for (const ticked of [false, true]) {
-    test(`${key}: no accessibility violations in the components (WCAG 2.2 AA), ${scheme}${ticked ? ', items ticked' : ''}`, async ({ page }) => {
+  for (const width of [390, 1440]) for (const scheme of ['light', 'dark']) for (const ticked of [false, true]) {
+    test(`${key}: no accessibility violations in the components (WCAG 2.2 AA) at ${width} px, ${scheme}${ticked ? ', items ticked' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(url(key)); await settled(page);
       const found = [];
@@ -68,7 +69,7 @@ for (const key of PAGES) {
       for (const guide of await page.locator('.ag-guide').all()) {
         if (ticked) await tickAll(guide);
         await guide.evaluate(el => { el.scrollIntoView({ block: 'start' }); el.setAttribute('data-axe', ''); });
-        const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+        const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
         found.push(...violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`));
         await guide.evaluate(el => el.removeAttribute('data-axe'));
       }
@@ -573,12 +574,13 @@ const tickTwoGuides = async page => {
   await main.locator('[data-check]').first().check();
   expect(await stored(D.storage)).toContain('true');
   expect(JSON.parse(await stored(MINIMAL.storage))).toEqual({ [`bom-${MINIMAL.bom.items[0].id}:${MINIMAL.bom.items[0].part}`]: true });
-  for (const scheme of ['light', 'dark']) {
+  for (const width of [390, 1440]) for (const scheme of ['light', 'dark']) {
+    await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
     for (const guide of [minimal, main]) {
       await guide.evaluate(el => { el.scrollIntoView({ block: 'start' }); el.setAttribute('data-axe', ''); });
-      const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-      expect(violations.map(v => v.id), scheme).toEqual([]);
+      const { violations } = await new AxeBuilder({ page }).include('[data-axe]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      expect(violations.map(v => v.id), `${width} px, ${scheme}`).toEqual([]);
       await guide.evaluate(el => el.removeAttribute('data-axe'));
     }
   }
@@ -2202,12 +2204,13 @@ test('assembly: a step tick is stored in the guide storage with the other ticks'
   await expect(asmOf(page).locator(`[data-check="asm-${A.steps[0].id}"]`)).toBeChecked();
 });
 
-for (const scheme of ['light', 'dark']) {
-  test(`assembly: no accessibility violations (WCAG 2.2 AA), ${scheme}`, async ({ page }) => {
+for (const width of [390, 1440]) for (const scheme of ['light', 'dark']) {
+  test(`assembly: no accessibility violations (WCAG 2.2 AA) at ${width} px, ${scheme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto(url('assembly'));
     await drawn(asmOf(page));
-    const { violations } = await new AxeBuilder({ page }).include('.ag-guide').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    const { violations } = await new AxeBuilder({ page }).include('.ag-guide').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
   });
 }
