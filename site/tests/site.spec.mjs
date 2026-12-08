@@ -1,6 +1,6 @@
 // Browser checks of the docs site: the board on the home page, every page on a phone and a tablet, the navigation menu
-// by keyboard and every page against WCAG 2.2 AA in light, dark and print at 390 and 1440 px. The components themselves are tested by packages/core/tests against
-// the core and Docusaurus examples.
+// by keyboard and every page against WCAG 2.2 AA in light, dark and print at 390 and 1440 px. The components themselves
+// are tested by packages/core/tests against the core and Docusaurus examples.
 import { readdirSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -56,7 +56,7 @@ test('home: the board ticks a connection of its own guide, kept over a reload, w
 })
 
 // the page never scrolls sideways, every control is a 44 px target
-const PAGES = ['', 'docusaurus/', 'data-format/', 'theming/', 'example/wiring/', 'example/guide/']
+const PAGES = ['', 'docusaurus/', 'data-format/', 'theming/', 'example/wiring/', 'example/guide/', 'example/assembly/']
 test('pages fit 360, 390 and 820 px with 44 px targets', async ({ page }) => {
   for (const width of [360, 390, 820])
     for (const path of PAGES) {

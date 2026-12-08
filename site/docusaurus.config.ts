@@ -7,6 +7,7 @@ import type { Config } from '@docusaurus/types'
 import { editionGuides } from './scripts/edition.mts'
 import { preprocess } from './scripts/markdown.mts'
 import { repoFacts } from './scripts/repo-facts.mts'
+import { serveSchema } from './scripts/schema.mts'
 import site from './site.json'
 
 // GitHub Pages: DOCS_URL is the site origin, DOCS_BASE_URL the path of the edition (pages.yml builds main under /buildguide/next/)
@@ -62,6 +63,8 @@ const config = async (): Promise<Config> => ({
         execFileSync(process.execPath, ['scripts/search.mts', outDir], { cwd: siteDir, stdio: 'inherit' })
       },
     }),
+    // the data schema at the path its $id names (scripts/schema.mts)
+    () => ({ name: 'schema', postBuild: ({ outDir }) => void serveSchema(outDir) }),
   ],
   themeConfig: {
     navbar: {
