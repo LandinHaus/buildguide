@@ -1,13 +1,76 @@
 #!/usr/bin/env node
 // Checks a guide's data before it is published: BOM lines, text steps, every board connection and the assembly's references
 // against its parts, terminals, colors and the board's per-terminal limit.
-// Use: node buildguide-check.mjs guide.json [...]   (exit 1 and one line per problem)
+// The guide data format is defined here too: its schema gives the data types, schemaProblems() and schema/buildguide.schema.json.
+// Use: node buildguide-check.mjs [--json] guide.json [...]   (exit 1 and one line per problem; --json prints the problems of each file)
 import { readFileSync, realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The guide data, as schema/buildguide.schema.json describes it
+// The guide data. The schema below is the one source of the data types, of schemaProblems(data) and of
+// schema/buildguide.schema.json (JSON Schema 2020-12), which `npm run schema` writes from it for editors and other validators.
 
+/** The JSON Schema keywords the format uses; schemaProblems() reads each of them. */
+interface Keywords {
+  type?: keyof typeof IS | readonly (keyof typeof IS)[];
+  enum?: readonly unknown[];
+  $ref?: string;
+  oneOf?: readonly Schema[];
+  properties?: Readonly<Record<string, Schema>>;
+  required?: readonly string[];
+  additionalProperties?: Schema | false;
+  propertyNames?: { enum: readonly string[] };
+  items?: Schema;
+  prefixItems?: readonly Schema[];
+  minItems?: number;
+  maxItems?: number;
+  minLength?: 1;
+  pattern?: string;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  description?: string;
+}
+declare const DATA: unique symbol;
+/** A schema node; `T`, the type of the data it accepts, exists for the type checker only. */
+export type Schema<T = unknown> = Keywords & { readonly [DATA]?: T };
+type Infer<S> = S extends Optional<infer O> ? Infer<O> : Exclude<S extends Schema<infer T> ? T : never, undefined>;
+type Flat<T> = { [K in keyof T]: T[K] } & {};
+
+const IS = {
+  string: (v: unknown) => typeof v === 'string',
+  number: (v: unknown) => typeof v === 'number',
+  integer: Number.isInteger,
+  boolean: (v: unknown) => typeof v === 'boolean',
+  array: Array.isArray,
+  object: (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v),
+};
+type Scalars = { string: string; number: number; integer: number; boolean: boolean };
+const t = <K extends keyof Scalars>(type: K | K[], keywords: Keywords = {}): Schema<Scalars[K]> => ({ type, ...keywords });
+const oneOfValues = <const V extends readonly (string | number)[]>(values: V, keywords: Keywords = {}): Schema<V[number]> => ({ enum: values, ...keywords });
+const arr = <S extends Schema>(items: S, keywords: Keywords = {}): Schema<Infer<S>[]> => ({ type: 'array', items, ...keywords });
+const record = <S extends Schema>(values: S, keywords: Keywords = {}): Schema<Record<string, Infer<S>>> => ({ type: 'object', ...keywords, additionalProperties: values });
+const keyed = <const K extends readonly string[], S extends Schema>(keys: K, values: S): Schema<Partial<Record<K[number], Infer<S>>>> =>
+  ({ type: 'object', propertyNames: { enum: keys }, additionalProperties: values });
+const oneOf = <S extends Schema[]>(...choices: S): Schema<Infer<S[number]>> => ({ oneOf: choices });
+// a reference to one of the $defs below: the name for the schema, the node for the type
+const ref = <T,>(name: string, _node: Schema<T>, keywords: Keywords = {}): Schema<T> => ({ $ref: `#/$defs/${name}`, ...keywords });
+class Optional<S extends Schema> { constructor(readonly schema: S) {} }
+const opt = <S extends Schema>(schema: S) => new Optional(schema);
+type Fields = Record<string, Schema | Optional<Schema>>;
+type ObjectOf<F extends Fields> = Flat<
+  { -readonly [K in keyof F as F[K] extends Optional<Schema> ? never : K]: Infer<F[K]> } &
+  { -readonly [K in keyof F as F[K] extends Optional<Schema> ? K : never]?: Infer<F[K]> }
+>;
+/** A closed object: the keys of `fields` and no other, each required unless wrapped in opt(). */
+function obj<F extends Fields>(fields: F, keywords: Keywords = {}): Schema<ObjectOf<F>> {
+  const required = Object.keys(fields).filter((key) => !(fields[key] instanceof Optional));
+  const properties = Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f instanceof Optional ? f.schema : f]));
+  return { type: 'object', ...(required.length ? { required } : {}), ...keywords, properties, additionalProperties: false };
+}
+
+/** The format version this module reads; a reader refuses data of any other version whole. */
+export const FORMAT_VERSION = 1;
 /** The keys of the texts the components show or speak. `strings` in the guide, in a board or in the mount options replaces the
  *  English text of the keys it names (the table is in buildguide.ts); `noScript` and `unavailable` are also the plugins' messages. */
 export const STRING_KEYS = [
@@ -22,73 +85,262 @@ export const STRING_KEYS = [
   'fasteners', 'loadingView', 'noViewer', 'viewerLabel', 'guide', 'tabsFailed', 'unknown', 'unavailable', 'noScript',
 ] as const;
 export type Strings = Record<(typeof STRING_KEYS)[number], string>;
+const LEVELS = ['note', 'caution', 'warning'] as const;
+const SIDES = ['left', 'right', 'top', 'bottom'] as const;
+
+const string = t('string');
+const strings = keyed(STRING_KEYS, string);
 /** `[x, y]` or `[width, height]` in board units. */
 export type Point = [number, number];
+const point = arr(t('number'), { minItems: 2, maxItems: 2 }) as Schema<Point>;
+const noteObject = obj({ level: oneOfValues(LEVELS), text: string });
+const note: Schema<string | Infer<typeof noteObject>> = { ...noteObject, type: ['string', 'object'] };
+// the bottom row 0 0 0 1 of a column-major matrix: items 3, 7, 11 and 15
+const matrix = arr(t('number'), {
+  minItems: 16,
+  maxItems: 16,
+  description: '4x4 transform, column-major, millimeters: a rotation and a translation, no scale, shear or mirror (the check tests the axes), bottom row 0 0 0 1, each within 0.001',
+  prefixItems: Array.from({ length: 16 }, (_, i) => (i === 15 ? t('number', { minimum: 0.999, maximum: 1.001 }) : i % 4 === 3 ? t('number', { minimum: -0.001, maximum: 0.001 }) : t('number'))),
+});
+const STEP_NOTE = 'a string, or an object whose level word (note, caution or warning) is shown before the text';
+
+const bomItem = obj({
+  id: t('string', { minLength: 1 }),
+  group: string,
+  part: string,
+  spec: opt(string),
+  qty: t(['integer', 'string']),
+  image: opt(t('string', { description: 'relative to the assets URL; a click or Enter enlarges it in a dialog. Without imageAlt it is decorative: drawn with empty alt text, the part name beside it is the text alternative' })),
+  imageAlt: opt(t('string', { description: 'alt text of image, for an image that shows more than the part name says; shown below the enlarged image' })),
+  link: opt(string),
+});
+const bom = obj({
+  note: opt(string),
+  export: opt(t('string', { description: 'CSV file name' })),
+  linkLabel: opt(t('string', { description: 'text of the item links and the CSV column' })),
+  items: arr(bomItem),
+});
+const textStep = obj({
+  id: t('string', { minLength: 1, description: 'unique among the steps; the tick key is step-<id>' }),
+  title: t('string', { minLength: 1 }),
+  text: opt(t('string', { description: 'plain text, shown with the step' })),
+  note: opt(ref('note', note, { description: `text shown with the step, below its text: ${STEP_NOTE}` })),
+  parts: opt(arr(string, { description: 'ids of the bom items the step uses' })),
+});
+const textSteps = obj({
+  title: opt(t('string', { description: 'tab label in the combined guide; default: Steps' })),
+  note: opt(string),
+  items: arr(textStep),
+}, { description: 'text steps, one list with a tick each: the steps component' });
+
+const connection = obj({
+  no: string,
+  a: t('string', { description: 'PART:terminal' }),
+  b: t('string', { description: 'PART:terminal' }),
+  color: string,
+  la: opt(t('string', { description: 'label of end a; default: part name · terminal' })),
+  lb: opt(string),
+  cable: opt(string),
+  size: opt(string),
+});
+const boardStep = obj({
+  id: string,
+  title: string,
+  note: opt(ref('note', note, { description: `text shown with the step, above its connection list: ${STEP_NOTE}` })),
+  connections: arr(connection, { minItems: 1 }),
+});
+const colorCode = obj({
+  line: string,
+  outline: string,
+  swatch: opt(t('string', { description: 'list swatch; default: line' })),
+  width: opt(t('number')),
+  diode: opt(t('boolean', { description: 'draw a diode body across the two ends' })),
+});
+const partKind = obj({
+  fill: opt(string),
+  stroke: opt(string),
+  rx: opt(t('number')),
+  round: opt(t('boolean', { description: "a round part filled with the part's color" })),
+  inset: opt(t('number', { description: 'left and right terminals sit this far inside the part' })),
+  offset: opt(obj({ top: opt(t('number')), bottom: opt(t('number')) })),
+  pins: opt(record(string, { description: 'terminal name to color: a colored dot without text' })),
+  band: opt(t(['boolean', 'string'], { description: 'a band on the right edge, true for silver' })),
+  diodeLoop: opt(oneOfValues(['around'], { description: 'a diode across two terminals loops around the part' })),
+});
+const part = obj({
+  kind: opt(string),
+  name: opt(string),
+  sub: opt(string),
+  color: opt(string),
+  at: ref('point', point),
+  size: ref('point', point),
+  ports: keyed(SIDES, arr(string)),
+});
+const area = obj({
+  title: string,
+  at: ref('point', point),
+  size: ref('point', point),
+  color: opt(string),
+  frame: opt(t('boolean')),
+  glands: opt(arr({ type: 'array', prefixItems: [t('number'), string], minItems: 2, maxItems: 2 } as Schema<[number, string]>, { description: '[x, name] openings in the top wall' })),
+});
+const board = obj({
+  title: t('string', { minLength: 1, description: 'name of the board: step navigation label, connection list heading and accessible name' }),
+  label: opt(t('string', { description: 'accessible name of the board; default: title' })),
+  size: ref('point', point, { description: 'drawing width and height in board units' }),
+  prefix: opt(t('string', { description: 'start of the tick keys; default: the board key' })),
+  scope: opt(oneOfValues(['step', 'all'], { description: 'connections shown at first' })),
+  single: opt(t('boolean', { description: 'offer the Selected connection scope' })),
+  listAll: opt(t('boolean', { description: "list every connection, not only the step's" })),
+  listColor: opt(t('boolean', { description: 'show the color code in the list; default true' })),
+  legend: opt(arr(oneOf(string, obj({ text: string, key: opt(oneOfValues(['diode'])) })))),
+  colors: record(colorCode),
+  kinds: opt(record(partKind)),
+  rules: opt(obj({ perTerminal: opt(t('integer', { minimum: 1 })), exempt: opt(obj({ kinds: opt(arr(string)), colors: opt(arr(string)) })) })),
+  areas: opt(record(area)),
+  props: opt(arr(obj({ name: string, at: ref('point', point), size: ref('point', point) }))),
+  parts: record(part),
+  steps: arr(boardStep, { minItems: 1 }),
+  strings: opt(ref('strings', strings, { description: 'texts of this board over the strings of the guide, such as the words from, to and cable' })),
+});
+
+const assemblyPart = obj({
+  id: t('string', { minLength: 1, description: 'unique among the parts' }),
+  title: t('string', { minLength: 1 }),
+  model: t('string', { description: 'key in models' }),
+  color: opt(t('string', { pattern: '^#[0-9a-fA-F]{6}$', description: 'surface color; default: a neutral gray' })),
+  step: t('string', { description: 'id of the step that moves the part into place' }),
+  matrix: opt(ref('matrix', matrix, { description: 'placement of the model; default: as modeled' })),
+  explode: opt(arr(t('number'), { minItems: 3, maxItems: 3, description: 'where the part starts, relative to its place, in millimeters; default: 0 0 60' }) as Schema<[number, number, number]>),
+});
+const fastener = obj({
+  model: t('string', { description: 'key in models' }),
+  kind: opt(t('string', { description: "name in the step's fastener list, such as M4x12; default: the model key" })),
+  host: t('string', { description: 'id of the part the fasteners go into' }),
+  order: opt(t('integer', { minimum: 0, description: 'fasteners with a lower order move first within the step; default: 0' })),
+  explode: opt(t('number', { description: "start distance along the fastener's Z axis, in millimeters; default: 30" })),
+  instances: arr(ref('matrix', matrix), { minItems: 1, description: 'one placement per fastener' }),
+});
+const assemblyStep = obj({
+  id: t('string', { minLength: 1, description: 'unique among the assembly steps; the tick key is asm-<id>' }),
+  title: t('string', { minLength: 1 }),
+  text: opt(t('string', { description: 'plain text, shown with the step' })),
+  note: opt(ref('note', note)),
+});
+const assemblyView = obj({
+  title: t('string', { minLength: 1 }),
+  azimuth: t('number', { description: 'degrees about the Z axis, from the X axis' }),
+  elevation: t('number', { minimum: -90, maximum: 90, description: 'degrees above the XY plane' }),
+  zoom: opt(t('number', { exclusiveMinimum: 0, description: 'larger is closer; default: 1, the whole assembly in view' })),
+});
+// a model path stays below the data file's folder: no .. segment, also not percent-encoded, no leading space and no control character
+const MODEL = String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.[sS][tT][lL]$`;
+const assembly = obj({
+  note: opt(string),
+  models: record(t('string', { pattern: MODEL }), { description: 'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character' }),
+  parts: arr(assemblyPart),
+  fasteners: opt(arr(fastener, { description: 'screws, nuts and the like: they move in the step of their host part, after it, along their own Z axis' })),
+  steps: arr(assemblyStep),
+  views: opt(arr(assemblyView, { description: 'camera presets; the first is the view at the start' })),
+}, { description: 'the 3D assembly: parts move into place step by step, then their fasteners along their axes. Millimeters, Z up' });
+
+const guide = obj({
+  $schema: opt(string),
+  formatVersion: oneOfValues([FORMAT_VERSION], { description: 'the version of the format; a reader refuses data of a version it does not read' }),
+  storage: t('string', { minLength: 1, description: 'localStorage key for the ticks' }),
+  bom: opt(bom),
+  steps: opt(textSteps),
+  boards: opt(record(ref('board', board))),
+  assembly: opt(assembly),
+  strings: opt(ref('strings', strings, { description: 'texts of the components in the language of the guide: each replaces the English text of its key' })),
+});
+const defs: Readonly<Record<string, Schema>> = { matrix, strings, note, point, board };
+
+/** The schema of format 1, as schema/buildguide.schema.json holds it. */
+export const schema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: `https://landinhaus.github.io/buildguide/schema/${FORMAT_VERSION}/buildguide.schema.json`,
+  title: 'BuildGuide guide data',
+  description: 'One object per guide: the data of the BOM component and of the board components. Cross references (terminals, colors, limits) are checked by buildguide-check.mjs.',
+  ...guide,
+  $defs: defs,
+};
+
 /** The note of a step: plain text or text with a level. */
-export type Note = string | { level: 'note' | 'caution' | 'warning'; text: string };
+export type Note = Infer<typeof note>;
 /** One line of the BOM; its tick key is `bom-<id>:<part>`. */
-export interface BomItem { id: string; group: string; part: string; spec?: string; qty: number | string; image?: string; imageAlt?: string; link?: string }
-export interface Bom { note?: string; export?: string; linkLabel?: string; items: BomItem[] }
+export type BomItem = Infer<typeof bomItem>;
+export type Bom = Infer<typeof bom>;
 /** One text step; its tick key is `step-<id>`. */
-export interface TextStep { id: string; title: string; text?: string; note?: Note; parts?: string[] }
-export interface TextSteps { title?: string; note?: string; items: TextStep[] }
+export type TextStep = Infer<typeof textStep>;
+export type TextSteps = Infer<typeof textSteps>;
 /** One wire or tube between two ends written `PART:terminal`; its tick key is `<prefix>-<no>:<a>:<b>`. */
-export interface Connection { no: string; a: string; b: string; color: string; la?: string; lb?: string; cable?: string; size?: string }
-export interface BoardStep { id: string; title: string; note?: Note; connections: Connection[] }
-export interface ColorCode { line: string; outline: string; swatch?: string; width?: number; diode?: boolean }
-export interface PartKind {
-  fill?: string; stroke?: string; rx?: number; round?: boolean; inset?: number; offset?: { top?: number; bottom?: number };
-  pins?: Record<string, string>; band?: boolean | string; diodeLoop?: 'around';
-}
-export type Side = 'left' | 'right' | 'top' | 'bottom';
-export interface Part { kind?: string; name?: string; sub?: string; color?: string; at: Point; size: Point; ports: Partial<Record<Side, string[]>> }
-export interface Area { title: string; at: Point; size: Point; color?: string; frame?: boolean; glands?: [number, string][] }
+export type Connection = Infer<typeof connection>;
+export type BoardStep = Infer<typeof boardStep>;
+export type ColorCode = Infer<typeof colorCode>;
+export type PartKind = Infer<typeof partKind>;
+export type Side = (typeof SIDES)[number];
+export type Part = Infer<typeof part>;
+export type Area = Infer<typeof area>;
 /** One wiring or tubing board. */
-export interface Board {
-  title: string;
-  label?: string;
-  size: Point;
-  prefix?: string;
-  scope?: 'step' | 'all';
-  single?: boolean;
-  listAll?: boolean;
-  listColor?: boolean;
-  legend?: (string | { text: string; key?: 'diode' })[];
-  colors: Record<string, ColorCode>;
-  kinds?: Record<string, PartKind>;
-  rules?: { perTerminal?: number; exempt?: { kinds?: string[]; colors?: string[] } };
-  areas?: Record<string, Area>;
-  props?: { name: string; at: Point; size: Point }[];
-  parts: Record<string, Part>;
-  steps: BoardStep[];
-  /** Texts of this board, over the guide's own: words such as from, to and cable can differ between boards. */
-  strings?: Partial<Strings>;
-}
+export type Board = Infer<typeof board>;
 /** A 4x4 transform in millimeters, column-major (16 numbers); the model's Z axis points up. */
-export type Matrix = number[];
-export interface AssemblyPart { id: string; title: string; model: string; color?: string; step: string; matrix?: Matrix; explode?: [number, number, number] }
-export interface Fastener { model: string; kind?: string; host: string; order?: number; explode?: number; instances: Matrix[] }
-export interface AssemblyStep { id: string; title: string; text?: string; note?: Note }
-export interface AssemblyView { title: string; azimuth: number; elevation: number; zoom?: number }
+export type Matrix = Infer<typeof matrix>;
+export type AssemblyPart = Infer<typeof assemblyPart>;
+export type Fastener = Infer<typeof fastener>;
+export type AssemblyStep = Infer<typeof assemblyStep>;
+export type AssemblyView = Infer<typeof assemblyView>;
 /** The 3D assembly: binary STL models by key (paths relative to the data file), parts and fasteners placed in steps, camera presets. */
-export interface Assembly { note?: string; models: Record<string, string>; parts: AssemblyPart[]; fasteners?: Fastener[]; steps: AssemblyStep[]; views?: AssemblyView[] }
-
+export type Assembly = Infer<typeof assembly>;
 /** One guide: the data of the BOM, the text steps, the boards and the assembly. */
-export interface Guide {
-  $schema?: string;
-  /** The version of the format the data is written in. */
-  formatVersion: typeof FORMAT_VERSION;
-  storage: string;
-  bom?: Bom;
-  steps?: TextSteps;
-  boards?: Record<string, Board>;
-  assembly?: Assembly;
-  /** Texts of the guide's components by key, for a guide in another language. */
-  strings?: Partial<Strings>;
-}
+export type Guide = Infer<typeof guide>;
 
-/** The format version this module reads; a reader refuses data of any other version whole. */
-export const FORMAT_VERSION = 1;
+const show = (value: unknown): string => JSON.stringify(value);
+const at = (path: string, key: string | number): string => (path ? `${path}.${key}` : String(key));
+// adds the problems of value against node to found, in the order of the keywords; each keyword applies to values of its own type
+function walk(node: Schema, value: unknown, path: string, found: string[]): void {
+  const where = path || 'guide';
+  if (node.$ref) walk(defs[node.$ref.slice('#/$defs/'.length)] as Schema, value, path, found);
+  const types = node.type === undefined ? [] : [node.type].flat();
+  if (types.length && !types.some((type) => IS[type](value))) { found.push(`${where}: needs ${types.join(' or ')}`); return; }
+  if (node.enum && !node.enum.includes(value)) { found.push(`${where}: ${show(value)} is not ${node.enum.map(show).join(' or ')}`); return; }
+  if (node.oneOf && node.oneOf.filter((choice) => !problemsOf(choice, value, path).length).length !== 1) found.push(`${where}: matches not exactly one of its forms`);
+  if (typeof value === 'string') {
+    if (node.minLength && !value) found.push(`${where}: empty`);
+    if (node.pattern && !new RegExp(node.pattern, 'u').test(value)) found.push(`${where}: does not match ${node.pattern}`);
+  }
+  if (typeof value === 'number') {
+    if (node.minimum !== undefined && value < node.minimum) found.push(`${where}: ${value}, needs at least ${node.minimum}`);
+    if (node.maximum !== undefined && value > node.maximum) found.push(`${where}: ${value}, needs at most ${node.maximum}`);
+    if (node.exclusiveMinimum !== undefined && value <= node.exclusiveMinimum) found.push(`${where}: ${value}, needs more than ${node.exclusiveMinimum}`);
+  }
+  if (Array.isArray(value)) {
+    if (node.minItems !== undefined && value.length < node.minItems) found.push(`${where}: ${value.length} items, needs at least ${node.minItems}`);
+    if (node.maxItems !== undefined && value.length > node.maxItems) found.push(`${where}: ${value.length} items, needs at most ${node.maxItems}`);
+    for (const [i, item] of value.entries()) {
+      const itemNode = node.prefixItems?.[i] ?? node.items;
+      if (itemNode) walk(itemNode, item, at(path, i), found);
+    }
+  }
+  if (IS.object(value)) {
+    const object = value as Record<string, unknown>;
+    for (const key of node.required ?? []) if (!Object.hasOwn(object, key)) found.push(`${at(path, key)}: missing`);
+    for (const [key, item] of Object.entries(object)) {
+      const property = node.propertyNames && !node.propertyNames.enum.includes(key) ? false
+        : node.properties && Object.hasOwn(node.properties, key) ? node.properties[key] : node.additionalProperties;
+      if (property === false) found.push(`${at(path, key)}: unknown key`);
+      else if (property) walk(property, item, at(path, key), found);
+    }
+  }
+}
+function problemsOf(node: Schema, value: unknown, path: string): string[] {
+  const found: string[] = [];
+  walk(node, value, path, found);
+  return found;
+}
+/** The problems of data against the schema, one line each, or an empty list when it matches. */
+export const schemaProblems = (data: unknown): string[] => problemsOf(schema, data, '');
+
 /** The problem with the data's format version, naming both versions, or '' when this module reads it. */
 export function versionProblem(data: unknown): string {
   const version = data !== null && typeof data === 'object' ? (data as { formatVersion?: unknown }).formatVersion : undefined;
@@ -98,9 +350,8 @@ export function versionProblem(data: unknown): string {
 
 const repeated = <T,>(values: T[]): T[] => [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];
 const has = (object: object, name: string): boolean => Object.hasOwn(object, name);
-const LEVELS: unknown[] = ['note', 'caution', 'warning'];
-// a note object with a level the schema does not know (the check also runs on data no schema has seen)
-const badLevel = (note: Note | undefined): note is Exclude<Note, string> => !!note && typeof note === 'object' && !LEVELS.includes(note.level);
+// a note object with a level the schema does not know (check() also runs on data no schema has seen)
+const badLevel = (note: Note | undefined): note is Exclude<Note, string> => !!note && typeof note === 'object' && !(LEVELS as readonly unknown[]).includes(note.level);
 
 function checkBoard(key: string, board: Board): string[] {
   const found: string[] = [];
@@ -218,14 +469,17 @@ export function check(data: Guide): string[] {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  if (process.argv.length < 3) { process.stderr.write('Use: buildguide-check.mjs guide.json [...]\n'); process.exit(2); }
-  let failed = false;
-  for (const file of process.argv.slice(2)) {
-    // the data is not validated against the schema here: check() reads it as the schema describes it
-    for (const problem of check(JSON.parse(readFileSync(file, 'utf8')) as Guide)) {
-      process.stderr.write(`${basename(file)}: ${problem}\n`);
-      failed = true;
-    }
-  }
-  process.exit(failed ? 1 : 0);
+  const args = process.argv.slice(2), files = args.filter((arg) => arg !== '--json'), json = files.length < args.length;
+  if (!files.length) { process.stderr.write('Use: buildguide-check.mjs [--json] guide.json [...]\n'); process.exit(2); }
+  const results = files.map((file) => {
+    let data: unknown;
+    try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return { file, problems: [(error as Error).message] }; }
+    // the version first, then the schema; check() reads data that matches the schema
+    const version = versionProblem(data), schema = version ? [] : schemaProblems(data);
+    return { file, problems: version ? [version] : schema.length ? schema : check(data as Guide) };
+  });
+  if (json) process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
+  else for (const { file, problems } of results) for (const problem of problems) process.stderr.write(`${basename(file)}: ${problem}\n`);
+  // exitCode, not exit(): a pipe on macOS takes stdout asynchronously
+  process.exitCode = results.some((r) => r.problems.length) ? 1 : 0;
 }

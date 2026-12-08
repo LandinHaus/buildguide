@@ -4,7 +4,7 @@
 A guide is one JSON object that every component reads: the BOM checklist, the text steps and each board.
 
 - **Schema:** `buildguide.schema.json` (JSON Schema 2020-12, shipped in the core package under `schema/`) is the formal definition.
-- **Check:** the core check (`buildguide-check.mjs`) covers what a schema cannot: ids, numbers and terminal names, ends that name an existing part and terminal, defined colors and the per-terminal limit, see [the check CLI](reference.mdx#check-cli).
+- **Check:** the core check (`buildguide-check.mjs`) validates the data against the schema and covers what a schema cannot: ids, numbers and terminal names, ends that name an existing part and terminal, defined colors and the per-terminal limit, see [the check CLI](reference.mdx#check-cli).
 - **Examples:** [Examples](examples.mdx) show one small guide per component, the [example pages](example/index.mdx) use every part of the format.
 <!-- --8<-- [end:intro] -->
 

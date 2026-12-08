@@ -12,7 +12,7 @@ Bugs, ideas and questions: open an issue with the matching form. A vulnerability
 
 Pull requests are squash-merged with their title, so history stays linear, and release-please builds each component's version and changelog from it.
 
-A data format change updates the schema, the check, the example and the tests in one pull request.
+A data format change updates the format in `packages/core/src/buildguide-check.mts` (keys and rules), the schema file it writes (`npm run schema -w packages/core`), the example and the tests in one pull request. `tests/schema.test.mjs` fails while the schema file differs from the module.
 
 A contribution is licensed under the repository's license ([MIT](LICENSE)). There is no contributor license agreement (CLA).
 
