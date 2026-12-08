@@ -7,7 +7,7 @@ import site from '../site.json' with { type: 'json' }
 import { SCHEMA } from './markdown.mts'
 import { serveSchema } from './schema.mts'
 
-test('the built site serves the schema at the path its $id names, one folder per format version', () => {
+test('the built site serves the schema of its format version at the path its $id names', () => {
   const schema = JSON.parse(readFileSync(SCHEMA, 'utf8'))
   const out = mkdtempSync(join(tmpdir(), 'schema-'))
   const served = serveSchema(out)
