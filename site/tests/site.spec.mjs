@@ -24,7 +24,7 @@ test.afterEach(() => expect(problems).toEqual({ errors: [], missing: [], externa
 // the components mount after the page has loaded core and the guide data
 const settled = async (page) => {
   await page.waitForLoadState('networkidle')
-  for (const canvas of await page.locator('.ag-board-canvas').all()) await expect(canvas).toHaveAttribute('data-ready', 'true')
+  for (const canvas of await page.locator('.ag-board-canvas, .ag-asm-canvas').all()) await expect(canvas).toHaveAttribute('data-ready', 'true')
 }
 
 test('the site serves core without its declarations and source map, which are for Node only', async ({ request }) => {
@@ -56,7 +56,7 @@ test('home: the board ticks a connection of its own guide, kept over a reload, w
 })
 
 // the page never scrolls sideways, every control is a 44 px target
-const PAGES = ['', 'docusaurus/', 'data-format/', 'theming/', 'example/wiring/', 'example/guide/']
+const PAGES = ['', 'docusaurus/', 'data-format/', 'theming/', 'example/wiring/', 'example/guide/', 'example/assembly/']
 test('pages fit 360, 390 and 820 px with 44 px targets', async ({ page }) => {
   for (const width of [360, 390, 820])
     for (const path of PAGES) {
@@ -160,7 +160,7 @@ for (const scheme of ['light', 'dark'])
   test(`text contrast in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
     const found = []
-    for (const path of ['', 'docusaurus/', 'theming/', 'example/wiring/', 'example/bom/', '404.html']) {
+    for (const path of ['', 'docusaurus/', 'theming/', 'example/wiring/', 'example/bom/', 'example/assembly/', '404.html']) {
       await page.goto(`${BASE}${path}`)
       await settled(page)
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
