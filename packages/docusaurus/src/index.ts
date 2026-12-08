@@ -109,6 +109,7 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
       return {
         plugins: [new Copy({ patterns: [
           { from: LIB, context: LIB, to: 'assets/buildguide', info: { minimized: true }, globOptions: { ignore: ['**/*.d.ts', '**/*.d.mts', '**/*.map'] } },
+          { from: SCHEMA, to: 'assets/buildguide/buildguide.schema.json', info: { minimized: true } },
           // `from` makes the build watch the data file; the content is the validated data without its whitespace
           { from: data, to: 'assets/buildguide/guide.json', transform: () => JSON.stringify(guide) },
           ...named.map((g) => ({ from: g.path, to: `assets/buildguide/guides/${g.id}.json`, transform: () => JSON.stringify(guides[g.id]) })),

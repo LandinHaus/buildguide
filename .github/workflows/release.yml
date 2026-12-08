@@ -90,7 +90,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci --ignore-scripts
-      # prepack builds core, copies its lib/ into the package (#7) and compiles the plugin
+      # prepack builds core (the plugin's workspace dependency) and compiles the plugin
       - run: npm run dist -w packages/docusaurus
       - name: Attach the package
         env:
