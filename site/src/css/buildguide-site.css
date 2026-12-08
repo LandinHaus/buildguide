@@ -6,7 +6,7 @@
   text-decoration: underline;
 }
 
-:is(.navbar, .markdown, .menu, .pagination-nav, .footer, .breadcrumbs, .theme-doc-toc-mobile) :is(a, button):focus-visible,
+:is(.navbar, .markdown, .not-found, .menu, .pagination-nav, .footer, .breadcrumbs, .theme-doc-toc-mobile) :is(a, button):focus-visible,
 .markdown table:focus-visible,
 .tabs__item:focus-visible {
   outline: 2px solid var(--accent);
