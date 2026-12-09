@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@joint/core": "4.3.4",
+    "@joint/core": "4.3.5",
     "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "@types/three": "0.187.0",
