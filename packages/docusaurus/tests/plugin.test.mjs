@@ -26,7 +26,7 @@ test('guide.json is the validated data, minified, written next to core', async (
   const plugin = site(example);
   const guide = await plugin.loadContent();
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const [, data] = plugins[0].patterns;
+  const [, , data] = plugins[0].patterns;
   assert.equal(data.to, 'assets/buildguide/guide.json');
   assert.equal(data.from, example);
   assert.equal(data.transform(), JSON.stringify(guide));
@@ -127,7 +127,7 @@ test('guides: every guide is loaded, watched and written to guides/<id>.json, mi
   assert.deepEqual(guide, JSON.parse(readFileSync(example, 'utf8')));
   assert.deepEqual(plugin.getPathsToWatch(), [example, minimal, bom]);
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const [, data, ...rest] = plugins[0].patterns, guides = rest.filter((p) => p.to.endsWith('.json'));
+  const [, , data, ...rest] = plugins[0].patterns, guides = rest.filter((p) => p.to.endsWith('.json'));
   assert.equal(data.to, 'assets/buildguide/guide.json');
   assert.deepEqual(guides.map((g) => [g.from, g.to]), [[minimal, 'assets/buildguide/guides/minimal.json'], [bom, 'assets/buildguide/guides/other_2.json']]);
   assert.equal(guides[0].transform(), JSON.stringify(JSON.parse(readFileSync(minimal, 'utf8'))));
@@ -174,9 +174,10 @@ test('guides: a model of the data that lands on a named guide\'s model fails the
   assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model as assets/buildguide/guides/a/models/base.stl: rename one of the model paths` });
 });
 
-test('without guides the build writes guide.json only', () => {
+test('without guides the build writes core, the schema and guide.json only', () => {
   const { plugins } = site(example).configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  assert.equal(plugins[0].patterns.length, 2);
+  assert.equal(plugins[0].patterns.length, 3);
+  assert.equal(plugins[0].patterns[1].to, 'assets/buildguide/buildguide.schema.json');
 });
 
 test('guides: a problem in a named guide stops the build and names its file', async () => {

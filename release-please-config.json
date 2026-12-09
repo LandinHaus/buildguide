@@ -3,6 +3,9 @@
   "release-type": "node",
   "include-component-in-tag": true,
   "separate-pull-requests": false,
+  "plugins": [
+    "node-workspace"
+  ],
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
   "changelog-sections": [
@@ -59,23 +62,12 @@
   ],
   "packages": {
     "packages/core": {
-      "component": "core",
-      "extra-files": [
-        {
-          "type": "json",
-          "path": "/package-lock.json",
-          "jsonpath": "$.packages['packages/core'].version"
-        }
-      ]
+      "component": "core"
     },
     "packages/docusaurus": {
       "component": "docusaurus",
       "extra-files": [
-        {
-          "type": "json",
-          "path": "/package-lock.json",
-          "jsonpath": "$.packages['packages/docusaurus'].version"
-        }
+        "README.md"
       ]
     }
   }

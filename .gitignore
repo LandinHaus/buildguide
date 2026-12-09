@@ -8,7 +8,6 @@ __pycache__/
 /site/build/
 .docusaurus/
 /packages/docusaurus/example/build/
-packages/docusaurus/core/
 # TypeScript output and its build info
 /packages/*/lib/
 /packages/*/.tsbuild/
