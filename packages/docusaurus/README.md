@@ -11,7 +11,7 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
 1. Install the package from npm at an exact version. It brings core (`@landinhaus/buildguide`) as a dependency:
 
    ```sh
-   npm install --save-exact @landinhaus/docusaurus-plugin-buildguide@2.0.0
+   npm install --save-exact @landinhaus/docusaurus-plugin-buildguide@3.0.0
    ```
    <!-- --8<-- [end:release] x-release-please-end -->
 

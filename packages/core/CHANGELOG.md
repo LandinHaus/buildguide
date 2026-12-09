@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/LandinHaus/buildguide/compare/core-v0.3.0...core-v0.4.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** version the guide format ([#48](https://github.com/LandinHaus/buildguide/issues/48))
+* boards may no longer use the tick prefix asm or the key assembly, which the assembly takes for its tick keys and its hash pair; the check, and with it the Docusaurus build, now fails on such a board. Rename the board's prefix or key.
+
+### Features
+
+* 3D assembly component ([81b004f](https://github.com/LandinHaus/buildguide/commit/81b004f82098548bbd89ce84f84c56236ace0bd1))
+* **core:** define the format in the check module and validate the schema in the check ([#54](https://github.com/LandinHaus/buildguide/issues/54)) ([65fa018](https://github.com/LandinHaus/buildguide/commit/65fa018ea988cb62c98342df7e569ef0bf03aaaa))
+* **core:** version the guide format ([#48](https://github.com/LandinHaus/buildguide/issues/48)) ([2002f26](https://github.com/LandinHaus/buildguide/commit/2002f2695fc4206e0ee809004058e9712087f8e9))
+
+
+### Bug fixes
+
+* **core:** serve the schema at its $id ([#52](https://github.com/LandinHaus/buildguide/issues/52)) ([1f09f1c](https://github.com/LandinHaus/buildguide/commit/1f09f1c0ebe1ab6e1c16a1be75d9d3123cce4cfb))
+* **site:** pass axe on every docs page and component at 390 and 1440 px ([#53](https://github.com/LandinHaus/buildguide/issues/53)) ([eb820ce](https://github.com/LandinHaus/buildguide/commit/eb820ce13a36407301755b83ac2cbc1e93241a4e))
+
 ## [0.3.0](https://github.com/LandinHaus/buildguide/compare/core-v0.2.7...core-v0.3.0) (2026-12-02)
 
 
