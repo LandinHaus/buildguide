@@ -157,7 +157,7 @@ German ships as `buildguide-de.js` next to `buildguide.js`: a component in Germa
 
 Rules for a text:
 
-- The schema and the build of the Docusaurus plugin reject an unknown key, `Strings` in `buildguide-check.d.mts` types them.
+- The schema, the check CLI and the build of the Docusaurus plugin reject an unknown key, `Strings` in `buildguide-check.d.mts` types them.
 - `{name}` in a text is filled in by the component: keep the placeholders of the English text.
 - A text is shown as text, never as markup.
 - Set `lang` on the component's element or on the page to the guide's language, so screen readers read the texts in it. The dialog of an enlarged image takes it over. A guide in English on a German page sets `lang="en"` on its element.
@@ -182,16 +182,18 @@ The keys and their English texts:
 ## Check CLI
 
 ```sh
-npx buildguide-check guide.json [more.json ...]
+npx buildguide-check [--json] guide.json [more.json ...]
 # or, from a release archive
 node assets/buildguide-<version>/buildguide-check.mjs guide.json
 ```
 
-It prints one line per problem and exits 1, or 2 without a file. `check(data)` from `buildguide-check.mjs` returns the list of problems.
+It prints one line per problem and exits 1, or 2 without a file. With `--json` it prints an array instead, one `{ "file": ..., "problems": [...] }` per file, on standard output; the exit code stays the same. A file that is no JSON gives one problem with the parser's message.
 
 It first checks the [format version](data-format.mdx#formatversion-the-format-version). Data with a version other than 1 gives one line that names both versions and nothing else, for example `formatVersion: 2 is not readable, this check reads version 1`. Data without `formatVersion` gives `formatVersion: missing, this check reads version 1` and nothing else.
 
-Then it checks what the schema cannot:
+Then it validates the data against the schema, one line per problem with the path of the value, for example `boards.wiring.steps.0.title: missing` or `bom.items.0.quantity: unknown key`. `schemaProblems(data)` returns these lines.
+
+Data that matches the schema gets the checks the schema cannot do, which `check(data)` returns:
 
 - unique ids, numbers and terminal names
 - ends that name an existing part and terminal
@@ -207,7 +209,7 @@ Then it checks what the schema cannot:
 
 The npm package ships TypeScript declarations next to the scripts:
 
-- `buildguide-check.d.mts` types `check(data)` and the guide data (`Guide`, `Board`, `Connection` and the rest).
+- `buildguide-check.d.mts` types `check(data)`, `schemaProblems(data)`, the `schema` object and the guide data (`Guide`, `Board`, `Connection` and the rest).
 - `buildguide.d.ts` declares `window.BuildGuide`, the mount options and the `buildguide-progress` event on `document` as globals.
 
 ## Plugins

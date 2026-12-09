@@ -2,11 +2,59 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
-import { STRING_KEYS } from '../lib/buildguide-check.mjs';
+import { STRING_KEYS, schema, schemaProblems } from '../lib/buildguide-check.mjs';
 import { DE } from './german-strings.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const validate = new Ajv({ allErrors: true }).compile(read('../schema/buildguide.schema.json'));
+const ajv = new Ajv({ allErrors: true }).compile(read('../schema/buildguide.schema.json'));
+// every case below also asserts that schemaProblems(), the check's own validator, agrees with ajv on the schema file
+const validate = data => {
+  const valid = ajv(data), problems = schemaProblems(data);
+  assert.equal(problems.length === 0, valid, JSON.stringify(problems));
+  validate.errors = ajv.errors;
+  return valid;
+};
+
+test('the schema file is the golden copy of the module\'s schema (npm run schema writes it)', () => {
+  assert.equal(readFileSync(new URL('../schema/buildguide.schema.json', import.meta.url), 'utf8'), `${JSON.stringify(schema, null, 2)}\n`);
+});
+
+test('schemaProblems names each problem by its path, one line each', () => {
+  const guide = read('../example/guide.json');
+  guide.storage = '';
+  guide.bom.items[0].qty = 1.5;
+  guide.bom.items[0].quantity = 1;
+  delete guide.boards.tubing.title;
+  guide.boards.wiring.size = [1];
+  guide.boards.wiring.legend = [1];
+  guide.boards.wiring.strings = { Color: 'Farbe', cable: 2 };
+  guide.boards.wiring.steps[0].note = { level: 'danger', text: 'x' };
+  guide.assembly.models.x = '../plate.stl';
+  guide.assembly.parts[0].color = 'red';
+  guide.assembly.views = [{ title: 'v', azimuth: 0, elevation: 100, zoom: 0 }];
+  assert.deepEqual(schemaProblems(guide), [
+    'storage: empty',
+    'bom.items.0.qty: needs integer or string',
+    'bom.items.0.quantity: unknown key',
+    'boards.wiring.size: 1 items, needs at least 2',
+    'boards.wiring.legend.0: matches not exactly one of its forms',
+    'boards.wiring.steps.0.note.level: "danger" is not "note" or "caution" or "warning"',
+    'boards.wiring.strings.Color: unknown key',
+    'boards.wiring.strings.cable: needs string',
+    'boards.tubing.title: missing',
+    'assembly.models.x: is not a relative .stl path below the data folder',
+    'assembly.parts.0.color: is not a color written #rrggbb',
+    'assembly.views.0.elevation: 100, needs at most 90',
+    'assembly.views.0.zoom: 0, needs more than 0',
+  ]);
+  assert.deepEqual(schemaProblems([]), ['guide: needs object']);
+  // data built in code: ajv and schemaProblems refuse NaN and Infinity as numbers
+  const view = read('../example/guide.json');
+  for (const zoom of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    view.assembly.views = [{ title: 'v', azimuth: 0, elevation: 0, zoom }];
+    assert.equal(validate(view), false, String(zoom));
+  }
+});
 
 test('the example guide matches the schema', () => {
   assert.equal(validate(read('../example/guide.json')), true, JSON.stringify(validate.errors));

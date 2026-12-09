@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
-import { check } from '../lib/buildguide-check.mjs';
+import { check, schemaProblems } from '../lib/buildguide-check.mjs';
 
 // the small examples of the docs (one component each): they must stay valid
 const validate = new Ajv({ allErrors: true }).compile(JSON.parse(readFileSync(new URL('../schema/buildguide.schema.json', import.meta.url))));
@@ -14,6 +14,7 @@ for (const name of names) {
   test(`minimal/${name} matches the schema and the check`, () => {
     const data = JSON.parse(readFileSync(new URL(name, folder)));
     assert.equal(validate(data), true, JSON.stringify(validate.errors));
+    assert.deepEqual(schemaProblems(data), []);
     assert.deepEqual(check(data), []);
   });
 }
