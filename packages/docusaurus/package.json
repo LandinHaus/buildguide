@@ -1,6 +1,6 @@
 {
   "name": "@landinhaus/docusaurus-plugin-buildguide",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Docusaurus plugin for BuildGuide: interactive build guides (BOM checklist, wiring and tubing boards) from one JSON file",
   "license": "MIT AND MPL-2.0 AND LGPL-2.1-or-later",
   "repository": {
@@ -24,7 +24,7 @@
     "dist": "mkdir -p dist && npm pack --pack-destination dist"
   },
   "dependencies": {
-    "@landinhaus/buildguide": "0.3.0",
+    "@landinhaus/buildguide": "0.4.0",
     "ajv": "^8.20.0",
     "copy-webpack-plugin": "^14.0.0"
   },

@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.0.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v2.0.0...docusaurus-v3.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** version the guide format ([#48](https://github.com/LandinHaus/buildguide/issues/48))
+* boards may no longer use the tick prefix asm or the key assembly, which the assembly takes for its tick keys and its hash pair; the check, and with it the Docusaurus build, now fails on such a board. Rename the board's prefix or key.
+
+### Features
+
+* 3D assembly component ([81b004f](https://github.com/LandinHaus/buildguide/commit/81b004f82098548bbd89ce84f84c56236ace0bd1))
+* **core:** version the guide format ([#48](https://github.com/LandinHaus/buildguide/issues/48)) ([2002f26](https://github.com/LandinHaus/buildguide/commit/2002f2695fc4206e0ee809004058e9712087f8e9))
+* **docusaurus:** install core as a dependency from npm ([#55](https://github.com/LandinHaus/buildguide/issues/55)) ([141960d](https://github.com/LandinHaus/buildguide/commit/141960d94aa5ede8585d2660b02732cbad8d8444))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @landinhaus/buildguide bumped from 0.3.0 to 0.4.0
+
 ## [2.0.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v1.6.0...docusaurus-v2.0.0) (2026-12-02)
 
 
