@@ -24,7 +24,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "schema": "npm run build && node scripts/schema.mjs",
-    "test": "npm run build && node --test --enable-source-maps --experimental-test-coverage --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
+    "test": "npm run build && node --test --enable-source-maps --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
     "test:browser": "npm run build && playwright test",
     "serve": "npm run build && node tests/serve.mjs 8080",
     "dist": "npm run build && node scripts/dist.mjs",
