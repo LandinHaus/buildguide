@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -67,4 +67,30 @@ test('command line: the schema before the rules, --json prints the problems of e
   assert.deepEqual(results[4].problems, ['guide: needs object']);
   assert.equal(failed.stderr, '');
   assert.equal(execFileSync('node', [cli, example, '--json'], { encoding: 'utf8' }), `${JSON.stringify([{ file: example, problems: [] }], null, 2)}\n`);
+});
+
+test('command line: the files the guide names are on disk, BOM images with --assets', () => {
+  const cli = new URL('../lib/buildguide-check.mjs', import.meta.url).pathname;
+  const dir = mkdtempSync(join(tmpdir(), 'bg-')), file = join(dir, 'guide.json');
+  mkdirSync(join(dir, 'models')); mkdirSync(join(dir, 'img')); mkdirSync(join(dir, 'models', 'folder.stl'));
+  for (const name of ['models/here.stl', 'models/two words.stl', 'img/here.png']) writeFileSync(join(dir, name), '');
+  const step = { id: 's', title: 'S' }, part = (id, model) => ({ id, title: id, model, step: 's' });
+  // an encoded slash and a name too long for the file system are no file either, and stop nothing
+  const models = { here: 'models/here.stl', encoded: 'models/two%20words.stl', gone: 'models/gone.stl', folder: 'models/folder.stl', slash: 'models%2Fhere.stl', long: `${'a'.repeat(300)}.stl` };
+  writeFileSync(file, JSON.stringify({
+    formatVersion: 1, storage: 'assets-test',
+    bom: { items: [{ id: 'a', group: 'G', part: 'A', qty: 1, image: 'here.png' }, { id: 'b', group: 'G', part: 'B', qty: 1, image: 'gone.png' }, { id: 'c', group: 'G', part: 'C', qty: 1, image: 'https://example.com/c.png' }] },
+    assembly: { models, parts: Object.keys(models).map((key) => part(key, key)), steps: [step], downloads: [{ title: 'Here', file: 'models/here.stl' }, { title: 'Gone', file: 'cad/gone.step' }] },
+  }));
+  const run = (...args) => { try { execFileSync('node', [cli, ...args], { encoding: 'utf8', stdio: 'pipe' }); return { status: 0, stderr: '' }; } catch (e) { return e; } };
+  const disk = ['assembly: model gone file models/gone.stl not found', 'assembly: model folder file models/folder.stl not found', 'assembly: model slash file models%2Fhere.stl not found',
+    `assembly: model long file ${models.long} not found`, 'assembly: download 2 file cad/gone.step not found'];
+  const without = run(file);
+  assert.equal(without.status, 1);
+  assert.equal(without.stderr, disk.map((line) => `guide.json: ${line}\n`).join(''));
+  const assets = run('--assets', join(dir, 'img'), file);
+  assert.equal(assets.status, 1);
+  assert.equal(assets.stderr, [...disk, 'bom.b: image gone.png not found'].map((line) => `guide.json: ${line}\n`).join(''));
+  assert.equal(run(file, '--assets').status, 2);
+  assert.equal(run('--assets', '--json', file).status, 2);
 });

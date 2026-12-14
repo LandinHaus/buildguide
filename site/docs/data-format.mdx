@@ -44,11 +44,11 @@ The browser components read a guide without `formatVersion` as format 1, so publ
 
 | Button | Effect |
 |---|---|
-| `Export progress` | downloads `<storage>.json` |
-| `Import progress` | replaces the saved progress from such a file (only an object of `true` and `false` values is accepted) |
-| `Reset progress` | removes the saved progress |
+| `Export progress` | downloads `<storage>.json`: an object with `"formatVersion": 1` and one `true` or `false` value per tick key |
+| `Import progress` | replaces the saved progress from such a file. It also accepts an object of `true` and `false` values without `formatVersion`, as exports before the key were; any other version is refused |
+| `Reset progress` | asks for a confirmation, then removes the saved progress |
 
-Import and reset act at once, without a confirmation. The status line of the component says what happened and offers `Undo` until the next tick, a change from another component or tab, or 10 seconds. Undo brings back the previous progress, also when the browser blocks storage (then only in memory, for this visit).
+Import acts at once; reset asks first, in the browser's own dialog. The status line of the component says what happened and offers `Undo` until the next tick, a change from another component or tab, or 10 seconds. Undo brings back the previous progress, also when the browser blocks storage (then only in memory, for this visit).
 
 Import and reset change every component on the page at once, through a `buildguide-progress` event on `document` (`detail: {storage, saved, before}`).
 
@@ -58,7 +58,8 @@ Import and reset change every component on the page at once, through a `buildgui
 
 - group headers that show how many of their items are ticked
 - a search box and an `All / Missing / Done` filter
-- the CSV export of the rows shown, with a `Done` column (`export` is the file name, `linkLabel` the text of the item links and of the CSV column)
+- the CSV export of the rows shown, with a `Done` column (`export` is the file name, `linkLabel` the text of the item links and of the CSV column). While the search or the filter hides rows, the button says how many it exports, as in `Export CSV (3 / 12)`
+- a click anywhere on a row ticks it, except a drag that selects text, such as a part number to copy
 - a `Print` button
 
 ### `steps`: the text steps

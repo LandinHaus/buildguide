@@ -852,7 +852,7 @@ test('boards: two quick presses of Fullscreen enter and leave full screen, the b
   await expect(page.locator('[data-action=fullscreen]')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('BOM: ticks, search, row click and CSV export', async ({ page }) => {
+test('BOM: ticks, search, row click, text selection and CSV export', async ({ page }) => {
   const items = D.bom.items;
   await page.goto(url('bom'));
   await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(items.length);
@@ -862,9 +862,31 @@ test('BOM: ticks, search, row click and CSV export', async ({ page }) => {
   await expect(page.locator('tbody input[type=checkbox]').first()).toBeChecked();
   await page.locator('tbody tr:not(.ag-group)').nth(2).locator('td').nth(2).click();
   await expect(page.locator('.ag-progress')).toHaveText(`2 / ${items.length} checked`);
+  // a drag that selects the part name, to copy it, leaves the tick alone; the next plain click on the row ticks it
+  const row = page.locator('tbody tr:not(.ag-group)').nth(3), name = await row.locator('.ag-part-cell strong').boundingBox();
+  await page.mouse.move(name.x + 1, name.y + name.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(name.x + name.width - 1, name.y + name.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection().toString())).not.toBe('');
+  await expect(row.locator('input')).not.toBeChecked();
+  await expect(page.locator('.ag-progress')).toHaveText(`2 / ${items.length} checked`);
+  // a double-click selects a word and a triple-click a line: the tick stays as it was
+  for (const clickCount of [2, 3]) {
+    await row.locator('.ag-part-cell strong').click({ clickCount });
+    await expect(row.locator('input'), `${clickCount} clicks`).not.toBeChecked();
+  }
+  await row.locator('td').nth(2).click();
+  await expect(row.locator('input')).toBeChecked();
+  await row.locator('input').uncheck();
+  // the CSV holds the rows shown: the button says how many while the search hides some
+  const valve = items.filter(i => `${i.part} ${i.spec ?? ''} ${i.group}`.toLowerCase().includes('valve')).length;
+  await expect(page.locator('[data-action=export]')).toHaveText('↓ Export CSV');
   await page.locator('[data-role=search]').fill('valve');
-  await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(items.filter(i => `${i.part} ${i.spec ?? ''} ${i.group}`.toLowerCase().includes('valve')).length);
+  await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(valve);
+  await expect(page.locator('[data-action=export]')).toHaveText(`↓ Export CSV (${valve} / ${items.length})`);
   await page.locator('[data-role=search]').fill('');
+  await expect(page.locator('[data-action=export]')).toHaveText('↓ Export CSV');
   await expect(page.locator('tbody a', { hasText: D.bom.linkLabel })).toHaveCount(items.filter(i => i.link).length);
   const download = page.waitForEvent('download');
   await page.locator('[data-action=export]').click();
@@ -890,6 +912,7 @@ test('BOM: filter missing and done with search and ticks, group counts, empty st
   await filter.selectOption('Done');
   await expect(rows).toHaveCount(2);
   await expect(page.locator('.ag-result-count')).toHaveText(`2 / ${items.length} components`);
+  await expect(page.locator('[data-action=export]')).toHaveText(`↓ Export CSV (2 / ${items.length})`);
   // a group header counts the whole group, not the rows that the filter and the search leave
   await expect(page.locator('tr.ag-group').first()).toHaveText(`${first} · ${ticked} / ${size(first)}`);
   await filter.selectOption('Missing');
@@ -987,6 +1010,8 @@ test('one page with a BOM and two boards: own hash, ticks, focus, no duplicate i
 const progressOf = page => page.evaluate(key => JSON.parse(localStorage.getItem(key) || '{}'), D.storage);
 const importFile = (scope, content) => scope.locator('[data-role=import-file]').setInputFiles({ name: 'progress.json', mimeType: 'application/json', buffer: Buffer.from(typeof content === 'string' ? content : JSON.stringify(content)) });
 const bomKey = i => `bom-${D.bom.items[i].id}:${D.bom.items[i].part}`;
+// Reset progress asks first: clicks the button and accepts the dialog
+const confirmed = async button => { button.page().once('dialog', d => d.accept()); await button.click(); };
 
 test('progress tools: nine buttons on the all page, three per component', async ({ page }) => {
   await page.goto(url('all'));
@@ -994,7 +1019,7 @@ test('progress tools: nine buttons on the all page, three per component', async 
   await expect(page.locator('.ag-status')).toHaveText(Array(3).fill('Progress saved in this browser.'));
 });
 
-test('progress export: downloads <storage>.json with the saved object', async ({ page }) => {
+test('progress export: downloads <storage>.json with formatVersion 1 and the saved object', async ({ page }) => {
   await page.goto(url('all'));
   await ready(boardOf(page, 'wiring'));
   await bomOf(page).locator('tbody input[type=checkbox]').first().check();
@@ -1003,10 +1028,19 @@ test('progress export: downloads <storage>.json with the saved object', async ({
   await boardOf(page, 'tubing').locator('[data-action=export-progress]').click();
   const file = await download;
   expect(file.suggestedFilename()).toBe(`${D.storage}.json`);
-  const exported = JSON.parse(readFileSync(await file.path(), 'utf8'));
-  expect(exported).toEqual(await progressOf(page));
-  expect(Object.keys(exported)).toHaveLength(2);
-  expect(Object.values(exported).every(v => v === true)).toBe(true);
+  const { formatVersion, ...ticks } = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect(formatVersion).toBe(1);
+  expect(ticks).toEqual(await progressOf(page));
+  expect(Object.keys(ticks)).toHaveLength(2);
+  expect(Object.values(ticks).every(v => v === true)).toBe(true);
+});
+
+test('progress import: an export with formatVersion 1 is read, and only its ticks are stored', async ({ page }) => {
+  await page.goto(url('bom'));
+  await importFile(page, { formatVersion: 1, [bomKey(0)]: true, [bomKey(1)]: false });
+  await expect(page.locator('.ag-message')).toContainText('Progress imported.');
+  await expect(page.locator('.ag-progress')).toHaveText(`1 / ${D.bom.items.length} checked`);
+  expect(await progressOf(page)).toEqual({ [bomKey(0)]: true, [bomKey(1)]: false });
 });
 
 test('progress import: a valid file replaces the progress of every component', async ({ page }) => {
@@ -1027,7 +1061,7 @@ test('progress import: anything but an object of true and false is refused', asy
   await page.goto(url('bom'));
   await bomOf(page).locator('tbody input[type=checkbox]').first().check();
   const before = await progressOf(page);
-  for (const bad of ['{not json', '[true]', 'null', '"x"', { a: 'yes' }, { a: 1 }, { a: null }, { a: { b: true } }]) {
+  for (const bad of ['{not json', '[true]', 'null', '"x"', { a: 'yes' }, { a: 1 }, { a: null }, { a: { b: true } }, { formatVersion: 2, a: true }, { formatVersion: '1', a: true }]) {
     await importFile(page, bad);
     await expect(page.locator('.ag-message')).toHaveText('Not imported: the file is not a progress export.');
     expect(await progressOf(page)).toEqual(before);
@@ -1035,28 +1069,32 @@ test('progress import: anything but an object of true and false is refused', asy
   }
 });
 
-test('progress reset: acts at once, without a dialog, and removes the saved progress everywhere', async ({ page }) => {
+test('progress reset: asks first, Cancel keeps the progress, OK removes it everywhere', async ({ page }) => {
   await page.goto(url('all'));
   await ready(boardOf(page, 'wiring'));
   await bomOf(page).locator('tbody input[type=checkbox]').first().check();
   await boardOf(page, 'wiring').locator('.ag-verify input').check();
-  const dialogs = [];
-  page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
+  const before = await progressOf(page), dialogs = [];
+  page.once('dialog', d => { dialogs.push([d.type(), d.message()]); d.dismiss(); });
   await bomOf(page).locator('[data-action=reset-progress]').click();
+  await expect.poll(() => dialogs).toEqual([['confirm', 'Reset the saved progress of this guide?']]);
+  await expect(bomOf(page).locator('.ag-progress')).toHaveText(`1 / ${D.bom.items.length} checked`);
+  await expect(bomOf(page).locator('.ag-message')).toHaveText('');
+  expect(await progressOf(page)).toEqual(before);
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(bomOf(page).locator('.ag-progress')).toHaveText(`0 / ${D.bom.items.length} checked`);
   await expect(boardOf(page, 'wiring').locator('.ag-progress')).toHaveText(`0 / ${D.boards.wiring.steps.flatMap(s => s.connections).length} checked`);
   expect(await page.evaluate(key => localStorage.getItem(key), D.storage)).toBeNull();
-  expect(dialogs).toEqual([]);
 });
 
 test('progress tools: a failed load of buildguide-progress.js is reported, and the next click loads it', async ({ page }) => {
   await page.route('**/buildguide-progress.js', r => r.abort(), { times: 1 });
   await page.goto(url('bom'));
   await bomOf(page).locator('tbody input[type=checkbox]').first().check();
-  await bomOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(page.locator('.ag-message')).toHaveText('Progress tools did not load. Try again.');
   await expect(page.locator('.ag-progress')).toHaveText(`1 / ${D.bom.items.length} checked`);
-  await bomOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(page.locator('.ag-message')).toContainText('Progress reset.');
   await expect(page.locator('.ag-progress')).toHaveText(`0 / ${D.bom.items.length} checked`);
 });
@@ -1065,9 +1103,9 @@ test('progress tools: a buildguide-progress.js that sets no function is reported
   await page.route('**/buildguide-progress.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }), { times: 1 });
   await page.goto(url('bom'));
   await bomOf(page).locator('tbody input[type=checkbox]').first().check();
-  await bomOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(page.locator('.ag-message')).toHaveText('Progress tools did not load. Try again.');
-  await bomOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(page.locator('.ag-message')).toContainText('Progress reset.');
   await expect(page.locator('.ag-progress')).toHaveText(`0 / ${D.bom.items.length} checked`);
 });
@@ -1089,7 +1127,7 @@ for (const how of ['reset', 'import']) for (const blocked of [false, true]) {
     await bom.locator('tbody input[type=checkbox]').nth(0).check();
     await bom.locator('tbody input[type=checkbox]').nth(1).check();
     await wiring.locator('.ag-verify input').check();
-    if (how === 'reset') await tubing.locator('[data-action=reset-progress]').click();
+    if (how === 'reset') await confirmed(tubing.locator('[data-action=reset-progress]'));
     else await importFile(tubing, { [bomKey(5)]: true });
     // the status line carries the message and Undo; the other components offer nothing
     await expect(undoOf(tubing)).toBeVisible();
@@ -1116,11 +1154,11 @@ test('progress undo: the next tick or 10 seconds take the offer away', async ({ 
   await page.goto(url('bom'));
   const ticks = bomOf(page).locator('tbody input[type=checkbox]');
   await ticks.nth(0).check();
-  await bomOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(undoOf(page)).toBeVisible();
   await ticks.nth(1).check();
   await expect(undoOf(page)).toHaveCount(0);
-  await bomOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(undoOf(page)).toBeVisible();
   await page.clock.runFor(9000);
   await expect(undoOf(page)).toBeVisible();
@@ -1134,7 +1172,7 @@ test('progress undo: a tick in another component takes the offer away and is not
   const bom = bomOf(page), tubing = boardOf(page, 'tubing');
   await ready(tubing);
   await bom.locator('tbody input[type=checkbox]').nth(0).check();
-  await tubing.locator('[data-action=reset-progress]').click();
+  await confirmed(tubing.locator('[data-action=reset-progress]'));
   await expect(undoOf(tubing)).toBeVisible();
   await bom.locator('tbody input[type=checkbox]').nth(1).check();
   await expect(page.locator('.ag-message [data-action=undo-progress]')).toHaveCount(0);
@@ -1148,7 +1186,7 @@ test('progress undo: stays while the board view changes and goes when another ta
   const tubing = boardOf(page, 'tubing');
   await ready(tubing);
   await tubing.locator('.ag-verify input').check();
-  await tubing.locator('[data-action=reset-progress]').click();
+  await confirmed(tubing.locator('[data-action=reset-progress]'));
   await expect(undoOf(page)).toBeVisible();
   await tubing.locator('[data-step]').nth(1).click();
   await expect(undoOf(page)).toBeVisible();
@@ -1175,7 +1213,7 @@ for (const how of ['reset', 'import']) for (const blocked of [false, true]) {
     await bom.locator('tbody input[type=checkbox]').nth(0).check();
     await bom.locator('tbody input[type=checkbox]').nth(1).check();
     await wiring.locator('.ag-verify input').check();
-    if (how === 'reset') await tubing.locator('[data-action=reset-progress]').click();
+    if (how === 'reset') await confirmed(tubing.locator('[data-action=reset-progress]'));
     else await importFile(tubing, { [bomKey(5)]: true });
     const left = how === 'reset' ? 0 : 1;
     await expect(bom.locator('.ag-progress')).toHaveText(`${left} / ${D.bom.items.length} checked`);
@@ -1201,7 +1239,7 @@ test('progress: a tick or a reset in another tab shows up here and is not writte
   await ticks(page.locator('body')).nth(1).check();
   await expect(other.locator('.ag-progress')).toHaveText(counted(2));
   expect(Object.keys(await progressOf(page))).toEqual([bomKey(0), bomKey(1)]);
-  await other.locator('[data-action=reset-progress]').click();
+  await confirmed(other.locator('[data-action=reset-progress]'));
   await expect(page.locator('.ag-progress')).toHaveText(counted(0));
   await ticks(page.locator('body')).nth(2).check();
   expect(Object.keys(await progressOf(page))).toEqual([bomKey(2)]);
@@ -1260,6 +1298,24 @@ test('tick boxes are at least 24 x 24 px at 390 px, without sideways scrolling',
     for (const [width, height] of sizes) { expect(width, key).toBeGreaterThanOrEqual(24); expect(height, key).toBeGreaterThanOrEqual(24); }
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth), key).toBe(true);
   }
+});
+
+test.describe('a touch screen (coarse pointer)', () => {
+  test.use({ hasTouch: true });
+  test('every control is a 44 px target, the form fields take 16 px text, without sideways scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const key of ['bom', 'steps', 'assembly', 'guide', ...Object.keys(D.boards)]) {
+      await page.goto(url(key)); if (D.boards[key]) await ready(page);
+      await page.locator('.ag-guide .ag-progress-tools button').first().waitFor();
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), key).toBe(true);
+      const small = await page.locator('.ag-guide').first().evaluate(root => [...root.querySelectorAll('button, select, input[type=search], .ag-source-link')]
+        .filter(e => e.checkVisibility()).map(e => [e.outerHTML.slice(0, 80), e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([html, r]) => `${html}: ${r.width} x ${r.height}`));
+      expect(small, key).toEqual([]);
+      const fonts = await page.locator('.ag-guide select, .ag-guide input[type=search]').evaluateAll(fields => fields.map(f => getComputedStyle(f).fontSize));
+      expect(fonts.filter(size => size !== '16px'), key).toEqual([]);
+      expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth), key).toBe(true);
+    }
+  });
 });
 
 test('--ag-font sets the font of the text, the controls and the drawing', async ({ page }) => {
@@ -2059,7 +2115,7 @@ test('guide: each tab counts its ticks as done/total, and the count follows a ti
   await asmOf(other).locator(`[data-check="asm-${A.steps[0].id}"]`).check();
   await expect(countOf(TABS.at(-1))).toHaveText(`1/${A.steps.length}`);
   await other.close();
-  await panelOf(page).locator('[data-action=reset-progress]').click();
+  await confirmed(panelOf(page).locator('[data-action=reset-progress]'));
   await expect(page.locator('.ag-tab-count')).toHaveText([`0/${D.bom.items.length}`, `0/${D.steps.items.length}`, ...boards.map(([, b]) => `0/${b.steps.flatMap(s => s.connections).length}`), `0/${A.steps.length}`]);
 });
 

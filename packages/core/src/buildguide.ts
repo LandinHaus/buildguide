@@ -108,6 +108,7 @@ interface Window {
     importProgress: 'Import progress',
     progressFile: 'Progress file',
     resetProgress: 'Reset progress',
+    confirmReset: 'Reset the saved progress of this guide?',
     undo: 'Undo',
     imported: 'Progress imported.',
     importedNotSaved: 'Imported, but storage is unavailable: progress is not saved.',
@@ -127,6 +128,7 @@ interface Window {
     connections: 'connections',
     print: 'Print',
     exportCsv: 'Export CSV',
+    exportSome: 'Export CSV ({n} / {m})',
     exportFailed: 'Export did not load. Try again.',
     // the BOM, its CSV and the enlarged image
     bom: 'Bill of materials',
@@ -485,7 +487,7 @@ interface Window {
       const [n, m] = tally();
       return `<span class="ag-progress">${esc(m > 0 && n === m ? t('allChecked', {what}) : t('checked', {n, m}))}<progress value="${n}" max="${m}" aria-label="${esc(t('whatChecked', {what}))}"></progress></span>`;
     }
-    const actions = () => `<div class="ag-bom-actions">${progress()}${button(t('print'), 'print', 'class="ag-quiet"')}${button('↓ ' + t('exportCsv'), 'export', 'class="ag-primary"')}</div>`;
+    const actions = () => `<div class="ag-bom-actions">${progress()}${button(t('print'), 'print', 'class="ag-quiet"')}${button(exportText(), 'export', 'class="ag-primary"')}</div>`;
     function renderBoard() {
       const b = B(), s = stepAt(state.step), c = s.connections[state.wire] as Connection;
       const atEnd = state.step === steps.length - 1 && state.wire === s.connections.length - 1;
@@ -507,6 +509,8 @@ interface Window {
       return `<div class="ag-wire-row ${selected ? 'selected' : ''} ${done ? 'is-done' : ''}"><input type="checkbox" data-check="${esc(key)}" aria-label="${esc(t('connection', {no: c.no}))}" ${done ? 'checked' : ''}><button type="button" ${target} ${selected ? 'aria-current="true"' : ''}><span class="ag-wire-number">${esc(c.no)}</span><span>${esc(label(c, 'a'))}</span><span class="ag-row-arrow">→</span><span>${esc(label(c, 'b'))}</span>${paint ? `<span class="ag-row-color"><i style="--wire:${esc(paint)}"></i>${esc(c.color)}</span>` : ''}</button></div>`;
     }
     const bom: Partial<Bom> = D.bom || {}, items = bom.items || [], textSteps = D.steps?.items || [];
+    // the BOM's CSV holds the rows shown: while the search or the filter hides some, the button says how many
+    const exportText = () => { const n = board ? items.length : filteredParts().length, m = items.length; return '↓ ' + (n < m ? t('exportSome', {n, m}) : t('exportCsv')); };
     const filteredParts = () => items.filter(p => `${p.part} ${p.spec ?? ''} ${p.group}`.toLowerCase().includes(state.search.toLowerCase()) && (state.filter === 'All' || checked(bomKey(p)) === (state.filter === 'Done')));
     function renderBOM() {
       return `<section class="ag-bom"><div class="ag-head"><div>${bom.note ? `<p>${esc(bom.note)}</p>` : ''}</div>${actions()}</div><div class="ag-bom-tools"><label class="ag-search"><input type="search" data-role="search" placeholder="${esc(t('find'))}" aria-label="${esc(t('search'))}" value="${esc(state.search)}"></label><select data-role="filter" aria-label="${esc(t('showParts'))}">${(['All', 'Missing', 'Done'] as const).map(v => `<option value="${v}">${esc(t(v.toLowerCase() as Lowercase<typeof v>))}</option>`).join('')}</select></div><div class="ag-bom-results">${bomRows()}</div></section>`;
@@ -633,9 +637,17 @@ interface Window {
     }
     listen(document, 'fullscreenchange', () => { if (state.expanded && document.fullscreenElement !== root) setExpanded(false); });
     listen(document, 'keydown', (e: KeyboardEvent) => { if (e.key === 'Escape' && state.expanded && document.fullscreenElement !== root) toggleScreen(); });
+    // the BOM row whose tick the last single click toggled: the second click of a double-click undoes it
+    let toggled: string | undefined;
     function bindChecks(scope: ParentNode) {
-      // a BOM row toggles its tick wherever you click it (the box, its label and links keep their own click)
-      for (const box of scope.querySelectorAll<HTMLInputElement>('.ag-bom-table [data-check]')) (box.closest('tr') as HTMLElement).onclick = e => { if (!(e.target as Element).closest('input,label,a,button')) box.click(); };
+      // a BOM row toggles its tick wherever you click it (the box, its label and links keep their own click). A click while text is
+      // selected, such as a dragged part number, leaves the tick alone, and so does a double-click (a word) or triple-click (a line)
+      for (const box of scope.querySelectorAll<HTMLInputElement>('.ag-bom-table [data-check]')) (box.closest('tr') as HTMLElement).onclick = e => {
+        if ((e.target as Element).closest('input,label,a,button')) return;
+        const key = box.dataset.check, toggle = e.detail === 2 ? toggled === key : e.detail < 2 && !getSelection()?.toString();
+        toggled = e.detail < 2 && toggle ? key : undefined;
+        if (toggle) box.click();
+      };
       for (const b of scope.querySelectorAll<HTMLElement>('[data-zoom]')) b.onclick = () => zoom(b);
       for (const box of scope.querySelectorAll<HTMLInputElement>('[data-check]')) box.onchange = () => {
         const key = box.dataset.check as string, sel = `[data-check="${CSS.escape(key)}"]`, index = [...root.querySelectorAll(sel)].indexOf(box);
@@ -651,7 +663,7 @@ interface Window {
       for (const b of root.querySelectorAll<HTMLElement>('[data-goto]')) b.onclick = () => { const i = steps.findIndex(s => s.connections.some(c => c.no === b.dataset.goto)); navigate(i, stepAt(i).connections.findIndex(c => c.no === b.dataset.goto)); };
       bindChecks(root);
       const file = root.querySelector('[data-role=import-file]') as HTMLInputElement; file.onchange = () => { const f = file.files?.[0]; if (f) void tools('import', f); };
-      const search = root.querySelector<HTMLInputElement>('[data-role=search]'); if (search) search.oninput = () => { state.search = search.value; const results = root.querySelector('.ag-bom-results') as HTMLElement; results.innerHTML = bomRows(); bindChecks(results); };
+      const search = root.querySelector<HTMLInputElement>('[data-role=search]'); if (search) search.oninput = () => { state.search = search.value; const results = root.querySelector('.ag-bom-results') as HTMLElement; results.innerHTML = bomRows(); bindChecks(results); (root.querySelector('[data-action=export]') as HTMLElement).textContent = exportText(); };
       for (const b of root.querySelectorAll<HTMLElement>('[data-action]')) b.onclick = () => {
         switch (b.dataset.action) {
           case 'fullscreen': toggleScreen(); break;
@@ -664,7 +676,7 @@ interface Window {
           case 'print': window.print(); break;
           case 'export-progress': void tools('export'); break;
           case 'import-progress': file.click(); break;
-          case 'reset-progress': void tools('reset'); break;
+          case 'reset-progress': if (confirm(t('confirmReset'))) void tools('reset'); break;
           case 'undo-progress': if (undo) void tools('undo', undo.before); break;
         }
       };

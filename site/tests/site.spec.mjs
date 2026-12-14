@@ -49,6 +49,7 @@ test('home: the board ticks a connection of its own guide, kept over a reload, w
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export progress' }).click()
   expect((await download).suggestedFilename()).toBe(`${HOME.storage}.json`)
+  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Reset progress' }).click()
   await expect(box).not.toBeChecked()
   await page.getByRole('button', { name: 'Undo' }).click()

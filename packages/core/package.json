@@ -12,6 +12,16 @@
     "access": "public"
   },
   "type": "module",
+  "types": "./lib/buildguide-check.d.mts",
+  "exports": {
+    ".": {
+      "types": "./lib/buildguide-check.d.mts",
+      "default": "./lib/buildguide-check.mjs"
+    },
+    "./lib/*": "./lib/*",
+    "./schema/*": "./schema/*",
+    "./package.json": "./package.json"
+  },
   "bin": {
     "buildguide-check": "lib/buildguide-check.mjs"
   },

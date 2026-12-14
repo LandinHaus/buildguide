@@ -31,6 +31,8 @@ Set both in the stylesheet: the board reads `--ag-text-small` when it draws and 
 
 Every checkbox (BOM rows, wire rows, the detail's Mark checked box) is 24 x 24 px, the minimum target size of WCAG 2.2 ([2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum)).
 
+On a touch screen (the media query `pointer: coarse`) every other control of a component (buttons, selects, the search field and the source links) is at least 44 x 44 px, and the search field and the selects take 16 px text, below which mobile browsers zoom in on focus. A host needs no rules of its own for either.
+
 ## Done state
 
 A ticked row or connection stays fully legible:

@@ -7,9 +7,9 @@ import type { LoadContext, Plugin } from '@docusaurus/types';
 import Ajv, { type ErrorObject } from 'ajv/dist/2020';
 import type CopyPlugin from 'copy-webpack-plugin';
 
-type Guide = import('@landinhaus/buildguide/lib/buildguide-check.mjs').Guide;
+type Guide = import('@landinhaus/buildguide').Guide;
 type Assembly = NonNullable<Guide['assembly']>;
-type Check = typeof import('@landinhaus/buildguide/lib/buildguide-check.mjs');
+type Check = typeof import('@landinhaus/buildguide');
 /** The plugin options: `data` is the guide of the site, `guides` more guides by id, `assets` the folder of BOM images below baseUrl. */
 interface Options { data: string; guides?: Record<string, string>; assets?: string }
 
