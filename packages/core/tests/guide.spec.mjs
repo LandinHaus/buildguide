@@ -780,6 +780,66 @@ test('boards: zoom, fullscreen and page scrolling over the canvas', async ({ pag
   }
 });
 
+// acceptance (#64): a tick and Next connection change the drawing on the same paper, so the user's pan and zoom stay
+test('board: a tick and Next connection update the drawing in place, pan and zoom stay', async ({ page }) => {
+  const s = D.boards.wiring.steps[0], [first, second] = s.connections;
+  await page.goto(url('wiring')); await ready(page);
+  const canvas = page.locator('.ag-board-canvas');
+  await page.locator('[data-action=zoom-in]').click(); await page.locator('[data-action=zoom-in]').click();
+  // a mark on the paper element: a new paper would not carry it
+  const view = () => canvas.evaluate(el => { const paper = el.querySelector('.joint-paper'); return { kept: paper.dataset.kept, left: el.scrollLeft, top: el.scrollTop, width: paper.getBoundingClientRect().width }; });
+  await canvas.evaluate(el => { el.querySelector('.joint-paper').dataset.kept = 'yes'; el.scrollTo(el.scrollLeft + 40, el.scrollTop + 30); });
+  const before = await view();
+  expect(before.kept).toBe('yes');
+  await page.locator('.ag-verify input').check();
+  await expect(canvas.locator(`.joint-labels-layer [model-id="c${first.no}"]`)).toContainText('✓');
+  await expect(canvas.locator(`[data-connection="${first.no}"]`)).toHaveAttribute('aria-label', /; checked$/);
+  expect(await view()).toEqual(before);
+  await page.locator('[data-action=next-wire]').click();
+  await expect(page.locator('.ag-wire-row.selected .ag-wire-number')).toHaveText(second.no);
+  await expect(canvas.locator(`[data-connection="${second.no}"] [joint-selector=outline]`)).toHaveClass(/ag-hot/);
+  await expect(canvas.locator(`[data-connection="${first.no}"] [joint-selector=outline]`)).not.toHaveClass(/ag-hot/);
+  const after = await view();
+  expect([after.kept, after.width]).toEqual([before.kept, before.width]);
+});
+
+test('board: a terminal names itself on hover and highlights the connections at it', async ({ page }) => {
+  const b = D.boards.wiring, c = b.steps[0].connections[1], [id, pin] = [c.a.slice(0, c.a.indexOf(':')), c.a.slice(c.a.indexOf(':') + 1)];
+  await page.goto(url('wiring')); await ready(page);
+  const terminal = page.locator(`.ag-board-canvas g[model-id="${id}"] [port="${pin}"] circle`);
+  await expect(terminal.locator('title')).toHaveText(`${b.parts[id].name} · ${pin}`);
+  const outline = page.locator(`.ag-board-canvas [data-connection="${c.no}"] [joint-selector=outline]`);
+  await expect(outline).not.toHaveClass(/ag-hot/);
+  await terminal.hover({ force: true });
+  await expect(outline).toHaveClass(/ag-hot/);
+  await page.mouse.move(0, 0);
+  await expect(outline).not.toHaveClass(/ag-hot/);
+});
+
+// acceptance (#64): the printed board fits the column of an A4 page (210 mm less 25 mm margins: 605 px at 96 px per inch)
+test('print: each board fits the width of an A4 column and its height, and the screen size comes back', async ({ page }) => {
+  await page.setViewportSize({ width: 605, height: 1000 });
+  for (const [key] of boards) {
+    await page.goto(url(key)); await ready(page);
+    const canvas = page.locator('.ag-board-canvas');
+    await page.emulateMedia({ media: 'print' });
+    await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+    const fit = await canvas.evaluate(el => {
+      const box = el.getBoundingClientRect(), drawn = [...el.querySelectorAll('[model-id]')].map(e => e.getBoundingClientRect());
+      return { left: Math.min(...drawn.map(r => r.left)) - box.left, right: box.right - Math.max(...drawn.map(r => r.right)), page: document.documentElement.scrollWidth, height: el.querySelector('svg').getBoundingClientRect().height };
+    });
+    expect(fit.left).toBeGreaterThanOrEqual(0);
+    expect(fit.right).toBeGreaterThanOrEqual(0);
+    expect(fit.page).toBeLessThanOrEqual(605);
+    expect(fit.height).toBeLessThanOrEqual(240 * 96 / 25.4 + 1);
+    await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+    await page.emulateMedia({ media: 'screen' });
+    // emulated print media resizes the canvas too, which a real print does not: the screen sizing is back, in pixels
+    await expect(canvas.locator('svg')).not.toHaveAttribute('viewBox', /./);
+    await expect(canvas.locator('.joint-paper')).toHaveAttribute('style', /width: [\d.]+px/);
+  }
+});
+
 test('boards: two quick presses of Fullscreen enter and leave full screen, the board agrees with the browser', async ({ page }) => {
   await page.goto(url(boards[0][0])); await ready(page);
   await page.evaluate(() => { window.changes = 0; document.addEventListener('fullscreenchange', () => { window.changes++; }); });

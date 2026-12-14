@@ -207,3 +207,22 @@ for (const [key, b] of Object.entries(D.boards)) {
     await expect(mark(next.no)).not.toContainText('\u2713');
   });
 }
+
+// acceptance (#64): numbers longer than two digits, such as D10 or W112, get a pill around their whole text, placed clear of the others.
+// The wiring board with every wire renumbered to four characters, served in place of the example data
+const wide = structuredClone(D), wideAll = wide.boards.wiring.steps.flatMap(s => s.connections);
+for (const c of wideAll) if (!wide.boards.wiring.colors[c.color].diode) c.no = 'W1' + c.no.padStart(2, '0');
+test('wiring, all connections: numbers longer than two digits fit their pills, which keep clear of each other', async ({ page }) => {
+  await page.route('**/guide.json', r => r.fulfill({ json: wide }));
+  await page.goto(`${ORIGIN}/example/wiring/`);
+  await page.locator('[data-role=scope]').selectOption('all');
+  await expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'true');
+  const g = await drawn(page);
+  expect(g.badges.map(x => x.text)).toEqual(expect.arrayContaining(wideAll.map(c => c.no)));
+  expect(problems('wiring', g, wideAll)).toEqual([]);
+  const clipped = await page.evaluate(() => [...document.querySelectorAll('.ag-board-canvas .joint-labels-layer g.label')].filter(l => {
+    const pill = l.querySelector('[joint-selector=pill]')?.getBBox(), text = l.querySelector('[joint-selector=num]')?.getBBox();
+    return pill && !(pill.x <= text.x && text.x + text.width <= pill.x + pill.width);
+  }).map(l => l.textContent));
+  expect(clipped).toEqual([]);
+});

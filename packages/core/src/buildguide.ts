@@ -23,9 +23,11 @@ interface DocumentEventMap { 'buildguide-progress': CustomEvent<BuildGuideProgre
 type BuildGuideText = (key: Exclude<keyof import('./buildguide-check.mjs').Strings, 'noScript'>, vars?: Record<string, string | number>) => string;
 interface BuildGuideBoardOptions {
   t: BuildGuideText; key: string; name: string; step: number; wire: number; scope: string; zoom: number; base: string; focus?: string | undefined;
-  label(connection: import('./buildguide-check.mjs').Connection, end: 'a' | 'b'): string; zoomed?(zoom: number): void; done?(no: string): boolean; select(no: string): void;
+  label(connection: import('./buildguide-check.mjs').Connection, end: 'a' | 'b'): string; pin(part: string, pin: string): string;
+  zoomed?(zoom: number): void; done?(no: string): boolean; select(no: string): void;
 }
-interface BuildGuideDrawing { destroy(): void; zoomBy(step: number): number; fit(): void; highlight(no: string, on?: boolean): void }
+/** A drawn board: update() shows other options on the same paper, so pan and zoom stay. */
+interface BuildGuideDrawing { destroy(): void; zoomBy(step: number): number; fit(): void; highlight(no: string, on?: boolean): void; update(options: BuildGuideBoardOptions): void }
 type BuildGuideBoardRenderer = ((root: HTMLElement, board: import('./buildguide-check.mjs').Board, options: BuildGuideBoardOptions) => BuildGuideDrawing) & { wheelFactor?(delta: number, mode?: number): number };
 /** What the progress tools get from one component: its state through accessors. */
 interface BuildGuideProgressContext {
@@ -317,7 +319,8 @@ interface Window {
       const {level, text} = typeof note === 'string' ? {level: '', text: note} : note;
       return `<p class="ag-step-note" data-level="${esc(level)}">${level ? `<strong>${esc(own(S, level) ?? level)}</strong> ` : ''}${esc(text)}</p>`;
     };
-    const label = (c: Connection, side: 'a' | 'b') => c[('l' + side) as 'la' | 'lb'] ?? (([id, pin]) => `${own(B().parts, id)?.name ?? id} · ${pin}`)(end(c[side]));
+    const pinLabel = (id: string, pin: string) => `${own(B().parts, id)?.name ?? id} · ${pin}`;
+    const label = (c: Connection, side: 'a' | 'b') => c[('l' + side) as 'la' | 'lb'] ?? pinLabel(...end(c[side]));
     const color = (c: Connection): Partial<ColorCode> => own(B().colors, c.color) || {};
     const hashOf = (s: BoardStep, c: Connection) => encodeURIComponent(s.id) + (s.connections.length > 1 ? '/' + encodeURIComponent(c.no) : '');
     // the board of a board view (the functions that read it run only there)
@@ -353,15 +356,17 @@ interface Window {
       for (const name of ['data-action', 'data-step', 'data-conn', 'data-role', 'data-zoom']) if (el.hasAttribute(name)) return `[${name}="${CSS.escape(el.getAttribute(name) as string)}"]`;
       return null;
     }
-    // a board's drawing until the renderer has loaded: dead once replaced, inner once drawn
-    type Drawing = BuildGuideDrawing & { dead?: boolean; inner?: BuildGuideDrawing };
+    // a board's drawing until the renderer has loaded: dead once replaced, inner once drawn. A drawn board keeps its canvas
+    // across renders, as the assembly keeps its stage: a tick or another connection updates the paper, so pan and zoom stay
+    type Drawing = BuildGuideDrawing & { dead?: boolean; inner?: BuildGuideDrawing; canvas: HTMLElement };
     let drawing: Drawing | null | undefined, stopSizing: (() => void) | undefined;
     function render() {
       const refocus = focusSelector();
-      // a connection path is drawn again once the renderer is ready: it takes the focus back then
+      // a connection path loses the focus with the markup around it: the drawing gives it back
       const active = document.activeElement as HTMLElement | null, focusConn = active && root.contains(active) ? active.dataset?.connection : undefined;
       stopSizing?.();
-      drawing?.destroy(); drawing = null;
+      const kept = drawing?.inner ? drawing : null, [left, top] = kept ? [kept.canvas.scrollLeft, kept.canvas.scrollTop] : [0, 0];
+      if (!kept) { drawing?.destroy(); drawing = null; }
       root.classList.add('ag-guide');
       if (board) root.style.setProperty('--ag-board-ratio', board.size.join(' / '));
       root.classList.toggle('ag-expanded', state.expanded);
@@ -379,14 +384,23 @@ interface Window {
       bind();
       if (board) {
         void exporter('print');
-        const canvas = root.querySelector('.ag-board-canvas') as HTMLElement;
-        drawing = {destroy() { this.dead = true; this.inner?.destroy(); }, zoomBy(d) { return this.inner?.zoomBy(d) ?? state.zoom; }, fit() { this.inner?.fit(); }, highlight(...a) { this.inner?.highlight(...a); }}; const rendered = drawing;
-        boardRenderer().then(mountBoard => {
-          if (rendered.dead) return;
-          rendered.inner = mountBoard(canvas, board, {t, key: boardKey as string, name: board.label || title, step: state.step, wire: state.wire, scope: state.scope, zoom: state.zoom, zoomed: value => { state.zoom = value; }, base: new URL('vendor/libavoid/', HERE).href,
-            focus: focusConn, done: no => checked(connKey(all().find(c => c.no === no) as Connection)),
-            label, select(no) { const i = steps.findIndex(s => s.connections.some(c => c.no === no)); navigate(i, stepAt(i).connections.findIndex(c => c.no === no)); }});
-        }).catch(error => { console.error(error); canvas.textContent = t('noRenderer'); canvas.dataset.ready = 'error'; });
+        const placeholder = root.querySelector('.ag-board-canvas') as HTMLElement;
+        const boardOptions: BuildGuideBoardOptions = {t, key: boardKey as string, name: board.label || title, step: state.step, wire: state.wire, scope: state.scope, zoom: state.zoom, zoomed: value => { state.zoom = value; }, base: new URL('vendor/libavoid/', HERE).href,
+          focus: focusConn, done: no => checked(connKey(all().find(c => c.no === no) as Connection)),
+          label, pin: pinLabel, select(no) { const i = steps.findIndex(s => s.connections.some(c => c.no === no)); navigate(i, stepAt(i).connections.findIndex(c => c.no === no)); }};
+        if (kept) {
+          // the new markup's empty canvas gives way to the drawn one; a detached element loses its scroll position
+          placeholder.replaceWith(kept.canvas);
+          kept.canvas.scrollTo(left, top);
+          kept.update(boardOptions);
+        } else {
+          const canvas = placeholder;
+          drawing = {canvas, destroy() { this.dead = true; this.inner?.destroy(); }, zoomBy(d) { return this.inner?.zoomBy(d) ?? state.zoom; }, fit() { this.inner?.fit(); }, highlight(...a) { this.inner?.highlight(...a); }, update(o) { this.inner?.update(o); }}; const rendered = drawing;
+          boardRenderer().then(mountBoard => {
+            if (rendered.dead) return;
+            rendered.inner = mountBoard(canvas, board, boardOptions);
+          }).catch(error => { console.error(error); canvas.textContent = t('noRenderer'); canvas.dataset.ready = 'error'; });
+        }
         root.querySelectorAll<HTMLElement>('[data-wire]').forEach(row => {
           const no = (stepAt(state.step).connections[Number(row.dataset.wire)] as Connection).no;
           row.onmouseenter = () => drawing?.highlight(no, true);

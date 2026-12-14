@@ -47,10 +47,11 @@
   const wheelPx = (delta: number, mode?: number) => delta * ([1, 16, 400][mode || 0] as number);
   const wheelFactor = (delta: number, mode?: number) => Math.exp(-Math.max(-30, Math.min(30, wheelPx(delta, mode))) * .01);
 
-  const draw = (root: HTMLElement, B: Board, options: BuildGuideBoardOptions): BuildGuideDrawing => {
+  const draw = (root: HTMLElement, B: Board, initial: BuildGuideBoardOptions): BuildGuideDrawing => {
     const joint = (window as Window & { joint?: Joint }).joint;
+    let options = initial;   // update() replaces them
     const {t} = options;
-    if (!joint) { root.textContent = t('noRenderer'); return {destroy() {}, zoomBy() { return 1; }, fit() {}, highlight() {}}; }
+    if (!joint) { root.textContent = t('noRenderer'); return {destroy() {}, zoomBy() { return 1; }, fit() {}, highlight() {}, update() {}}; }
     let disposed = false;
     const {dia, shapes} = joint;
     const [W, H] = B.size;
@@ -115,7 +116,8 @@
             id: pin, group: side,
             markup: [{tagName: 'circle', selector: 'pb'}, {tagName: 'text', selector: 'pt'}],
             attrs: {
-              pb: core ? {r: 6, fill: core, stroke: core} : {r: 9.5, fill: '#e5e7eb', stroke: '#9ca3af', strokeWidth: 1},
+              // title: the terminal's name as the tooltip on hover
+              pb: {...(core ? {r: 6, fill: core, stroke: core} : {r: 9.5, fill: '#e5e7eb', stroke: '#9ca3af', strokeWidth: 1}), title: options.pin(id, pin)},
               pt: {text: core ? '' : (PIN_TEXT[pin] || pin), textAnchor: 'middle', y: 3.6, fontSize: pin.length > 2 ? 8.5 : 10,
                    fontWeight: 700, fill: '#475569', fontFamily: FONT, pointerEvents: 'none'},
             },
@@ -218,8 +220,9 @@
       const y = sideOf(sourcePin) === 'bottom' ? part.at[1] + part.size[1] + 36 : top;
       return [{x: source.x, y}, {x: target.x, y}];
     }
+    // a connection without its done state, which mark() draws
     function link(c: Connection, i: number, vertices: XY[]) {
-      const [pa, a] = end(c.a), [pb, b] = end(c.b), col = colorOf(c), diode = col.diode, done = options.done?.(c.no), mark = done ? '✓ ' : '';
+      const [pa, a] = end(c.a), [pb, b] = end(c.b), col = colorOf(c), diode = col.diode;
       const l = new shapes.standard.DoubleLink({
         id: 'c' + c.no, source: {id: pa, port: a}, target: {id: pb, port: b},
         z: 5.5,   // above the area frames and the parts; it ends at the ring of its terminal, so the terminal number stays readable
@@ -231,9 +234,9 @@
           position: [0.5, 0.35, 0.65][i % 3] as number,
           markup: [{tagName: 'rect', selector: 'pill'}, {tagName: 'text', selector: 'num'}],
           attrs: {
-            num: {text: mark + c.no, fontSize: 12, fontWeight: 800, fill: '#17202a', fontFamily: FONT, textAnchor: 'middle', textVerticalAnchor: 'middle'},
+            num: {text: c.no, fontSize: 12, fontWeight: 800, fill: '#17202a', fontFamily: FONT, textAnchor: 'middle', textVerticalAnchor: 'middle'},
             pill: {ref: 'num', x: 'calc(x-7)', y: 'calc(y-3)', width: 'calc(w+14)', height: 'calc(h+6)', rx: 9, ry: 9,
-                   fill: done ? '#e1f7df' : '#ffffff', stroke: col.outline, strokeWidth: 1.5},
+                   fill: '#ffffff', stroke: col.outline, strokeWidth: 1.5},
           },
         }],
       });
@@ -249,7 +252,7 @@
         }, {   // the name stays upright, just beside the body (above it when the diode hangs below a part)
           position: {distance: 0.5, offset: parts[pa]?.ports.bottom?.includes(a) ? -18 : 18},
           markup: [{tagName: 'text', selector: 'name'}],
-          attrs: {name: {text: mark + c.no, fontSize: 13, fontWeight: 800, fill: '#17202a', fontFamily: FONT, textAnchor: 'middle', textVerticalAnchor: 'middle'}},
+          attrs: {name: {text: c.no, fontSize: 13, fontWeight: 800, fill: '#17202a', fontFamily: FONT, textAnchor: 'middle', textVerticalAnchor: 'middle'}},
         }]);
       }
       l.set({outlineColor: col.outline, outlineWidth: diode ? 5 : (col.width || 4) + 3});
@@ -259,89 +262,133 @@
     root.appendChild(holder);
     root.setAttribute('aria-label', t('boardLabel', {name: options.name}));
     const steps = B.steps, all = steps.flatMap(s => s.connections);
-    const step = steps[options.step] as Board['steps'][number];
-    const selected = step.connections[options.wire] as Connection;
-    const visible = options.scope === 'all' ? all : options.scope === 'single' ? [selected] : step.connections;
-    const used = new Set(visible.flatMap(c => [end(c.a)[0], end(c.b)[0]]));
-    const terms = new Set([selected.a, selected.b]);
-    for (const id of Object.keys(parts)) {
-      const el = cell(id);
-      el.attr('root/opacity', used.has(id) ? 1 : .65);
-      for (const port of el.getPorts()) {
-        if (terms.has(id + ':' + port.id)) {
-          // colors from --ag-board-terminal, -bg and -ink (buildguide.css): a rule outranks the attribute
-          el.portProp(port.id as string, 'attrs/pb', {class: 'ag-terminal', strokeWidth: 3});
-          el.portProp(port.id as string, 'attrs/pt/class', 'ag-terminal');
-        }
-      }
-    }
-    const links: Record<string, ReturnType<typeof link>> = {};
+    // what the drawing shows: show() sets it from the options; the links and their views of `drawn` stay until its connections change
+    let selected = all[0] as Connection, terms = new Set<string>(), visible: Connection[] = [], drawn = '', generation = 0, opening = true;
+    let links: Record<string, ReturnType<typeof link>> = {}, views: LinkView[] = [];
+    const viewOf = (no: string) => links[no] && paper.findViewByModel<LinkView>(links[no]);
     function highlight(no: string, hot?: boolean) {
       const l = links[no];
       if (!l) return;
       l.attr('outline/strokeWidth', hot ? 11 : l.get('outlineWidth'));
       l.attr('outline/class', hot ? 'ag-hot' : '');   // --ag-board-outline
     }
-    const label = options.label;
-    const key = options.key + ':' + visible.map(c => c.no).join(',');
-    ready(options.base).then(Avoid => {
-      if (disposed) return;
-      if (!cachedRoutes.has(key)) cachedRoutes.set(key, route(Avoid, visible));
-      const routes = cachedRoutes.get(key) as XY[][];
-      const views = visible.map((c, i) => {
-        const l = link(c, i, routes[i] as XY[]), diode = colorOf(c).diode;
-        links[c.no] = l;
-        graph.addCell(l);
-        const view = paper.findViewByModel<LinkView>(l), el = view.el;
-        el.dataset.connection = c.no;
-        el.setAttribute('role', 'button');
-        el.setAttribute('tabindex', '0');
-        el.setAttribute('aria-label', [t('connectionLabel', {no: c.no, a: label(c, 'a'), b: label(c, 'b')}), diode && t('ringAt', {a: label(c, 'a')}), options.done?.(c.no) && t('checkedLabel')].filter(Boolean).join('; '));
-        el.addEventListener('keydown', event => {
-          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); options.select(c.no); }
-        });
-        if (options.focus === c.no) el.focus({preventScroll: true});
-        return view;
-      });
-      // a number goes on a straight stretch, clear of bends, parts, labels, other numbers and other connections;
-      // the longest stretches first, then a spot nearer the ends, then one beside another connection
+    // the done state of a drawn connection: check mark, pill tint and accessible name
+    function mark(c: Connection) {
+      const l = links[c.no], el = viewOf(c.no)?.el, done = options.done?.(c.no), diode = colorOf(c).diode, text = (done ? '✓ ' : '') + c.no;
+      if (!l || !el) return;
+      if (diode) l.label(1, {attrs: {name: {text}}});
+      else l.label(0, {attrs: {num: {text}, pill: {fill: done ? '#e1f7df' : '#ffffff'}}});
+      el.setAttribute('aria-label', [t('connectionLabel', {no: c.no, a: options.label(c, 'a'), b: options.label(c, 'b')}), diode && t('ringAt', {a: options.label(c, 'a')}), done && t('checkedLabel')].filter(Boolean).join('; '));
+    }
+    // a number goes on a straight stretch, clear of bends, parts, labels, other numbers and other connections;
+    // the longest stretches first, then a spot nearer the ends, then one beside another connection
+    function place() {
       const lines: XY[][] = views.map(v => [v.sourcePoint, ...v.route, v.targetPoint]);
       const stretches = (line: XY[], grow: number) => line.slice(1).map((q, k) => { const p = line[k] as XY; return {x0: Math.min(p.x, q.x) - grow, y0: Math.min(p.y, q.y) - grow, x1: Math.max(p.x, q.x) + grow, y1: Math.max(p.y, q.y) + grow}; });
       const free = (box: Box, others: Box[]) => !others.some(o => box.x0 < o.x1 && o.x0 < box.x1 && box.y0 < o.y1 && o.y0 < box.y1);
       const placed: Box[] = [];
       visible.forEach((c, i) => {
         if (colorOf(c).diode) return;
-        const own = lines[i] as XY[], hw = options.done?.(c.no) ? 24 : 15, fixed = [...obstacles, ...walls(0), ...placed], near = lines.flatMap((line, j) => j === i ? [] : stretches(line, 5));
+        const view = views[i] as LinkView, own = lines[i] as XY[], fixed = [...obstacles, ...walls(0), ...placed], near = lines.flatMap((line, j) => j === i ? [] : stretches(line, 5));
+        // half the pill: its text as drawn and 7 px on each side; a hidden board measures 0, so 7.5 px per character stands in
+        const num = view.findLabelNode(0, 'num') as SVGGraphicsElement | null, hw = (num?.getBBox().width || (num?.textContent?.length ?? c.no.length) * 7.5) / 2 + 7;
         const spots = own.slice(1).flatMap((q, k) => {
           const p = own[k] as XY, long = Math.hypot(q.x - p.x, q.y - p.y);
-          return [.5, .35, .65, .2, .8].map(t => ({x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, long, room: long * Math.min(t, 1 - t)}));
+          // a pill wider than two digits needs that much more room to the ends of a horizontal stretch
+          const over = Math.abs(q.y - p.y) < .5 ? Math.max(0, hw - 15) : 0;
+          return [.5, .35, .65, .2, .8].map(t => ({x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, long, room: long * Math.min(t, 1 - t) - over}));
         }).sort((u, v) => v.long - u.long);
-        // shortcut: the box of a number is a fixed 30 x 24 px (48 wide with a check mark), enough for two digits
         const spot = ([[20, [...fixed, ...near]], [20, fixed], [10, fixed]] as [number, Box[]][]).reduce<XY | undefined>((found, [room, others]) =>
           found ?? spots.find(s => s.room >= room && free({x0: s.x - hw, y0: s.y - 12, x1: s.x + hw, y1: s.y + 12}, others)), undefined);
-        const view = views[i] as LinkView, at = spot ?? view.getPointAtRatio(.5);
+        const at = spot ?? view.getPointAtRatio(.5);
         links[c.no]?.label(0, {position: spot ? view.getClosestPointLength(at) / view.getConnectionLength() : .5});
         placed.push({x0: at.x - hw - 2, y0: at.y - 14, x1: at.x + hw + 2, y1: at.y + 14});
       });
-      highlight(selected.no, true);
-      // a drawing wider than the canvas opens on the selected connection
-      const {sourcePoint: from, targetPoint: to} = views[visible.indexOf(selected)] as LinkView, {sx} = paper.scale();
-      root.scrollLeft = (from.x + to.x) / 2 * sx - root.clientWidth / 2; root.scrollTop = (from.y + to.y) / 2 * sx - root.clientHeight / 2;
-      root.dataset.ready = 'true';
-    }).catch(() => {
-      if (disposed) return;
-      const note = document.createElement('p'); note.className = 'ag-board-error';
-      note.textContent = t('noRouter'); root.appendChild(note);
-      root.dataset.ready = 'error';
-    });
+    }
+    // the selected connection on screen: centered when the drawing opens, later only when it lies outside the canvas, so pan and zoom stay
+    function reveal(always: boolean) {
+      const view = views[visible.indexOf(selected)];
+      if (!view) return;
+      const {sourcePoint: from, targetPoint: to} = view, {sx} = paper.scale(), x = (from.x + to.x) / 2 * sx, y = (from.y + to.y) / 2 * sx;
+      if (always || x < root.scrollLeft || x > root.scrollLeft + root.clientWidth || y < root.scrollTop || y > root.scrollTop + root.clientHeight) {
+        root.scrollLeft = x - root.clientWidth / 2; root.scrollTop = y - root.clientHeight / 2;
+      }
+    }
+    const focus = () => { if (options.focus) viewOf(options.focus)?.el.focus({preventScroll: true}); };
+    // the state of the options on the drawing: parts and terminals at once, the connections in place while they stay the same, else routed and drawn anew
+    function show() {
+      const step = steps[options.step] as Board['steps'][number], before = selected;
+      selected = step.connections[options.wire] as Connection;
+      const list = options.scope === 'all' ? all : options.scope === 'single' ? [selected] : step.connections;
+      const used = new Set(list.flatMap(c => [end(c.a)[0], end(c.b)[0]])), next = new Set([selected.a, selected.b]);
+      for (const id of Object.keys(parts)) cell(id).attr('root/opacity', used.has(id) ? 1 : .65);
+      // only the terminals that change: each port change draws all ports of its part again
+      for (const pin of new Set([...terms, ...next])) {
+        if (terms.has(pin) === next.has(pin)) continue;
+        const [id, port] = end(pin), on = next.has(pin);
+        // colors from --ag-board-terminal, -bg and -ink (buildguide.css): a rule outranks the attribute
+        cell(id).portProp(port, 'attrs/pb', {class: on ? 'ag-terminal' : '', strokeWidth: on ? 3 : 1});
+        cell(id).portProp(port, 'attrs/pt/class', on ? 'ag-terminal' : '');
+      }
+      terms = next;
+      const key = options.key + ':' + list.map(c => c.no).join(',');
+      if (key === drawn) {
+        if (!views.length) return;   // still being routed: the drawing takes the state then
+        visible.forEach(mark); place();
+        if (before !== selected) { highlight(before.no, false); highlight(selected.no, true); reveal(false); }
+        focus();
+        return;
+      }
+      drawn = key; visible = list; views = [];
+      delete root.dataset.ready;   // a loaded router draws before the next frame, so the loading note does not flash
+      const run = ++generation;
+      ready(options.base).then(Avoid => {
+        if (disposed || run !== generation) return;
+        if (!cachedRoutes.has(key)) cachedRoutes.set(key, route(Avoid, visible));
+        const routes = cachedRoutes.get(key) as XY[][];
+        graph.removeCells(Object.values(links)); links = {};
+        views = visible.map((c, i) => {
+          const l = link(c, i, routes[i] as XY[]);
+          links[c.no] = l;
+          graph.addCell(l);
+          const view = paper.findViewByModel<LinkView>(l), el = view.el;
+          el.dataset.connection = c.no;
+          el.setAttribute('role', 'button');
+          el.setAttribute('tabindex', '0');
+          el.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); options.select(c.no); }
+          });
+          return view;
+        });
+        visible.forEach(mark); place();
+        highlight(selected.no, true);
+        reveal(opening); opening = false;
+        focus();
+        root.querySelector('.ag-board-error')?.remove();
+        root.dataset.ready = 'true';
+      }).catch(() => {
+        if (disposed || run !== generation) return;
+        drawn = '';   // the next show tries again
+        if (!root.querySelector('.ag-board-error')) {
+          const note = document.createElement('p'); note.className = 'ag-board-error';
+          note.textContent = t('noRouter'); root.appendChild(note);
+        }
+        root.dataset.ready = 'error';
+      });
+    }
+    show();
     const connectionOf = (view: LinkView) => (view.model.id as string).slice(1);
     paper.on('link:mouseenter', (view: LinkView) => highlight(connectionOf(view), true));
-    paper.on('link:mouseleave', (view: LinkView) => highlight(connectionOf(view), view.model.id === 'c' + selected.no));
+    paper.on('link:mouseleave', (view: LinkView) => highlight(connectionOf(view), connectionOf(view) === selected.no));
+    // a terminal under the pointer highlights the connections at it
+    const pinOf = (event: Event) => { const target = event.target as Element, port = target.closest('[port]'), part = port?.closest('[model-id]'); return port && part ? part.getAttribute('model-id') + ':' + port.getAttribute('port') : null; };
+    const hover = (hot: boolean) => (event: Event) => { const pin = pinOf(event); if (pin) for (const c of visible) if (c.a === pin || c.b === pin) highlight(c.no, hot || c === selected); };
+    holder.addEventListener('mouseover', hover(true)); holder.addEventListener('mouseout', hover(false));
     paper.on('link:pointerclick', (view: LinkView) => options.select(connectionOf(view)));
     // zoomFactor 0: below PHONE px the drawing is wide enough for its smallest text (SMALLEST) to show at the canvas font size (--ag-text-small) and pans, else it fits
-    let zoomFactor = options.zoom, shown = 1, readable = 1;
+    let zoomFactor = options.zoom, shown = 1, readable = 1, printing = false;
     function fit() {
-      if (disposed) return;
+      if (disposed || printing) return;   // a resize while printing would scale the drawing in its viewBox again
       const whole = Math.min(root.clientWidth / W, root.clientHeight / H);
       if (!(whole > 0)) return;   // hidden: the resize on showing draws it
       readable = root.clientWidth < PHONE ? Math.max(1, Number.parseFloat(getComputedStyle(root).fontSize) / SMALLEST / whole) : 1;
@@ -360,9 +407,12 @@
       return zoomFactor;
     }
     const observer = new ResizeObserver(fit); observer.observe(root); fit();
-    // printing: the whole board at page width
-    const beforePrint = () => { const s = Math.min(700 / W, 700 / H); paper.setDimensions(W * s, H * s); paper.scale(s); };
-    addEventListener('beforeprint', beforePrint); addEventListener('afterprint', fit);
+    // printing: the whole board at its own size in a viewBox, which the print stylesheet fits to the column and the A4 page
+    // the paper's own size gives way to the stylesheet's and comes back after: setDimensions skips a size it already has
+    let size: [string, string] = ['', ''];
+    const beforePrint = () => { printing = true; paper.scale(1); paper.svg.setAttribute('viewBox', `0 0 ${W} ${H}`); size = [holder.style.width, holder.style.height]; holder.style.width = holder.style.height = ''; };
+    const afterPrint = () => { printing = false; paper.svg.removeAttribute('viewBox'); [holder.style.width, holder.style.height] = size; fit(); };
+    addEventListener('beforeprint', beforePrint); addEventListener('afterprint', afterPrint);
     // mouse and pen dragging pans the zoomed canvas; one finger scrolls it natively and the page takes over at its edge; two fingers pinch and pan
     let drag: { x: number; y: number; left: number; top: number } | null = null, pinch: [number, number, number] | null = null;
     const touches = new Map<number, PointerEvent>(), mid = (): [number, number, number] => { const [a, b] = [...touches.values()] as [PointerEvent, PointerEvent]; return [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1]; };
@@ -397,10 +447,11 @@
       event.preventDefault();
     }, {passive: false});
     return {
-      destroy() { disposed = true; observer.disconnect(); removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', fit); paper.remove(); graph.clear(); },
+      destroy() { disposed = true; observer.disconnect(); removeEventListener('beforeprint', beforePrint); removeEventListener('afterprint', afterPrint); paper.remove(); graph.clear(); },
       zoomBy(step) { const r = root.getBoundingClientRect(); return zoomTo(shown + step, r.left + r.width / 2, r.top + r.height / 2); },
       fit() { zoomFactor = 1; fit(); root.scrollTo(0, 0); },
       highlight,
+      update(next) { options = next; show(); },
     };
   };
   draw.wheelFactor = wheelFactor;   // for the unit tests
