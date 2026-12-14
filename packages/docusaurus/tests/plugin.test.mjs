@@ -182,7 +182,7 @@ test('guides: a model of the data that lands on a named guide\'s model fails the
   const data = assemblyGuide('data', { base: 'guides/a/models/base.stl' }), a = assemblyGuide('a');
   const plugin = site(data, { guides: { a } });
   await plugin.loadContent();
-  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model as assets/buildguide/guides/a/models/base.stl: rename one of the model paths` });
+  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths` });
 });
 
 test('without guides the build writes core, the schema and guide.json only', () => {

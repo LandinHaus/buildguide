@@ -86,18 +86,18 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
     }
   }
   const length = (s: number) => Math.max(0, ...items.filter(i => i.step === s).map(i => i.slot ? PART + i.slot * FASTENER : PART));
-  let frame = 0, cut: ((done: boolean) => void) | undefined;
+  let frame = 0, halt: ((done: boolean) => void) | undefined;
   // read at each show, so a change of the setting applies without a reload
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function show(s: number, animate: boolean) {
-    cut?.(false); cut = undefined; cancelAnimationFrame(frame);
+    halt?.(false); halt = undefined; cancelAnimationFrame(frame);
     if (!animate || still()) { pose(s, Infinity); draw(); return Promise.resolve(true); }
     return new Promise<boolean>(done => {
-      cut = done;
+      halt = done;
       const begin = performance.now(), end = length(s);
       const tick = (now: number) => {
         pose(s, now - begin); draw();
-        if (now - begin < end) frame = requestAnimationFrame(tick); else { cut = undefined; done(true); }
+        if (now - begin < end) frame = requestAnimationFrame(tick); else { halt = undefined; done(true); }
       };
       frame = requestAnimationFrame(tick);
     });
@@ -111,7 +111,8 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
   const zoomTo = (z: number) => { zoom = Math.max(.3, Math.min(8, z)); };
   const points = new Map<number, { x: number; y: number }>();
   const spread = () => { const [a, b] = [...points.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
-  canvas.onpointerdown = e => { points.set(e.pointerId, {x: e.clientX, y: e.clientY}); canvas.setPointerCapture(e.pointerId); };
+  // a primary pointer starts a new gesture: a point whose up went elsewhere (a render took the canvas out meanwhile) does not stay
+  canvas.onpointerdown = e => { if (e.isPrimary) points.clear(); points.set(e.pointerId, {x: e.clientX, y: e.clientY}); canvas.setPointerCapture(e.pointerId); };
   canvas.onpointermove = e => {
     const was = points.get(e.pointerId);
     if (!was) return;
@@ -132,6 +133,6 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
   pose(step, Infinity); view(0);
   return {
     show, view, cut: section,
-    destroy() { cut?.(false); cancelAnimationFrame(frame); observer.disconnect(); for (const item of items) (item.mesh.material as import('three').Material).dispose(); for (const g of Object.values(files)) g.then(x => x.dispose(), () => {}); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
+    destroy() { halt?.(false); cancelAnimationFrame(frame); observer.disconnect(); for (const item of items) (item.mesh.material as import('three').Material).dispose(); for (const g of Object.values(files)) g.then(x => x.dispose(), () => {}); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
   };
 }};

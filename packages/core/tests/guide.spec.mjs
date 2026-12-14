@@ -2003,6 +2003,13 @@ test('guide: each tab counts its ticks as done/total, and the count follows a ti
   await expect(page.locator('.ag-tab-count')).toHaveText([`0/${D.bom.items.length}`, `0/${D.steps.items.length}`, ...boards.map(([, b]) => `0/${b.steps.flatMap(s => s.connections).length}`), `0/${A.steps.length}`]);
 });
 
+test('guide: with the storage blocked the counts show the ticks of this visit', async ({ page }) => {
+  await blockStorage(page);
+  await page.goto(url('guide'));
+  await panelOf(page).locator('tbody input[type=checkbox]').first().check();
+  await expect(tabOf(page, TABS[0]).locator('.ag-tab-count')).toHaveText(`1/${D.bom.items.length}`);
+});
+
 test('guide: the assembly tab mounts the 3D view, keeps its step as assembly=<step> in the hash, and a link to that pair opens the tab', async ({ page }) => {
   await page.goto(url('guide'));
   await tabOf(page, TABS.at(-1)).click(); await drawn(panelOf(page));
@@ -2295,24 +2302,29 @@ test('assembly: a page without one loads neither the 3D view nor three.js', asyn
 });
 
 test('assembly: the step is in the hash as assembly=<step>, comes back on load and follows the back button', async ({ page }) => {
+  // each step shows its end state at once, so a screenshot never catches a motion
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(url('assembly'));
-  const asm = asmOf(page), count = asm.locator('.ag-asm-count');
+  const asm = asmOf(page), count = asm.locator('.ag-asm-count'), canvas = asm.locator('canvas');
   await drawn(asm);
   expect(await hashNow(page)).toBe('');
   await asm.locator('[data-action=asm-next]').click();
   expect(await hashNow(page)).toBe(`#assembly=${A.steps[1].id}`);
   await page.reload(); await drawn(asm);
   await expect(count).toHaveText(`Step 2 of ${A.steps.length}`);
+  const second = await canvas.screenshot();
   await asm.locator('[data-role=asm-2]').click();
   expect(await hashNow(page)).toBe(`#assembly=${A.steps[2].id}`);
+  expect(await changed(page, await canvas.screenshot(), second)).toBeGreaterThan(.001);
+  // back: the list and the 3D view show the step of the hash
   await page.goBack();
   await expect(count).toHaveText(`Step 2 of ${A.steps.length}`);
   await expect(asm.locator('.ag-step-list li').nth(1)).toHaveAttribute('aria-current', 'step');
+  expect(await changed(page, await canvas.screenshot(), second)).toBeLessThan(.001);
   // an unknown step shows the first
   await setHash(page, 'assembly=nowhere');
   await expect(count).toHaveText(`Step 1 of ${A.steps.length}`);
   // play all writes the step it ends on
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await asm.locator('[data-action=asm-all]').click();
   await expect(asm.locator('[data-action=asm-all]')).toHaveText('Play all steps');
   expect(await hashNow(page)).toBe(`#assembly=${A.steps.at(-1).id}`);

@@ -103,7 +103,7 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
       const targets = new Map<string, { from: string; name: string }>();
       for (const m of models) {
         const seen = targets.get(m.to);
-        if (seen && seen.from !== m.from) throw new Error(`buildguide: ${seen.name} and ${m.name} both publish a model as ${m.to}: rename one of the model paths`);
+        if (seen && seen.from !== m.from) throw new Error(`buildguide: ${seen.name} and ${m.name} both publish a model or download as ${m.to}: rename one of the paths`);
         targets.set(m.to, m);
       }
       // minimized: the vendored files ship unmodified; the declarations and the check's source map are for Node, not the page.

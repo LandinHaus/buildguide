@@ -254,6 +254,8 @@ interface Window {
     if (location.hash.slice(1) !== next) { try { history.pushState(history.state, '', `${location.pathname}${location.search}#${next}`); } catch { location.hash = next; return false; } }
     return true;
   }
+  // the ticks a component on this page shows last, by storage key: the counts of the tabs when the storage is blocked
+  const shown: Record<string, Progress> = {};
   // the ticks stored under a guide's storage key; undefined when the storage is blocked
   const stored = (storage: string): Progress | undefined => {
     let raw: string | null, found: Progress = {};
@@ -300,7 +302,7 @@ interface Window {
       let stop = () => {};
       const destroy = () => { if (mounted.get(root) === destroy) { mounted.delete(root); stop(); } };
       const start = (run: BuildGuideModuleMap['tabs']) => { if (mounted.get(root) === destroy) stop = run({t, esc, own, decode, pairs, nameOf, pairValue, putPair,
-        tally: (v, k) => { const keys = tickKeys(D, v, k), ticks = stored(D.storage) ?? {}; return [keys.filter(x => ticks[x] === true).length, keys.length]; }, mount: (r, d, o) => mount(r, d, o, texts), id: `ag-tabs-${++tabSeq}`}, root, D, options); };
+        tally: (v, k) => { const keys = tickKeys(D, v, k), ticks = stored(D.storage) ?? shown[D.storage] ?? {}; return [keys.filter(x => ticks[x] === true).length, keys.length]; }, mount: (r, d, o) => mount(r, d, o, texts), id: `ag-tabs-${++tabSeq}`}, root, D, options); };
       mounted.set(root, destroy);
       const tabs = window.BuildGuideModules?.tabs;
       if (tabs) start(tabs); else ext('tabs').then(start).catch(error => { console.error(error); if (mounted.get(root) === destroy) root.textContent = t('tabsFailed'); });
@@ -396,6 +398,7 @@ interface Window {
       if (last) message = t('allChecked', {what});
       wasDone = done;
       root.toggleAttribute('data-complete', done);
+      shown[D.storage] = saved;
       root.innerHTML = `${board ? renderBoard() : view === 'steps' ? renderSteps() : view === 'assembly' ? renderAssembly() : renderBOM()}<p class="ag-status">${esc(t(persistent ? 'saved' : 'notSaved'))}</p>
         <div class="ag-progress-tools">${button(t('exportProgress'), 'export-progress')}${button(t('importProgress'), 'import-progress')}<input type="file" accept=".json,application/json" data-role="import-file" aria-label="${esc(t('progressFile'))}" hidden>${button(t('resetProgress'), 'reset-progress')}<span class="ag-message" role="status">${message ? '' : line('')}</span></div>`;
       // a live region announces text added to an existing element, not text that arrives with it

@@ -51,12 +51,13 @@ window.BuildGuideModules = {...window.BuildGuideModules, tabs: (c, root, D, opti
   }
   // the shown component's listeners come after these, so a changed tab is replaced before the old board hears the event
   window.addEventListener('hashchange', follow); window.addEventListener('popstate', follow);
-  // the counts follow a tick in the panel (its change bubbles up after the component stored it), an import, reset or undo, and another browser tab
-  panel.addEventListener('change', count); document.addEventListener('buildguide-progress', count); window.addEventListener('storage', count);
+  // the counts follow a tick in the panel, an import, reset or undo, and another browser tab: after the component has taken the change
+  const later = () => setTimeout(count);
+  panel.addEventListener('change', later); document.addEventListener('buildguide-progress', later); window.addEventListener('storage', later);
   follow(); count();
   return () => {
     window.removeEventListener('hashchange', follow); window.removeEventListener('popstate', follow);
-    document.removeEventListener('buildguide-progress', count); window.removeEventListener('storage', count);
+    document.removeEventListener('buildguide-progress', later); window.removeEventListener('storage', later);
     unmount();
     root.replaceChildren(); root.classList.remove('ag-guide', 'ag-tabbed');
   };

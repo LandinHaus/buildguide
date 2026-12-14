@@ -429,7 +429,7 @@ function isRigid(m: number[]): boolean {
 const badMatrix = (m: unknown): string => !isMatrix(m) ? 'needs 16 numbers' : isRigid(m as number[]) ? '' : 'is not a rotation and a translation (no scale, shear or mirror)';
 // a model or download path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
 // no leading space and no control character, since URL strips leading spaces and C0 characters and removes tab, CR and LF anywhere (' ../x.stl' resolves to ../x.stl)
-const badPath = (path: unknown, extension = /\.stl$/i): boolean => typeof path !== 'string' || path.startsWith(' ') || [...path].some((c) => c < ' ') || !/^[^/\\?#:][^\\?#:]*$/.test(path) || !extension.test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
+const badPath = (path: unknown, extension = 'stl'): boolean => typeof path !== 'string' || path.startsWith(' ') || [...path].some((c) => c < ' ') || !new RegExp(String.raw`^[^/\\?#:][^\\?#:]*\.${extension}$`, 'i').test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
 
 function checkAssembly(a: Assembly): string[] {
   const found: string[] = [];
@@ -442,7 +442,7 @@ function checkAssembly(a: Assembly): string[] {
     if (badLevel(s.note)) found.push(`assembly.${s.id}: note level ${s.note.level} unknown`);
   }
   for (const [key, path] of Object.entries(models)) if (badPath(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
-  for (const [i, d] of (a.downloads || []).entries()) if (badPath(d.file, /\.[0-9a-z]+$/i)) found.push(`assembly: download ${i + 1} is not a relative file path`);
+  for (const [i, d] of (a.downloads || []).entries()) if (badPath(d.file, '[0-9a-z]+')) found.push(`assembly: download ${i + 1} is not a relative file path`);
   for (const p of parts) {
     if (!has(models, p.model)) found.push(`assembly.${p.id}: no model ${p.model}`);
     if (!stepIds.includes(p.step)) found.push(`assembly.${p.id}: no step ${p.step}`);

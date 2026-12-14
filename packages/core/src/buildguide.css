@@ -165,7 +165,7 @@
 .ag-guide .ag-assembly [aria-current]{box-shadow:inset 4px 0 0 var(--ag-step-current-line)}
 .ag-guide .ag-asm-go{padding:0;text-align:start;flex:1}
 .ag-guide .ag-asm-cut{display:flex;align-items:center;gap:8px;margin:10px 0}
-.ag-guide .ag-asm-cut input{flex:1;accent-color:var(--ag-accent)}
+.ag-guide .ag-asm-cut input{flex:1;min-height:44px;margin:0;accent-color:var(--ag-accent)}
 .ag-guide .ag-step-parts{margin-top:8px;font-size:var(--ag-text-small);color:var(--ag-muted)}
 .ag-guide .is-done .ag-step-title,.ag-guide .is-done .ag-step-text{color:var(--ag-muted);opacity:var(--ag-done-opacity);text-decoration:var(--ag-done-decoration)}
 /* the check mark has no alternative text where supported: the checked box already says it */
