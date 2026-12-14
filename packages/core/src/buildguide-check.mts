@@ -169,7 +169,7 @@ const boardStep = obj({
 const colorCode = obj({
   line: string,
   outline: string,
-  swatch: opt(t('string', { description: 'list swatch; default: line' })),
+  swatch: opt(t('string', { description: 'swatch in the connection list and the connection detail; default: line' })),
   width: opt(t('number')),
   diode: opt(t('boolean', { description: 'draw a diode body across the two ends' })),
 });
@@ -209,7 +209,7 @@ const board = obj({
   scope: opt(oneOfValues(['step', 'all'], { description: 'connections shown at first' })),
   single: opt(t('boolean', { description: 'offer the Selected connection scope' })),
   listAll: opt(t('boolean', { description: "list every connection, not only the step's" })),
-  listColor: opt(t('boolean', { description: 'show the color code in the list; default true' })),
+  listColor: opt(t('boolean', { description: 'show the color code in the connection list and the connection detail; default true' })),
   legend: opt(arr(oneOf(string, obj({ text: string, key: opt(oneOfValues(['diode'])) })))),
   colors: record(colorCode),
   kinds: opt(record(partKind)),

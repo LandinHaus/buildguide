@@ -175,14 +175,13 @@ html[data-theme] .ag-guide {
   --ag-arrow: var(--muted);
   --ag-error-bg: var(--warn-fill);
   --ag-done-bg: var(--accent-tint);
+  /* the drawing's paper is light in both schemes: the light surface as a literal */
+  --ag-board-paper: #f6f8fc;
 }
 
-/* Dark scheme: the board panel stays a light card and the drawing keeps its true colors. BuildGuide's dark filter
-   (invert and hue-rotate) turns black wires light grey and red ones pink, against a legend that says red and black,
-   and no filtered color gives a bright selection highlight. */
+/* Dark scheme: the board panel, legend included, stays a light card around BuildGuide's light drawing. */
 html[data-theme="dark"] .ag-guide .ag-full-board {
   color-scheme: light;
-  --ag-board-filter: none;
   --ag-surface: #f6f8fc;
   --ag-ink: #1d2130;
   --ag-text: #1d2130;

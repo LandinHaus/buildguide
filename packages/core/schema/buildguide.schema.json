@@ -589,7 +589,7 @@
         },
         "listColor": {
           "type": "boolean",
-          "description": "show the color code in the list; default true"
+          "description": "show the color code in the connection list and the connection detail; default true"
         },
         "legend": {
           "type": "array",
@@ -635,7 +635,7 @@
               },
               "swatch": {
                 "type": "string",
-                "description": "list swatch; default: line"
+                "description": "swatch in the connection list and the connection detail; default: line"
               },
               "width": {
                 "type": "number"
