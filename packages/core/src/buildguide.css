@@ -164,6 +164,8 @@
 .ag-guide .ag-asm-controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .ag-guide .ag-assembly [aria-current]{box-shadow:inset 4px 0 0 var(--ag-step-current-line)}
 .ag-guide .ag-asm-go{padding:0;text-align:start;flex:1}
+.ag-guide .ag-asm-cut{display:flex;align-items:center;gap:8px;margin:10px 0}
+.ag-guide .ag-asm-cut input{flex:1;min-height:44px;margin:0;accent-color:var(--ag-accent)}
 .ag-guide .ag-step-parts{margin-top:8px;font-size:var(--ag-text-small);color:var(--ag-muted)}
 .ag-guide .is-done .ag-step-title,.ag-guide .is-done .ag-step-text{color:var(--ag-muted);opacity:var(--ag-done-opacity);text-decoration:var(--ag-done-decoration)}
 /* the check mark has no alternative text where supported: the checked box already says it */
@@ -185,6 +187,7 @@
 .ag-guide .ag-tabs button{margin-bottom:-1px;padding:10px 16px;border-bottom:3px solid transparent;color:var(--ag-muted);font-size:13px;font-weight:600;white-space:nowrap}
 .ag-guide .ag-tabs button:hover{color:var(--ag-ink)}
 .ag-guide .ag-tabs button[aria-selected=true]{color:var(--ag-ink);border-bottom-color:var(--ag-accent)}
+.ag-guide .ag-tab-count{font-weight:400;font-variant-numeric:tabular-nums}
 .ag-guide .ag-tabs button:focus-visible{outline-offset:-3px}
 .ag-tabbed>.ag-guide{padding:14px 0 0;background:none}
 /* Identical fullscreen behavior for both boards. */
@@ -260,7 +263,7 @@ body.ag-no-scroll{overflow:hidden}
 }
 @media print{
  .ag-guide,.ag-tabbed>.ag-guide{padding:0;background:#fff}
- .ag-guide .ag-tabs,.ag-guide .ag-steps,.ag-guide .ag-board-toolbar,.ag-guide .ag-wire-navigation,.ag-guide .ag-bom-tools,.ag-guide [data-action=export],.ag-guide [data-action=print],.ag-guide .ag-progress-tools{display:none}
+ .ag-guide .ag-tabs,.ag-guide .ag-steps,.ag-guide .ag-board-toolbar,.ag-guide .ag-wire-navigation,.ag-guide .ag-bom-tools,.ag-guide [data-action=export],.ag-guide [data-action=print],.ag-guide .ag-progress-tools,.ag-guide .ag-asm-controls,.ag-guide .ag-asm-cut{display:none}
  .ag-guide .ag-board-canvas{height:auto;overflow:visible}
  .ag-guide .ag-bom-table{overflow:visible}
  .ag-guide .ag-bom-table table{min-width:0}

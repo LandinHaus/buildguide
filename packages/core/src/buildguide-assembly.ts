@@ -40,8 +40,8 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
     }
   }
 
-  // throws without WebGL: buildguide.js shows the step list with a line instead
-  const renderer = new T.WebGLRenderer({antialias: true, alpha: true});
+  // throws without WebGL: buildguide.js shows the step list with a line instead. The kept buffer lets the page print the view
+  const renderer = new T.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(35, 1, 1, 1e5), sun = new T.DirectionalLight(0xffffff, 2.2);
   camera.up.set(0, 0, 1);
@@ -54,6 +54,13 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
   const box = new T.Box3();
   for (const item of items) { const g = item.mesh.geometry; g.computeBoundingBox(); box.union((g.boundingBox as import('three').Box3).clone().applyMatrix4(item.place)); }
   const sphere = box.getBoundingSphere(new T.Sphere());
+  // the section cut: a plane across the axis of data.section that keeps what lies below it
+  const axis = Math.max(['x', 'y', 'z'].indexOf(data.section as string), 0), plane = new T.Plane(new T.Vector3().setComponent(axis, -1));
+  const section = (f: number) => {
+    plane.constant = T.MathUtils.lerp(box.min.getComponent(axis), box.max.getComponent(axis), f);
+    renderer.clippingPlanes = data.section && f < 1 ? [plane] : [];
+    draw();
+  };
   const views: import('./buildguide-check.mjs').AssemblyView[] = data.views?.length ? data.views : [{title: '', azimuth: -60, elevation: 30}];
   let az = 0, el = 0, zoom = 1;
   const view = (i: number) => { const v = views[i] ?? views[0]; if (v) { az = v.azimuth; el = v.elevation; zoom = v.zoom ?? 1; } draw(); };
@@ -79,43 +86,53 @@ window.BuildGuideModules = {...window.BuildGuideModules, assembly: async (host, 
     }
   }
   const length = (s: number) => Math.max(0, ...items.filter(i => i.step === s).map(i => i.slot ? PART + i.slot * FASTENER : PART));
-  let frame = 0, cut: ((done: boolean) => void) | undefined;
+  let frame = 0, halt: ((done: boolean) => void) | undefined;
   // read at each show, so a change of the setting applies without a reload
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   function show(s: number, animate: boolean) {
-    cut?.(false); cut = undefined; cancelAnimationFrame(frame);
+    halt?.(false); halt = undefined; cancelAnimationFrame(frame);
     if (!animate || still()) { pose(s, Infinity); draw(); return Promise.resolve(true); }
     return new Promise<boolean>(done => {
-      cut = done;
+      halt = done;
       const begin = performance.now(), end = length(s);
       const tick = (now: number) => {
         pose(s, now - begin); draw();
-        if (now - begin < end) frame = requestAnimationFrame(tick); else { cut = undefined; done(true); }
+        if (now - begin < end) frame = requestAnimationFrame(tick); else { halt = undefined; done(true); }
       };
       frame = requestAnimationFrame(tick);
     });
   }
 
-  // pointer drag and arrow keys turn, ctrl or cmd with the wheel (and a trackpad pinch) and + or - zoom, Home goes back to the first view;
-  // a plain wheel scrolls the page, as over a board
+  // one pointer dragging and arrow keys turn, two touch points pinching, ctrl or cmd with the wheel (and a trackpad pinch) and + or - zoom,
+  // Home goes back to the first view; a plain wheel scrolls the page, as over a board
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
-  let drag: { x: number; y: number } | null = null;
-  canvas.onpointerdown = e => { drag = {x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); };
-  canvas.onpointermove = e => { if (!drag) return; az -= (e.clientX - drag.x) * .4; el += (e.clientY - drag.y) * .4; drag = {x: e.clientX, y: e.clientY}; draw(); };
-  canvas.onpointerup = () => { drag = null; };
+  const zoomTo = (z: number) => { zoom = Math.max(.3, Math.min(8, z)); };
+  const points = new Map<number, { x: number; y: number }>();
+  const spread = () => { const [a, b] = [...points.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  // a primary pointer starts a new gesture: a point whose up went elsewhere (a render took the canvas out meanwhile) does not stay
+  canvas.onpointerdown = e => { if (e.isPrimary) points.clear(); points.set(e.pointerId, {x: e.clientX, y: e.clientY}); canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = e => {
+    const was = points.get(e.pointerId);
+    if (!was) return;
+    const before = spread();
+    points.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (points.size === 1) { az -= (e.clientX - was.x) * .4; el += (e.clientY - was.y) * .4; } else if (before) zoomTo(zoom * spread() / before);
+    draw();
+  };
+  canvas.onpointerup = e => { points.delete(e.pointerId); };
   canvas.onpointercancel = canvas.onpointerup;
-  canvas.onwheel = e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom = Math.max(.3, Math.min(8, zoom * Math.exp(-e.deltaY * .001))); draw(); };
+  canvas.onwheel = e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomTo(zoom * Math.exp(-e.deltaY * .001)); draw(); };
   const KEYS: Record<string, () => void> = {ArrowLeft: () => { az -= 10; }, ArrowRight: () => { az += 10; }, ArrowUp: () => { el += 10; }, ArrowDown: () => { el -= 10; },
-    '+': () => { zoom = Math.min(8, zoom * 1.25); }, '=': () => { zoom = Math.min(8, zoom * 1.25); }, '-': () => { zoom = Math.max(.3, zoom / 1.25); }, Home: () => view(0)};
+    '+': () => zoomTo(zoom * 1.25), '=': () => zoomTo(zoom * 1.25), '-': () => zoomTo(zoom / 1.25), Home: () => view(0)};
   canvas.onkeydown = e => { const run = KEYS[e.key]; if (run && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); run(); draw(); } };
   const observer = new ResizeObserver(() => draw());
   host.replaceChildren(canvas);
   observer.observe(host);
   pose(step, Infinity); view(0);
   return {
-    show, view,
-    destroy() { cut?.(false); cancelAnimationFrame(frame); observer.disconnect(); for (const item of items) (item.mesh.material as import('three').Material).dispose(); for (const g of Object.values(files)) g.then(x => x.dispose(), () => {}); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
+    show, view, cut: section,
+    destroy() { halt?.(false); cancelAnimationFrame(frame); observer.disconnect(); for (const item of items) (item.mesh.material as import('three').Material).dispose(); for (const g of Object.values(files)) g.then(x => x.dispose(), () => {}); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
   };
 }};

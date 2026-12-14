@@ -147,14 +147,39 @@ The same structure with one color for the tube. `scope: "all"` shows every tube 
 </TabItem>
 </Tabs>
 
-## BOM, steps and boards behind tabs
+## 3D assembly
+
+STL models by key, parts that move into place step by step, fasteners that follow their host part along their own axis, and the steps with their texts. `section` adds a slider that cuts the view along an axis, `downloads` links CAD files such as STEP or 3MF. Model and download paths are relative to the data file. The component adds Previous, Next, Play step and Play all steps, a tick per step, and keeps the step in the hash (`#assembly=cover`). Drag to turn, pinch or Ctrl and the wheel to zoom. Live with the full example data: [3D assembly](example/assembly.mdx).
+
+```json title="guide.json"
+--8<-- "packages/core/example/minimal/assembly.json"
+```
+
+<Tabs groupId="host">
+<TabItem value="html" label="Plain HTML">
+
+```html
+<div data-buildguide="assembly" data-src="guide.json"><noscript>This guide needs JavaScript.</noscript></div>
+```
+
+</TabItem>
+<TabItem value="docusaurus" label="Docusaurus">
+
+```mdx
+<BuildGuide view="assembly" />
+```
+
+</TabItem>
+</Tabs>
+
+## BOM, steps, boards and assembly behind tabs
 
 One component with a tab for each part of the guide. Live with the full example data: [Combined](example/guide.mdx).
 
-- **Tabs**: the BOM, the steps when the data has a top-level `steps` object, then one per board, in the order of the data.
-- **Selection**: `data-board="wiring tubing"` (Docusaurus: `board="wiring tubing"`) picks tabs and their order; `bom` names the BOM and `steps` the steps.
-- **Mounting**: only the shown tab is mounted, so a board is drawn when you open its tab.
-- **Link**: the tab is kept in the hash (`#guide=wiring`) next to the boards' own positions.
+- **Tabs**: the BOM, the steps when the data has a top-level `steps` object, one per board in the order of the data, then the assembly when the data has one. Each tab shows its ticks as `<done>/<total>`.
+- **Selection**: `data-board="wiring tubing"` (Docusaurus: `board="wiring tubing"`) picks tabs and their order; `bom` names the BOM, `steps` the steps and `assembly` the assembly.
+- **Mounting**: only the shown tab is mounted, so a board or the assembly is drawn when you open its tab.
+- **Link**: the tab is kept in the hash (`#guide=wiring`) next to the positions of the boards and the assembly; a link to `#assembly=<step>` opens the assembly tab at that step.
 
 ```json title="guide.json"
 --8<-- "packages/core/example/minimal/all.json"

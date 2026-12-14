@@ -44,10 +44,13 @@ interface BuildGuideExportContext {
 interface BuildGuideTabsContext {
   t: BuildGuideText; esc(value: unknown): string; own<T>(object: Record<string, T> | undefined, key: string | undefined): T | undefined; decode(value: string): string;
   pairs(): string[]; nameOf(pair: string): string | null; pairValue(pair: string): string; putPair(name: string, value: string): boolean;
+  /** The ticked and all tick keys of one component, as its own count shows them: view bom, steps, assembly, or a board key. */
+  tally(view: string, key?: string): [number, number];
   mount(root: HTMLElement, data: import('./buildguide-check.mjs').Guide, options: BuildGuideMountOptions): () => void; id: string;
 }
-/** The 3D view of an assembly (buildguide-assembly.js): show resolves true once a step's motion has ended, false when another call cut it short. */
-interface BuildGuideAssemblyStage { show(step: number, animate: boolean): Promise<boolean>; view(index: number): void; destroy(): void }
+/** The 3D view of an assembly (buildguide-assembly.js): show resolves true once a step's motion has ended, false when another call cut it short;
+    cut moves the section plane from 0 (all cut away) to 1 (nothing cut). */
+interface BuildGuideAssemblyStage { show(step: number, animate: boolean): Promise<boolean>; view(index: number): void; cut(fraction: number): void; destroy(): void }
 /** The features loaded on first use: buildguide-<name>.js sets window.BuildGuideModules[name]; a language's texts are buildguide-<lang>.js. */
 interface BuildGuideModuleMap {
   de: Partial<Omit<import('./buildguide-check.mjs').Strings, 'noScript'>>;
@@ -200,6 +203,9 @@ interface Window {
     loadingView: 'Loading 3D view…',
     noViewer: '3D view unavailable. Use the step list below.',
     viewerLabel: '3D view, step {n}: {title}. Arrow keys turn, + and - zoom, Home resets the view.',
+    section: 'Section cut',
+    downloads: 'CAD files',
+    assemblyTitle: '3D assembly',
     // the combined guide and the errors of a component
     guide: 'Guide',
     tabsFailed: 'Guide tabs did not load.',
@@ -248,6 +254,26 @@ interface Window {
     if (location.hash.slice(1) !== next) { try { history.pushState(history.state, '', `${location.pathname}${location.search}#${next}`); } catch { location.hash = next; return false; } }
     return true;
   }
+  // the ticks a component on this page shows last, by storage key: the counts of the tabs when the storage is blocked
+  const shown: Record<string, Progress> = {};
+  // the ticks stored under a guide's storage key; undefined when the storage is blocked
+  const stored = (storage: string): Progress | undefined => {
+    let raw: string | null, found: Progress = {};
+    try { raw = localStorage.getItem(storage); } catch { return undefined; }
+    try { found = JSON.parse(raw || '{}') || {}; } catch {}
+    return typeof found === 'object' && !Array.isArray(found) ? found : {};
+  };
+  // the tick keys: a connection's belongs to one exact connection (change either end and it is unchecked again)
+  const bomKey = (p: BomItem) => `bom-${p.id}:${p.part}`, stepKey = (s: TextStep) => `step-${s.id}`, asmKey = (s: { id: string }) => `asm-${s.id}`;
+  const connKeyOf = (prefix: string, c: Connection) => `${prefix}-${c.no}:${c.a}:${c.b}`;
+  // the keys a component counts: view bom, steps or assembly, else the board of key
+  const tickKeys = (D: Guide, view: string | undefined, key?: string): string[] => {
+    if (view === 'bom') return (D.bom?.items || []).map(bomKey);
+    if (view === 'steps') return (D.steps?.items || []).map(stepKey);
+    if (view === 'assembly') return (D.assembly?.steps || []).map(asmKey);
+    const board = own(D.boards, key), prefix = board?.prefix || (key as string);
+    return (board?.steps || []).flatMap(s => s.connections).map(c => connKeyOf(prefix, c));
+  };
 
   // table: the language's texts once loaded, {} after a failed load (English, no new request); not part of the public call
   function mount(root: HTMLElement, D: Guide, options: BuildGuideMountOptions = {}, table?: BuildGuideModuleMap['de']): () => void {
@@ -275,7 +301,8 @@ interface Window {
       // buildguide-tabs.js: scan() mounts once it is here, so the tabs draw at once; a mount before it loads returns an unmount that works meanwhile
       let stop = () => {};
       const destroy = () => { if (mounted.get(root) === destroy) { mounted.delete(root); stop(); } };
-      const start = (run: BuildGuideModuleMap['tabs']) => { if (mounted.get(root) === destroy) stop = run({t, esc, own, decode, pairs, nameOf, pairValue, putPair, mount: (r, d, o) => mount(r, d, o, texts), id: `ag-tabs-${++tabSeq}`}, root, D, options); };
+      const start = (run: BuildGuideModuleMap['tabs']) => { if (mounted.get(root) === destroy) stop = run({t, esc, own, decode, pairs, nameOf, pairValue, putPair,
+        tally: (v, k) => { const keys = tickKeys(D, v, k), ticks = stored(D.storage) ?? shown[D.storage] ?? {}; return [keys.filter(x => ticks[x] === true).length, keys.length]; }, mount: (r, d, o) => mount(r, d, o, texts), id: `ag-tabs-${++tabSeq}`}, root, D, options); };
       mounted.set(root, destroy);
       const tabs = window.BuildGuideModules?.tabs;
       if (tabs) start(tabs); else ext('tabs').then(start).catch(error => { console.error(error); if (mounted.get(root) === destroy) root.textContent = t('tabsFailed'); });
@@ -288,28 +315,21 @@ interface Window {
     const title = (board?.title || boardKey) as string;
     const prefix = board?.prefix || boardKey;
     let persistent = true, saved: Progress = {};
-    const load = (): Progress => {
-      let raw: string | null = null, found: Progress = {};
-      try { raw = localStorage.getItem(D.storage); } catch { persistent = false; }
-      try { found = JSON.parse(raw || '{}') || {}; } catch {}
-      return typeof found === 'object' && !Array.isArray(found) ? found : {};
-    };
+    const load = (): Progress => { const found = stored(D.storage); if (!found) persistent = false; return found ?? {}; };
     saved = load();
     const checked = (key: string) => saved[key] === true;
     // other components on the page store into the same object: merge what is stored into the copy in memory before each write,
     // so ticks survive in memory when the storage is blocked or full
     const save = (key: string, value: boolean) => { dropUndo(); saved = {...saved, ...load()}; saved[key] = value; try { localStorage.setItem(D.storage, JSON.stringify(saved)); } catch { persistent = false; } };
-    // a tick belongs to one exact connection: change either end and it is unchecked again
-    const connKey = (c: Connection) => `${prefix}-${c.no}:${c.a}:${c.b}`, bomKey = (p: BomItem) => `bom-${p.id}:${p.part}`;
+    const connKey = (c: Connection) => connKeyOf(prefix as string, c);
     const count = <T,>(list: T[], key: (item: T) => string) => list.filter(x => checked(key(x))).length;
-    const stepKey = (s: TextStep) => `step-${s.id}`;
     const all = () => steps.flatMap(s => s.connections);
-    const asmSteps = D.assembly?.steps || [], asmKey = (s: { id: string }) => `asm-${s.id}`;
-    const tally = (): [number, number] => view === 'steps' ? [count(textSteps, stepKey), textSteps.length] : view === 'assembly' ? [count(asmSteps, asmKey), asmSteps.length] : board ? [count(all(), connKey), all().length] : [count(items, bomKey), items.length];
+    const asmSteps = D.assembly?.steps || [];
+    const tally = (): [number, number] => { const keys = tickKeys(D, view, boardKey); return [keys.filter(checked).length, keys.length]; };
     const what = t(board ? 'connections' : view === 'steps' || view === 'assembly' ? 'steps' : 'parts');
     let wasDone: boolean | undefined;
-    const state: { step: number; wire: number; scope: string; zoom: number; expanded: boolean; search: string; filter: 'All' | 'Missing' | 'Done'; message: string; pageY?: number } =
-      {step: 0, wire: 0, scope: board?.scope || 'step', zoom: 0, expanded: false, search: '', filter: 'All', message: ''};
+    const state: { step: number; wire: number; scope: string; zoom: number; cut: number; expanded: boolean; search: string; filter: 'All' | 'Missing' | 'Done'; message: string; pageY?: number } =
+      {step: 0, wire: 0, scope: board?.scope || 'step', zoom: 0, cut: 100, expanded: false, search: '', filter: 'All', message: ''};
     const end = (e: string) => { const at = e.indexOf(':'); return [e.slice(0, at), e.slice(at + 1)] as const; };
     // the note of a step, a string or {level, text}, in a board step and in a text step; a level the table lacks is shown as written
     const noteLine = (note?: Note) => {
@@ -335,6 +355,12 @@ interface Window {
     // true when this board's position changed. A foreign fragment such as #intro stays in the hash; scan() scrolls to it,
     // because once a board pair follows it the whole fragment is the anchor name and the browser finds no element
     function readHash() {
+      if (view === 'assembly') {
+        // the assembly's pair: assembly=<step id>; an unknown id shows the first step
+        const mine = pairs().find(p => nameOf(p) === 'assembly'), was = state.step;
+        if (mine !== undefined) state.step = Math.max(asmSteps.findIndex(s => s.id === decode(pairValue(mine))), 0);
+        return state.step !== was;
+      }
       if (!board) return false;
       const mine = pairs().find(p => nameOf(p) === boardKey);
       // no pair of this board (a heading anchor, another tool's hash): the board stays where it is
@@ -372,6 +398,7 @@ interface Window {
       if (last) message = t('allChecked', {what});
       wasDone = done;
       root.toggleAttribute('data-complete', done);
+      shown[D.storage] = saved;
       root.innerHTML = `${board ? renderBoard() : view === 'steps' ? renderSteps() : view === 'assembly' ? renderAssembly() : renderBOM()}<p class="ag-status">${esc(t(persistent ? 'saved' : 'notSaved'))}</p>
         <div class="ag-progress-tools">${button(t('exportProgress'), 'export-progress')}${button(t('importProgress'), 'import-progress')}<input type="file" accept=".json,application/json" data-role="import-file" aria-label="${esc(t('progressFile'))}" hidden>${button(t('resetProgress'), 'reset-progress')}<span class="ag-message" role="status">${message ? '' : line('')}</span></div>`;
       // a live region announces text added to an existing element, not text that arrives with it
@@ -477,6 +504,8 @@ interface Window {
     // the assembly: the stage element and its canvas outlive a render, so a tick or a step change keeps the 3D view and its camera
     let stage: BuildGuideAssemblyStage | undefined, stageHost: HTMLElement | undefined, playing = false;
     const A = () => D.assembly as import('./buildguide-check.mjs').Assembly;
+    // the base of the model and download paths
+    const models = () => new URL(options.models ?? root.dataset.models ?? location.href, location.href);
     function renderAssembly() {
       const s = asmSteps[state.step], n = state.step + 1, m = asmSteps.length;
       const fasteners = (A().fasteners || []).filter(f => A().parts.find(p => p.id === f.host)?.step === s?.id).map(f => `${(f.instances || []).length} × ${f.kind || f.model}`);
@@ -485,20 +514,26 @@ interface Window {
         <div class="ag-asm-work"><div class="ag-asm-stage"></div><div class="ag-asm-side"><p class="ag-result-count ag-asm-count" role="status">${esc(t('stepOf', {n, m}))}</p><p><strong class="ag-step-title">${esc(s?.title)}</strong></p>${s?.text ? `<p class="ag-step-text">${esc(s.text)}</p>` : ''}${noteLine(s?.note)}${fasteners.length ? `<p class="ag-step-parts">${esc(t('fasteners', {list: fasteners.join(', ')}))}</p>` : ''}
         <div class="ag-asm-controls">${button(t('previous'), 'asm-prev', n > 1 ? '' : 'disabled')}${button(t('nextStep'), 'asm-next', n < m ? '' : 'disabled')}${button(t('playStep'), 'asm-play')}${button(playing ? t('stop') : t('playAll'), 'asm-all')}</div>
         ${(A().views || []).length > 1 ? `<div class="ag-asm-controls" role="group" aria-label="${esc(t('views'))}">${(A().views || []).map((v, i) => `<button type="button" data-role="asm-view-${i}">${esc(v.title)}</button>`).join('')}</div>` : ''}
-        <ol class="ag-step-list">${asmSteps.map(row).join('')}</ol></div></div></section>`;
+        ${A().section ? `<label class="ag-asm-cut">${esc(t('section'))} <input type="range" data-role="section" min="0" max="100" value="${state.cut}"></label>` : ''}
+        <ol class="ag-step-list">${asmSteps.map(row).join('')}</ol>
+        ${A().downloads?.length ? `<p class="ag-asm-downloads">${esc(t('downloads'))}: ${(A().downloads || []).map(d => `<a href="${esc(safeURL(d.file, models()))}" download>${esc(d.title)}</a>`).join(', ')}</p>` : ''}</div></div></section>`;
     }
     function attachStage() {
       const label = () => t('viewerLabel', {n: state.step + 1, title: asmSteps[state.step]?.title ?? ''});
       if (!stageHost) {
         stageHost = document.createElement('div'); stageHost.className = 'ag-asm-canvas'; stageHost.textContent = t('loadingView');
-        const host = stageHost, models = options.models ?? root.dataset.models ?? location.href;
-        ext('assembly').then(create => create(host, A(), {models: new URL(models, location.href).href, three: new URL('vendor/three/three.module.js', HERE).href, step: state.step}))
-          .then(made => { if (alive()) { stage = made; void made.show(state.step, false); host.dataset.ready = 'true'; host.querySelector('canvas')?.setAttribute('aria-label', label()); } else made.destroy(); })
+        const host = stageHost;
+        ext('assembly').then(create => create(host, A(), {models: models().href, three: new URL('vendor/three/three.module.js', HERE).href, step: state.step}))
+          .then(made => { if (alive()) { stage = made; made.cut(state.cut / 100); void made.show(state.step, false); host.dataset.ready = 'true'; host.querySelector('canvas')?.setAttribute('aria-label', label()); } else made.destroy(); })
           .catch(error => { console.error(error); host.textContent = t('noViewer'); host.dataset.ready = 'error'; });
       }
       root.querySelector('.ag-asm-stage')?.replaceWith(stageHost);
       stageHost.querySelector('canvas')?.setAttribute('aria-label', label());
-      const go = (i: number, animate = true) => { playing = false; state.step = i; render(); void stage?.show(i, animate); };
+      // a step the reader picks goes into the hash; play all writes the step it ends on
+      const mark = () => putPair('assembly', encodeURIComponent(asmSteps[state.step]?.id ?? ''));
+      const go = (i: number, animate = true) => { playing = false; state.step = i; mark(); render(); void stage?.show(i, animate); };
+      const section = root.querySelector<HTMLInputElement>('[data-role=section]');
+      if (section) section.oninput = () => { state.cut = Number(section.value); stage?.cut(state.cut / 100); };
       for (const b of root.querySelectorAll<HTMLElement>('[data-role^="asm-"]')) {
         const [, kind, i] = (b.dataset.role as string).split('-');
         b.onclick = () => kind === 'view' ? stage?.view(Number(i)) : go(Number(kind));
@@ -514,7 +549,7 @@ interface Window {
           state.step = i; render();
           if (!stage || !await stage.show(i, true)) break;
         }
-        if (alive()) { playing = false; render(); }
+        if (alive()) { playing = false; mark(); render(); }
       });
     }
     function renderSteps() {
@@ -625,7 +660,7 @@ interface Window {
       };
     }
     // pushState fires neither event: a host that pushes a hash dispatches popstate or hashchange itself
-    const follow = () => { if (readHash()) render(); };
+    const follow = () => { if (readHash()) { playing = false; render(); void stage?.show(state.step, false); } };
     listen(window, 'hashchange', follow); listen(window, 'popstate', follow);
     readHash(); render();
     const destroy = () => {

@@ -213,3 +213,26 @@ test('phone fullscreen: pinch works, the page behind stays where it was', async 
   await expect(page.locator('.ag-guide')).not.toHaveClass(/ag-expanded/);
   expect(await page.evaluate(() => scrollY)).toBe(y);
 });
+
+test('assembly at 390 px: a pinch zooms the 3D view and not the page, a swipe still scrolls the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${BASE}assembly/`);
+  const canvas = page.locator('.ag-asm-canvas canvas');
+  await expect(page.locator('.ag-asm-canvas')).toHaveAttribute('data-ready', 'true');
+  await canvas.scrollIntoViewIfNeeded();
+  // the pixels the model covers: a zoom by 2 about doubles each side, a turn changes them little
+  const area = () => canvas.evaluate(async c => {
+    const img = new Image(); img.src = c.toDataURL(); await img.decode();
+    const x = new OffscreenCanvas(img.width, img.height).getContext('2d'); x.drawImage(img, 0, 0);
+    return x.getImageData(0, 0, img.width, img.height).data.filter((v, i) => i % 4 === 3 && v > 0).length;
+  });
+  const before = await area();
+  await pinch(page, await canvas.boundingBox(), 2);
+  expect(await area()).toBeGreaterThan(before * 2);
+  expect(await pageZoom(page)).toBe(1);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.addStyleTag({ content: 'body { padding-bottom: 150vh }' });
+  const y = await page.evaluate(() => scrollY);
+  await swipe(page, await canvas.boundingBox(), -200);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+});

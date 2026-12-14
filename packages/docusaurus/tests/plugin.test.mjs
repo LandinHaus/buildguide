@@ -148,6 +148,17 @@ test('the assembly models are copied next to guide.json, as they are next to the
   ]);
 });
 
+test('the assembly downloads are copied next to guide.json like the models, a file that is also a model once', async () => {
+  const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
+  const data = guideFile({ formatVersion: 1, storage: 'downloads', assembly: { ...assembly, downloads: [...assembly.downloads, { title: 'Housing (STEP)', file: 'cad/housing.step' }] } });
+  const plugin = site(data);
+  await plugin.loadContent();
+  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
+  const tos = plugins[0].patterns.map((p) => p.to);
+  assert.deepEqual(plugins[0].patterns.filter((p) => p.to.endsWith('.step')).map((p) => [p.from, p.to]), [[join(data, '../cad/housing.step'), 'assets/buildguide/cad/housing.step']]);
+  assert.equal(tos.filter((to) => to === 'assets/buildguide/models/lid.stl').length, 1);
+});
+
 // the example's assembly in a guide file of its own folder, under its own storage key
 const assemblyGuide = (storage, models) => {
   const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
@@ -171,7 +182,7 @@ test('guides: a model of the data that lands on a named guide\'s model fails the
   const data = assemblyGuide('data', { base: 'guides/a/models/base.stl' }), a = assemblyGuide('a');
   const plugin = site(data, { guides: { a } });
   await plugin.loadContent();
-  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model as assets/buildguide/guides/a/models/base.stl: rename one of the model paths` });
+  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths` });
 });
 
 test('without guides the build writes core, the schema and guide.json only', () => {

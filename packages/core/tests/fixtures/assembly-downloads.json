@@ -1,0 +1,27 @@
+{
+  "problems": [
+    "assembly: download 2 is not a relative file path",
+    "assembly: download 3 is not a relative file path",
+    "assembly: download 4 is not a relative file path",
+    "assembly: download 5 is not a relative file path",
+    "assembly: download 6 is not a relative file path"
+  ],
+  "guide": {
+    "formatVersion": 1,
+    "storage": "test-guide",
+    "assembly": {
+      "models": { "plate": "models/plate.stl" },
+      "parts": [{ "id": "plate", "title": "Plate", "model": "plate", "step": "a" }],
+      "steps": [{ "id": "a", "title": "Lay out the plate" }],
+      "section": "z",
+      "downloads": [
+        { "title": "Plate (STEP)", "file": "cad/plate.step" },
+        { "title": "Up", "file": "../plate.step" },
+        { "title": "Web", "file": "https://example.org/plate.step" },
+        { "title": "No extension", "file": "cad/plate" },
+        { "title": "Encoded", "file": "cad/%2E%2e/plate.3mf" },
+        { "title": "Extension only", "file": ".step" }
+      ]
+    }
+  }
+}

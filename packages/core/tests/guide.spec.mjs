@@ -1803,19 +1803,21 @@ test('steps: a guide without steps says so', async ({ page }) => {
   await inlinePage(page, 'no-steps/', d, '<div data-buildguide="steps"></div><div data-buildguide="guide"></div>');
   await page.goto(BASE + 'no-steps/');
   await expect(page.locator('[data-buildguide]').first()).toHaveText('Unknown guide component: steps.');
-  await expect(page.getByRole('tab')).toHaveText(['Bill of materials', ...boards.map(([, b]) => b.title)]);
+  await expect(titlesOf(page)).toHaveText(['Bill of materials', ...boards.map(([, b]) => b.title), '3D assembly']);
 });
 
-// the combined component: a tab for the BOM, one for the steps and one per board, the active tab's component in one panel
-const TABS = ['Bill of materials', D.steps.title, ...boards.map(([, b]) => b.title)];
-const tabOf = (page, name) => page.getByRole('tab', { name, exact: true });
+// the combined component: a tab for the BOM, one for the steps, one per board and one for the assembly, the active tab's component in one panel.
+// A tab holds its title, then its count
+const TABS = ['Bill of materials', D.steps.title, ...boards.map(([, b]) => b.title), '3D assembly'];
+const titlesOf = page => page.getByRole('tab').locator('span:first-child');
+const tabOf = (page, name) => page.getByRole('tab').filter({ has: page.getByText(name, { exact: true }) });
 const panelOf = page => page.getByRole('tabpanel');
 const hashNow = page => page.evaluate(() => decodeURIComponent(location.hash));
-const selected = (page, name) => expect(page.getByRole('tab', { selected: true })).toHaveText(name);
+const selected = (page, name) => expect(page.getByRole('tab', { selected: true }).locator('span:first-child')).toHaveText(name);
 
-test('guide: a tab for the BOM, one for the steps and one per board, in the order of the data, and the BOM component in the panel', async ({ page }) => {
+test('guide: a tab for the BOM, one for the steps, one per board and one for the assembly, in the order of the data, and the BOM component in the panel', async ({ page }) => {
   await page.goto(url('guide'));
-  await expect(page.getByRole('tab')).toHaveText(TABS);
+  await expect(titlesOf(page)).toHaveText(TABS);
   await expect(page.getByRole('tablist')).toHaveCount(1);
   await selected(page, TABS[0]);
   await expect(panelOf(page)).toHaveAccessibleName(TABS[0]);
@@ -1862,11 +1864,11 @@ test('guide: keyboard, arrows move between the tabs, Home and End jump, one tab 
   await expect(tabs.nth(1)).toHaveAttribute('tabindex', '0');
   await expect(tabs.first()).toHaveAttribute('tabindex', '-1');
   await page.keyboard.press('End');
-  await selected(page, TABS.at(-1)); await expect(tabs.last()).toBeFocused(); await ready(panelOf(page));
+  await selected(page, TABS.at(-1)); await expect(tabs.last()).toBeFocused(); await drawn(panelOf(page));
   await page.keyboard.press('ArrowRight');
   await selected(page, TABS[0]); await expect(tabs.first()).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await selected(page, TABS.at(-1)); await ready(panelOf(page));
+  await selected(page, TABS.at(-1)); await drawn(panelOf(page));
   await page.keyboard.press('Home');
   await selected(page, TABS[0]); await expect(panelOf(page).locator('.ag-bom')).toHaveCount(1);
   // Tab leaves the tab list for the panel
@@ -1978,20 +1980,66 @@ test('guide: the steps tab is in the hash as guide=steps, opens from it, and kee
   await expect(panelOf(page).locator('.ag-progress')).toHaveText(`1 / ${items.length} checked`);
 });
 
+test('guide: each tab counts its ticks as done/total, and the count follows a tick, a reset and another browser tab', async ({ page, context }) => {
+  const w = D.boards.wiring, connections = w.steps.flatMap(s => s.connections).length;
+  const countOf = name => tabOf(page, name).locator('.ag-tab-count');
+  await page.goto(url('guide'));
+  await expect(page.locator('.ag-tab-count')).toHaveText([`0/${D.bom.items.length}`, `0/${D.steps.items.length}`, ...boards.map(([, b]) => `0/${b.steps.flatMap(s => s.connections).length}`), `0/${A.steps.length}`]);
+  await panelOf(page).locator('tbody input[type=checkbox]').first().check();
+  await expect(countOf(TABS[0])).toHaveText(`1/${D.bom.items.length}`);
+  // the panel is named by the title alone
+  await expect(panelOf(page)).toHaveAccessibleName(TABS[0]);
+  await tabOf(page, w.title).click(); await ready(panelOf(page));
+  await panelOf(page).locator('.ag-verify input').check();
+  await expect(countOf(w.title)).toHaveText(`1/${connections}`);
+  await expect(countOf(TABS[0])).toHaveText(`1/${D.bom.items.length}`);
+  // a tick in another browser tab
+  const other = await context.newPage();
+  await other.goto(url('assembly'));
+  await asmOf(other).locator(`[data-check="asm-${A.steps[0].id}"]`).check();
+  await expect(countOf(TABS.at(-1))).toHaveText(`1/${A.steps.length}`);
+  await other.close();
+  await panelOf(page).locator('[data-action=reset-progress]').click();
+  await expect(page.locator('.ag-tab-count')).toHaveText([`0/${D.bom.items.length}`, `0/${D.steps.items.length}`, ...boards.map(([, b]) => `0/${b.steps.flatMap(s => s.connections).length}`), `0/${A.steps.length}`]);
+});
+
+test('guide: with the storage blocked the counts show the ticks of this visit', async ({ page }) => {
+  await blockStorage(page);
+  await page.goto(url('guide'));
+  await panelOf(page).locator('tbody input[type=checkbox]').first().check();
+  await expect(tabOf(page, TABS[0]).locator('.ag-tab-count')).toHaveText(`1/${D.bom.items.length}`);
+});
+
+test('guide: the assembly tab mounts the 3D view, keeps its step as assembly=<step> in the hash, and a link to that pair opens the tab', async ({ page }) => {
+  await page.goto(url('guide'));
+  await tabOf(page, TABS.at(-1)).click(); await drawn(panelOf(page));
+  expect(await hashNow(page)).toBe('#guide=assembly');
+  await expect(panelOf(page)).toHaveAccessibleName('3D assembly');
+  await panelOf(page).locator('[data-action=asm-next]').click();
+  expect(await hashNow(page)).toBe(`#guide=assembly&assembly=${A.steps[1].id}`);
+  // a link to the assembly pair alone opens its tab at that step
+  await page.goto(`${url('guide')}#assembly=${encodeURIComponent(A.steps[2].id)}`);
+  await selected(page, TABS.at(-1)); await drawn(panelOf(page));
+  await expect(panelOf(page).locator('.ag-asm-count')).toHaveText(`Step 3 of ${A.steps.length}`);
+  await tabOf(page, TABS[0]).click();
+  await page.goBack(); await selected(page, TABS.at(-1)); await drawn(panelOf(page));
+  await expect(panelOf(page).locator('.ag-asm-count')).toHaveText(`Step 3 of ${A.steps.length}`);
+});
+
 test('guide: data-board picks tabs in the order given, an unknown key says so', async ({ page }) => {
   await inlinePage(page, 'subset/', D, '<div data-buildguide="guide" data-board="tubing   bom wiring"></div>');
   await page.goto(BASE + 'subset/');
-  await expect(page.getByRole('tab')).toHaveText([D.boards.tubing.title, TABS[0], D.boards.wiring.title]);
+  await expect(titlesOf(page)).toHaveText([D.boards.tubing.title, TABS[0], D.boards.wiring.title]);
   await selected(page, D.boards.tubing.title); await ready(panelOf(page));
   await tabOf(page, D.boards.wiring.title).click(); await ready(panelOf(page));
   await inlinePage(page, 'one/', D, '<div data-buildguide="guide" data-board="wiring"></div>');
   await page.goto(BASE + 'one/');
-  await expect(page.getByRole('tab')).toHaveText([D.boards.wiring.title]);
+  await expect(titlesOf(page)).toHaveText([D.boards.wiring.title]);
   await ready(panelOf(page));
   const noBom = structuredClone(D); delete noBom.bom;
   await inlinePage(page, 'nobom/', noBom, '<div data-buildguide="guide"></div>');
   await page.goto(BASE + 'nobom/');
-  await expect(page.getByRole('tab')).toHaveText(TABS.slice(1));
+  await expect(titlesOf(page)).toHaveText(TABS.slice(1));
   await inlinePage(page, 'unknown-tabs/', D, '<div data-buildguide="guide" data-board="wiring nowhere"></div><div data-buildguide="guide" data-board="constructor"></div>');
   await page.goto(BASE + 'unknown-tabs/');
   await expect(page.locator('[data-buildguide]')).toHaveText(['Unknown guide component: guide wiring nowhere.', 'Unknown guide component: guide constructor.']);
@@ -2004,7 +2052,7 @@ test('guide: the minimal example with a BOM and both boards mounts as three tabs
   const all = minimal('all');
   await inlinePage(page, 'minimal-guide/', all, '<div data-buildguide="guide"></div>');
   await page.goto(BASE + 'minimal-guide/');
-  await expect(page.getByRole('tab')).toHaveText(['Bill of materials', all.boards.wiring.title, all.boards.tubing.title]);
+  await expect(titlesOf(page)).toHaveText(['Bill of materials', all.boards.wiring.title, all.boards.tubing.title]);
   await expect(panelOf(page).locator('tbody tr:not(.ag-group)')).toHaveCount(all.bom.items.length);
   await tabOf(page, all.boards.tubing.title).click(); await ready(panelOf(page));
   await expect(panelOf(page).locator('.ag-steps [data-step]')).toHaveCount(all.boards.tubing.steps.length);
@@ -2044,7 +2092,7 @@ test('guide: buildguide-tabs.js is requested while the data loads, not after it'
   await page.goto(url('guide'));
   await tabsFile;
   release();
-  await expect(page.getByRole('tab')).toHaveText(TABS);
+  await expect(titlesOf(page)).toHaveText(TABS);
 });
 
 test('guide: an unmount while buildguide-tabs.js loads leaves the root empty; a failed load says so and the next mount loads the file', async ({ page }) => {
@@ -2062,7 +2110,7 @@ test('guide: an unmount while buildguide-tabs.js loads leaves the root empty; a 
   await page.evaluate(() => new Promise(done => setTimeout(done, 100)));
   expect(await page.evaluate(() => document.getElementById('host').outerHTML)).toBe('<div id="host"></div>');
   await mount();
-  await expect(page.getByRole('tab')).toHaveText(TABS);
+  await expect(titlesOf(page)).toHaveText(TABS);
   await page.evaluate(() => window.__stop());
   await expect(page.getByRole('tab')).toHaveCount(0);
 
@@ -2072,7 +2120,7 @@ test('guide: an unmount while buildguide-tabs.js loads leaves the root empty; a 
   await page.goto(BASE + 'tabs-failed/');
   await expect(page.locator('[data-buildguide]')).toHaveText('Guide tabs did not load.');
   await page.evaluate(data => window.BuildGuide.mount(document.querySelector('[data-buildguide]'), data), D);
-  await expect(page.getByRole('tab')).toHaveText(TABS);
+  await expect(titlesOf(page)).toHaveText(TABS);
 });
 
 test('guide: a print shows the active component without the tabs', async ({ page }) => {
@@ -2251,4 +2299,86 @@ test('assembly: a page without one loads neither the 3D view nor three.js', asyn
   await expect(stepsOf(page)).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
+});
+
+test('assembly: the step is in the hash as assembly=<step>, comes back on load and follows the back button', async ({ page }) => {
+  // each step shows its end state at once, so a screenshot never catches a motion
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url('assembly'));
+  const asm = asmOf(page), count = asm.locator('.ag-asm-count'), canvas = asm.locator('canvas');
+  await drawn(asm);
+  expect(await hashNow(page)).toBe('');
+  await asm.locator('[data-action=asm-next]').click();
+  expect(await hashNow(page)).toBe(`#assembly=${A.steps[1].id}`);
+  await page.reload(); await drawn(asm);
+  await expect(count).toHaveText(`Step 2 of ${A.steps.length}`);
+  const second = await canvas.screenshot();
+  await asm.locator('[data-role=asm-2]').click();
+  expect(await hashNow(page)).toBe(`#assembly=${A.steps[2].id}`);
+  expect(await changed(page, await canvas.screenshot(), second)).toBeGreaterThan(.001);
+  // back: the list and the 3D view show the step of the hash
+  await page.goBack();
+  await expect(count).toHaveText(`Step 2 of ${A.steps.length}`);
+  await expect(asm.locator('.ag-step-list li').nth(1)).toHaveAttribute('aria-current', 'step');
+  expect(await changed(page, await canvas.screenshot(), second)).toBeLessThan(.001);
+  // an unknown step shows the first
+  await setHash(page, 'assembly=nowhere');
+  await expect(count).toHaveText(`Step 1 of ${A.steps.length}`);
+  // play all writes the step it ends on
+  await asm.locator('[data-action=asm-all]').click();
+  await expect(asm.locator('[data-action=asm-all]')).toHaveText('Play all steps');
+  expect(await hashNow(page)).toBe(`#assembly=${A.steps.at(-1).id}`);
+});
+
+test('assembly: the section slider cuts the view along its axis, and a tick keeps its position', async ({ page }) => {
+  // each step shows its end state at once, so a screenshot never catches a motion
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url('assembly'));
+  const asm = asmOf(page), canvas = asm.locator('canvas'), slider = asm.getByRole('slider', { name: 'Section cut' });
+  await drawn(asm);
+  await asm.locator(`[data-role=asm-${A.steps.length - 1}]`).click();
+  await expect(slider).toHaveValue('100');
+  const whole = await canvas.screenshot();
+  await slider.fill('50');
+  expect(await changed(page, await canvas.screenshot(), whole)).toBeGreaterThan(.01);
+  await asm.locator(`[data-check="asm-${A.steps[0].id}"]`).check();
+  await expect(slider).toHaveValue('50');
+  await slider.fill('100');
+  expect(await changed(page, await canvas.screenshot(), whole)).toBeLessThan(.001);
+  // without section in the data there is no slider
+  const d = structuredClone(D); delete d.assembly.section;
+  // the models of the example sit next to its data: example/ in core, the plugin's folder in a site
+  await inlinePage(page, 'no-section/', d, `<div data-buildguide="assembly" data-models="${process.env.BUILDGUIDE_SITE ? ORIGIN + CORE : BASE}"></div>`);
+  await page.goto(BASE + 'no-section/');
+  await drawn(asmOf(page));
+  await expect(asmOf(page).getByRole('slider')).toHaveCount(0);
+});
+
+test('assembly: the downloads are links to files next to the data', async ({ page }) => {
+  await page.goto(url('assembly'));
+  const links = asmOf(page).locator('.ag-asm-downloads a');
+  await expect(asmOf(page).locator('.ag-asm-downloads')).toHaveText(`CAD files: ${A.downloads.map(d => d.title).join(', ')}`);
+  await expect(links).toHaveCount(A.downloads.length);
+  for (const [i, d] of A.downloads.entries()) {
+    const href = await links.nth(i).getAttribute('href');
+    expect(href.endsWith(`/${d.file}`), href).toBe(true);
+    await expect(links.nth(i)).toHaveAttribute('download', '');
+    expect((await page.request.get(href)).ok(), href).toBe(true);
+  }
+});
+
+test('assembly: the view keeps its picture for printing', async ({ page }) => {
+  await page.goto(url('assembly'));
+  await drawn(asmOf(page));
+  // a drawing buffer that is not kept reads back empty outside the frame that drew it
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const opaque = await asmOf(page).locator('canvas').evaluate(async c => {
+    const img = new Image(); img.src = c.toDataURL(); await img.decode();
+    const x = new OffscreenCanvas(img.width, img.height).getContext('2d'); x.drawImage(img, 0, 0);
+    return x.getImageData(0, 0, img.width, img.height).data.filter((v, i) => i % 4 === 3 && v > 0).length;
+  });
+  expect(opaque).toBeGreaterThan(1000);
+  await page.emulateMedia({ media: 'print' });
+  await expect(asmOf(page).locator('canvas')).toBeVisible();
+  await expect(asmOf(page).locator('.ag-asm-controls').first()).toBeHidden();
 });

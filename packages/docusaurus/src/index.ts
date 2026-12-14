@@ -8,6 +8,7 @@ import Ajv, { type ErrorObject } from 'ajv/dist/2020';
 import type CopyPlugin from 'copy-webpack-plugin';
 
 type Guide = import('@landinhaus/buildguide/lib/buildguide-check.mjs').Guide;
+type Assembly = NonNullable<Guide['assembly']>;
 type Check = typeof import('@landinhaus/buildguide/lib/buildguide-check.mjs');
 /** The plugin options: `data` is the guide of the site, `guides` more guides by id, `assets` the folder of BOM images below baseUrl. */
 interface Options { data: string; guides?: Record<string, string>; assets?: string }
@@ -93,15 +94,16 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
       if (isServer) return {};
       // required here, not imported: an rspack build never loads it. Docusaurus types the instance as webpack's, rspack brings its own copy plugin
       const Copy: typeof CopyPlugin = currentBundler.name === 'rspack' ? (currentBundler.instance as unknown as { CopyRspackPlugin: typeof CopyPlugin }).CopyRspackPlugin : require('copy-webpack-plugin');
-      // the assembly's models below the folder of the published data, as below the data file (the check keeps their paths below its folder);
+      // the assembly's models and downloads below the folder of the published data, as below the data file (the check keeps their paths below its folder);
       // a named guide's in guides/<id>/, so two guides in different folders with the same model path do not land on one file
-      const models = [{ file: data, at: 'assets/buildguide/', name: options.data as string, models: guide?.assembly?.models }, ...named.map((g) => ({ file: g.path, at: `assets/buildguide/guides/${g.id}/`, name: g.file, models: guides[g.id]?.assembly?.models }))]
-        .flatMap(({ file, at, name, models }) => Object.values(models ?? {}).map((model) => ({ from: path.resolve(path.dirname(file), model), to: at + model, name })));
+      const files = (a?: Assembly) => [...Object.values(a?.models ?? {}), ...(a?.downloads ?? []).map((d) => d.file)];
+      const models = [{ file: data, at: 'assets/buildguide/', name: options.data as string, models: files(guide?.assembly) }, ...named.map((g) => ({ file: g.path, at: `assets/buildguide/guides/${g.id}/`, name: g.file, models: files(guides[g.id]?.assembly) }))]
+        .flatMap(({ file, at, name, models }) => models.map((model) => ({ from: path.resolve(path.dirname(file), model), to: at + model, name })));
       // the data's model paths may still reach into guides/<id>/: the copy would keep one file of two without a word
       const targets = new Map<string, { from: string; name: string }>();
       for (const m of models) {
         const seen = targets.get(m.to);
-        if (seen && seen.from !== m.from) throw new Error(`buildguide: ${seen.name} and ${m.name} both publish a model as ${m.to}: rename one of the model paths`);
+        if (seen && seen.from !== m.from) throw new Error(`buildguide: ${seen.name} and ${m.name} both publish a model or download as ${m.to}: rename one of the paths`);
         targets.set(m.to, m);
       }
       // minimized: the vendored files ship unmodified; the declarations and the check's source map are for Node, not the page.
