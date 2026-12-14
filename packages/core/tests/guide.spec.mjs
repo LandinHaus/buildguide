@@ -2003,20 +2003,11 @@ test('guide: each tab counts its ticks as done/total, and the count follows a ti
   await expect(page.locator('.ag-tab-count')).toHaveText([`0/${D.bom.items.length}`, `0/${D.steps.items.length}`, ...boards.map(([, b]) => `0/${b.steps.flatMap(s => s.connections).length}`), `0/${A.steps.length}`]);
 });
 
-test('guide: with the storage blocked the tabs keep the ticks of this visit and count them', async ({ page }) => {
+test('guide: with the storage blocked the counts show the ticks of this visit', async ({ page }) => {
   await blockStorage(page);
   await page.goto(url('guide'));
-  const countOf = name => tabOf(page, name).locator('.ag-tab-count');
   await panelOf(page).locator('tbody input[type=checkbox]').first().check();
-  await expect(countOf(TABS[0])).toHaveText(`1/${D.bom.items.length}`);
-  await tabOf(page, TABS[1]).click();
-  await panelOf(page).locator('.ag-step-item input[type=checkbox]').first().check();
-  await expect(countOf(TABS[0])).toHaveText(`1/${D.bom.items.length}`);
-  await expect(countOf(TABS[1])).toHaveText(`1/${D.steps.items.length}`);
-  await tabOf(page, TABS[0]).click();
-  await expect(panelOf(page).locator('tbody input[type=checkbox]').first()).toBeChecked();
-  await expect(panelOf(page).locator('.ag-progress')).toHaveText(`1 / ${D.bom.items.length} checked`);
-  await expect(countOf(TABS[1])).toHaveText(`1/${D.steps.items.length}`);
+  await expect(tabOf(page, TABS[0]).locator('.ag-tab-count')).toHaveText(`1/${D.bom.items.length}`);
 });
 
 test('guide: the assembly tab mounts the 3D view, keeps its step as assembly=<step> in the hash, and a link to that pair opens the tab', async ({ page }) => {

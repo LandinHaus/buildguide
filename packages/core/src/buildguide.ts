@@ -315,8 +315,7 @@ interface Window {
     const title = (board?.title || boardKey) as string;
     const prefix = board?.prefix || boardKey;
     let persistent = true, saved: Progress = {};
-    // a blocked storage: the ticks of this visit, as the last component on the page showed them
-    const load = (): Progress => { const found = stored(D.storage); if (!found) persistent = false; return found ?? {...shown[D.storage]}; };
+    const load = (): Progress => { const found = stored(D.storage); if (!found) persistent = false; return found ?? {}; };
     saved = load();
     const checked = (key: string) => saved[key] === true;
     // other components on the page store into the same object: merge what is stored into the copy in memory before each write,
