@@ -403,7 +403,8 @@ for (const os of ['light', 'dark']) for (const want of ['light', 'dark']) {
 }
 
 // the drawing stays light and unfiltered in dark, so each wire shows its physical color, and the connection detail names the
-// color with a swatch on a phone and in fullscreen, where the connection list is hidden or drops its color column
+// color with a swatch on a phone and in fullscreen, where the connection list is hidden or drops its color column.
+// The legend's diode key matches the drawing: a light ring on a dark body, framed so it shows on a dark panel
 test('board: in dark the wires keep their data colors and the connection detail shows the swatch and color name, at 390 px and in fullscreen', async ({ page }) => {
   const b = D.boards.wiring, s = b.steps.find(x => x.connections.some(c => !b.colors[c.color].diode)), c = s.connections.find(x => !b.colors[x.color].diode);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -412,7 +413,9 @@ test('board: in dark the wires keep their data colors and the connection detail 
   const look = () => page.locator('.ag-guide').evaluate(el => {
     const canvas = el.querySelector('.ag-board-canvas'), chain = [];
     for (let e = canvas.querySelector('[data-connection] [joint-selector=line]'); e && e !== el; e = e.parentElement) chain.push(getComputedStyle(e).filter);
-    return { dark: getComputedStyle(el).colorScheme === 'dark', filters: [...new Set(chain)],
+    const key = el.querySelector('.ag-diode-key'), prop = n => getComputedStyle(key).getPropertyValue(n).trim();
+    return { dark: getComputedStyle(el).colorScheme === 'dark', filters: [...new Set(chain)], body: prop('--ag-diode-body'), band: prop('--ag-diode-band'),
+      frame: getComputedStyle(key).borderTopColor, panel: getComputedStyle(el.querySelector('.ag-full-board')).backgroundColor,
       lines: Object.fromEntries([...canvas.querySelectorAll('[data-connection]')].map(g => [g.dataset.connection, getComputedStyle(g.querySelector('[joint-selector=line]')).stroke])) };
   });
   const detail = page.locator('.ag-connection-detail .ag-wire-color');
@@ -421,6 +424,9 @@ test('board: in dark the wires keep their data colors and the connection detail 
     const m = await look();
     expect(m.dark, `expanded ${expanded}`).toBe(true);
     expect(m.filters).toEqual(['none']);
+    expect(luminance(rgb(m.band))).toBeGreaterThan(luminance(rgb(m.body)));
+    expect(contrast(rgb(m.band), rgb(m.body))).toBeGreaterThanOrEqual(3);
+    expect(contrast(m.frame, m.panel), `${m.frame} on ${m.panel}`).toBeGreaterThanOrEqual(3);
     for (const x of s.connections) if (!b.colors[x.color].diode) expect(m.lines[x.no], `${x.no}, expanded ${expanded}`).toBe(rgb(b.colors[x.color].line));
     await expect(detail).toBeVisible();
     await expect(detail.locator('strong')).toHaveText(c.color);

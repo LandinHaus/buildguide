@@ -5,6 +5,6 @@ export const TEXT = [['ink', 'surface'], ['ink', 'page'], ['muted', 'surface'], 
   ['control-ink', 'surface'], ['control-ink', 'control-hover'], ['ink', 'step-current-bg'], ['ink', 'row-selected'], ['ink', 'row-hover'], ['ink', 'error-bg'], ['muted', 'row-hover'],
   ['muted', 'done-bg'], ['ink', 'done-bg'], ['done', 'done-bg'], ['muted', 'row-selected'], ['muted', 'bom-hover'], ['ink', 'caution-bg'], ['ink', 'warning-bg'], ['accent', 'done-bg']];
 export const GRAPHICS = [['control-line', 'surface'], ['control-line', 'page'], ['control-line', 'control-hover'], ['control-line', 'surface-soft'], ['focus', 'surface'], ['focus', 'page'],
-  ['glow', 'surface'], ['swatch-line', 'surface'], ['swatch-line', 'surface-soft'], ['swatch-line', 'row-selected'], ['swatch-line', 'row-hover'], ['swatch-line', 'bom-hover'], ['diode-body', 'surface'],
-  ['diode-band', 'diode-body'], ['step-current-line', 'surface'],
+  ['glow', 'surface'], ['swatch-line', 'surface'], ['swatch-line', 'surface-soft'], ['swatch-line', 'row-selected'], ['swatch-line', 'row-hover'], ['swatch-line', 'bom-hover'],
+  ['step-current-line', 'surface'],
   ['caution-line', 'surface'], ['caution-line', 'caution-bg'], ['warning-line', 'surface'], ['warning-line', 'warning-bg']];
