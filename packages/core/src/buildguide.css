@@ -265,6 +265,7 @@ body.ag-no-scroll{overflow:hidden}
  .ag-guide,.ag-tabbed>.ag-guide{padding:0;background:#fff}
  .ag-guide .ag-tabs,.ag-guide .ag-steps,.ag-guide .ag-board-toolbar,.ag-guide .ag-wire-navigation,.ag-guide .ag-bom-tools,.ag-guide [data-action=export],.ag-guide [data-action=print],.ag-guide .ag-progress-tools,.ag-guide .ag-asm-controls,.ag-guide .ag-asm-cut{display:none}
  .ag-guide .ag-board-canvas{height:auto;overflow:visible}
+ .ag-guide .ag-board-canvas>div{width:100%;aspect-ratio:var(--ag-board-ratio);max-height:240mm}   /* A4: the viewBox of buildguide-board.js */
  .ag-guide .ag-bom-table{overflow:visible}
  .ag-guide .ag-bom-table table{min-width:0}
  .ag-guide .ag-part-cell{min-width:0}

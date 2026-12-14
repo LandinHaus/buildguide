@@ -193,26 +193,8 @@ html[data-theme="dark"] .ag-guide .ag-full-board {
   color: #1d2130;
 }
 
-/* Board drawing: BuildGuide draws the selected connection and the done wire numbers in green as SVG attributes
-   (buildguide-board.js); CSS outranks them. The selected wire gets a yellow highlighter, which no wire color (red,
-   black, brown, blue) shares, and the done numbers the blue tint. Literal colors: the drawing stays light in both
-   schemes. */
-.ag-guide .ag-board-canvas [stroke="#198b47"] {
-  stroke: #ffd43b;
-}
-
-.ag-guide .ag-board-canvas circle[fill="#e1f7df"] {
-  fill: #fff3bf;
-}
-
-.ag-guide .ag-board-canvas [stroke="#237b33"] {
-  stroke: #1d2130;
-}
-
-.ag-guide .ag-board-canvas [fill="#173d23"] {
-  fill: #1d2130;
-}
-
+/* Board drawing: BuildGuide draws the done wire numbers on a green tint as an SVG attribute (buildguide-board.js);
+   CSS outranks it. The done numbers get the blue tint. A literal color: the drawing stays light in both schemes. */
 .ag-guide .ag-board-canvas rect[fill="#e1f7df"] {
   fill: #d0ebff;
 }
