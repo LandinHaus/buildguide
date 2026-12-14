@@ -444,6 +444,7 @@
           "importProgress",
           "progressFile",
           "resetProgress",
+          "confirmReset",
           "undo",
           "imported",
           "importedNotSaved",

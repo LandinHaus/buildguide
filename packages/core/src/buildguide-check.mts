@@ -2,10 +2,10 @@
 // Checks a guide's data before it is published: BOM lines, text steps, every board connection and the assembly's references
 // against its parts, terminals, colors and the board's per-terminal limit.
 // The guide data format is defined here too: its schema gives the data types, schemaProblems() and schema/buildguide.schema.json.
-// Use: node buildguide-check.mjs [--json] guide.json [...]   (exit 1 and one line per problem; --json prints the problems of each file)
-import { readFileSync, realpathSync } from 'node:fs';
+// Use: node buildguide-check.mjs [--json] [--assets dir] guide.json [...]   (exit 1 and one line per problem; --json prints the problems of each file)
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The guide data. The schema below is the one source of the data types, of schemaProblems(data) and of
 // schema/buildguide.schema.json (JSON Schema 2020-12), which `npm run schema` writes from it for editors and other validators.
@@ -91,7 +91,7 @@ export const FORMAT_VERSION = 1;
 /** The keys of the texts the components show or speak. `strings` in the guide, in a board or in the mount options replaces the
  *  English text of the keys it names (the table is in buildguide.ts); `noScript` and `unavailable` are also the plugins' messages. */
 export const STRING_KEYS = [
-  'saved', 'notSaved', 'exportProgress', 'importProgress', 'progressFile', 'resetProgress', 'undo', 'imported', 'importedNotSaved', 'notProgress',
+  'saved', 'notSaved', 'exportProgress', 'importProgress', 'progressFile', 'resetProgress', 'confirmReset', 'undo', 'imported', 'importedNotSaved', 'notProgress',
   'tooLarge', 'reset', 'resetNotSaved', 'restored', 'restoredNotSaved', 'toolsFailed', 'checked', 'allChecked', 'whatChecked', 'parts', 'steps',
   'connections', 'print', 'exportCsv', 'exportFailed', 'bom', 'find', 'search', 'showParts', 'all', 'missing', 'done', 'noMatch', 'filter', 'qty',
   'component', 'specification', 'quantity', 'group', 'components', 'link', 'enlarge', 'image', 'close', 'zoomFailed', 'stepsTitle', 'usesParts',
@@ -494,15 +494,39 @@ export function check(data: Guide): string[] {
   return found;
 }
 
+// the file a relative reference names on disk, or undefined for a reference no folder holds (a URL with a scheme, a root path)
+const fileOf = (reference: string, base: URL): string | undefined => {
+  if (reference.startsWith('/')) return undefined;
+  try { const url = new URL(reference, base); return url.protocol === 'file:' ? fileURLToPath(url) : undefined; } catch { return undefined; }
+};
+const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+/** The files a guide names that are not on disk, one line each: the assembly's models and downloads, relative to the data file
+ *  `file`, and with `assets` (the folder the page's assets URL points at) the BOM images. An empty list when all are there. */
+export function assetProblems(data: Guide, file: string, assets?: string): string[] {
+  const found: string[] = [];
+  const missing = (reference: string, base: URL) => { const path = fileOf(reference, base); return path !== undefined && !isFile(path); };
+  const here = pathToFileURL(file);
+  for (const [key, path] of Object.entries(data.assembly?.models ?? {})) if (missing(path, here)) found.push(`assembly: model ${key} file ${path} not found`);
+  for (const [i, d] of (data.assembly?.downloads ?? []).entries()) if (missing(d.file, here)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
+  if (assets !== undefined) {
+    const folder = pathToFileURL(`${assets.replace(/\/*$/, '')}/`);
+    for (const item of data.bom?.items ?? []) if (item.image && missing(item.image, folder)) found.push(`bom.${item.id}: image ${item.image} not found`);
+  }
+  return found;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  const args = process.argv.slice(2), files = args.filter((arg) => arg !== '--json'), json = files.length < args.length;
-  if (!files.length || files.some((file) => file.startsWith('--'))) { process.stderr.write('Use: buildguide-check.mjs [--json] guide.json [...]\n'); process.exit(2); }
+  const args = process.argv.slice(2), json = args.includes('--json'), at = args.indexOf('--assets'), assets = at < 0 ? undefined : args[at + 1];
+  const files = args.filter((arg, i) => arg !== '--json' && (at < 0 || (i !== at && i !== at + 1)));
+  // --assets needs its folder
+  if (!files.length || files.some((file) => file.startsWith('--')) || (at >= 0 && (!assets || assets.startsWith('--')))) { process.stderr.write('Use: buildguide-check.mjs [--json] [--assets dir] guide.json [...]\n'); process.exit(2); }
   const results = files.map((file) => {
     let data: unknown;
     try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return { file, problems: [(error as Error).message] }; }
-    // the version first, then the schema; check() reads data that matches the schema. A root that is no object keeps the schema's line
+    // the version first, then the schema; check() and the files on disk read data that matches the schema. A root that is no object keeps the schema's line
     const version = IS.object(data) ? versionProblem(data) : '', schema = version ? [] : schemaProblems(data);
-    return { file, problems: version ? [version] : schema.length ? schema : check(data as Guide) };
+    return { file, problems: version ? [version] : schema.length ? schema : [...check(data as Guide), ...assetProblems(data as Guide, file, assets)] };
   });
   if (json) process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
   else for (const { file, problems } of results) for (const problem of problems) process.stderr.write(`${basename(file)}: ${problem}\n`);

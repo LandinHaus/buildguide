@@ -277,6 +277,13 @@ body.ag-no-scroll{overflow:hidden}
  .ag-guide .ag-print-list .ag-group{break-after:avoid}
  .ag-guide .is-done td,.ag-guide .is-done button,.ag-guide .is-done .ag-step-title,.ag-guide .is-done .ag-step-text{opacity:1}
 }
+/* Touch screens (a coarse pointer): every control is a 44 px target, the tick boxes keep their 24 px, and the form fields take
+   16 px text, below which mobile browsers zoom in on focus. :where() keeps a larger size of a control's own (the step buttons). */
+@media(pointer:coarse){
+ .ag-guide :where(button,select,input[type=search],.ag-source-link),.ag-guide :is(.ag-board-controls,.ag-progress-tools) button,.ag-guide.ag-zoom-dialog>button{min-width:44px;min-height:44px}
+ .ag-guide .ag-source-link{display:flex;align-items:center}
+ .ag-guide .ag-search input,.ag-guide .ag-board-toolbar select,.ag-guide .ag-bom-tools select{font-size:16px}
+}
 /* Dark: the board drawing stays light, so wires keep their physical colors. A host that signals dark sets color-scheme:dark
    on .ag-guide; without a host signal the browser preference decides. data-ag-scheme on the component or an ancestor picks
    the side without a plugin: dark forces dark, light opts out (light wins when both are set), auto leaves it to the browser.

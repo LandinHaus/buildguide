@@ -4,9 +4,9 @@ import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const out = 'dist/tarballs';
-// tarball prefix -> attw arguments; core is ESM only and lib/buildguide-check.mjs is its only typed import
+// tarball prefix -> attw arguments; core is ESM only, and its typed imports are the package itself and lib/buildguide-check.mjs, the same module
 const PACKAGES = {
-  'landinhaus-buildguide-': ['--profile', 'esm-only', '--entrypoints', './lib/buildguide-check.mjs'],
+  'landinhaus-buildguide-': ['--profile', 'esm-only', '--entrypoints', '.', './lib/buildguide-check.mjs'],
   'landinhaus-docusaurus-plugin-buildguide-': [],
 };
 // shortcut: paths relative to the repo root and Unix .bin links, as npm run dist runs it; add .cmd shims when CI needs Windows

@@ -7,6 +7,7 @@ window.BuildGuideModules = {...window.BuildGuideModules, de: {
   importProgress: 'Fortschritt importieren',
   progressFile: 'Fortschrittsdatei',
   resetProgress: 'Fortschritt zurücksetzen',
+  confirmReset: 'Den gespeicherten Fortschritt dieser Anleitung zurücksetzen?',
   undo: 'Rückgängig',
   imported: 'Fortschritt importiert.',
   importedNotSaved: 'Importiert, aber der Speicher ist nicht verfügbar: Fortschritt wird nicht gespeichert.',

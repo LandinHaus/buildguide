@@ -85,6 +85,8 @@ test('a guide in a German element takes the shipped German texts and shows and s
   await steps.evaluate(el => { for (let box = el.querySelector('[data-check]:not(:checked)'); box; box = el.querySelector('[data-check]:not(:checked)')) box.click(); });
   await expect(steps.locator('.ag-message')).not.toBeEmpty();
   texts.push(...await shown(page));
+  // Reset progress asks first, in German too
+  page.once('dialog', d => { texts.push(d.message()); d.accept(); });
   await steps.locator('[data-action=reset-progress]').click();
   await expect(steps.locator('[data-action=undo-progress]')).toBeVisible();
   texts.push(...await shown(page));
@@ -106,7 +108,7 @@ test('a guide in a German element takes the shipped German texts and shows and s
   const all = texts.join('\n');
   // ("Export", "CSV", "Filter", "Link" are German words too, so the word check above cannot tell the English texts that use them)
   for (const text of [DE.bom, DE.saved, DE.from, DE.cable, DE.ringEnd, DE.exitFullscreen, DE.close, DE.noMatch, 'Alle Schritte abgehakt', DE.reset, DE.undo,
-    DE.restored, DE.notProgress, DE.caution, DE.warning, DE.byStep, DE.exportCsv])
+    DE.restored, DE.notProgress, DE.caution, DE.warning, DE.byStep, DE.exportCsv, DE.confirmReset])
     expect(all).toContain(text);
   expect(all).toContain('"Gruppe","Bauteil","Spezifikation","Menge","Inhalt","Erledigt"');
   expect(all).toContain('"Nr.","Von","Nach","Farbe","Kabel","Größe","Erledigt"');

@@ -184,7 +184,7 @@ The keys and their English texts:
 ## Check CLI
 
 ```sh
-npx buildguide-check [--json] guide.json [more.json ...]
+npx buildguide-check [--json] [--assets dir] guide.json [more.json ...]
 # or, from a release archive
 node assets/buildguide-<version>/buildguide-check.mjs guide.json
 ```
@@ -207,11 +207,18 @@ Data that matches the schema gets the checks the schema cannot do, which `check(
 - board keys other than `assembly` (reserved for the [assembly pair](#position-and-storage)), and other than `steps` in a guide with steps
 - in an assembly: the steps, models and host parts that parts and fasteners name, and placement matrices that only turn and move (no scale, shear or mirror, within 0.001)
 
+Last, the CLI checks that the files the data names are on disk, one line each, such as `assembly: model lid file models/lid.stl not found`. `assetProblems(data, file, assets)` returns these lines:
+
+- the assembly's `models` and `downloads`, relative to the data file
+- with `--assets dir`, the BOM images, relative to `dir`: the folder the page's assets URL (`data-assets`, default `assets/`) points at. Without it the images are not checked, since only the page knows that folder.
+
+A reference with a scheme, such as an `https:` image, or a root path is not checked.
+
 ## Types
 
 The npm package ships TypeScript declarations next to the scripts:
 
-- `buildguide-check.d.mts` types `check(data)`, `schemaProblems(data)`, the `schema` object and the guide data (`Guide`, `Board`, `Connection` and the rest).
+- `buildguide-check.d.mts` types the package's ES module, `import { check, schemaProblems } from '@landinhaus/buildguide'` (also `@landinhaus/buildguide/lib/buildguide-check.mjs`). It types `check(data)`, `schemaProblems(data)`, the `schema` object and the guide data (`Guide`, `Board`, `Connection` and the rest).
 - `buildguide.d.ts` declares `window.BuildGuide`, the mount options and the `buildguide-progress` event on `document` as globals.
 
 ## Plugins
