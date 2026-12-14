@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.1](https://github.com/LandinHaus/buildguide/compare/core-v0.4.0...core-v0.4.1) (2026-12-14)
+
+
+### Features
+
+* **core:** fix BOM text-selection clicks, ship coarse-pointer targets, version progress JSON and add ESM exports plus asset checks ([#74](https://github.com/LandinHaus/buildguide/issues/74)) ([4e1eba1](https://github.com/LandinHaus/buildguide/commit/4e1eba12a44dc31b2636935dc714b1f4768eef6e))
+* **core:** include the 3D assembly tab in view="guide" with hash sync, section cut, pinch zoom and print buffer ([#72](https://github.com/LandinHaus/buildguide/issues/72)) ([349d35a](https://github.com/LandinHaus/buildguide/commit/349d35a6d9435fd9be7502a9c689874d90f02f05))
+
+
+### Bug fixes
+
+* **core:** bring buildguide.js back under its 13000 byte gzip budget ([#75](https://github.com/LandinHaus/buildguide/issues/75)) ([c3122d6](https://github.com/LandinHaus/buildguide/commit/c3122d6080934a1a6e254b615d386646f935a5a9))
+* **core:** preserve physical wire colors in dark mode and render wire color swatch and label on mobile and fullscreen ([#67](https://github.com/LandinHaus/buildguide/issues/67)) ([7409a93](https://github.com/LandinHaus/buildguide/commit/7409a93839e150aa937c6382ac1ece037b931ffa))
+* **core:** update board wire states in place, size wide wire pills and fit the printed board to A4 ([#71](https://github.com/LandinHaus/buildguide/issues/71)) ([5f7acbe](https://github.com/LandinHaus/buildguide/commit/5f7acbef7ad1e825e9359589faae38a12756777c))
+
 ## [0.4.0](https://github.com/LandinHaus/buildguide/compare/core-v0.3.0...core-v0.4.0) (2026-12-09)
 
 
