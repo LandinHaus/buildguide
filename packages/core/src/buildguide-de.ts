@@ -26,6 +26,7 @@ window.BuildGuideModules = {...window.BuildGuideModules, de: {
   connections: 'Verbindungen',
   print: 'Drucken',
   exportCsv: 'CSV exportieren',
+  exportSome: 'CSV exportieren ({n} / {m})',
   exportFailed: 'Der Export wurde nicht geladen. Bitte erneut versuchen.',
   bom: 'Stückliste',
   find: 'Bauteil suchen…',

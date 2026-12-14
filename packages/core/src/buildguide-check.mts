@@ -93,7 +93,7 @@ export const FORMAT_VERSION = 1;
 export const STRING_KEYS = [
   'saved', 'notSaved', 'exportProgress', 'importProgress', 'progressFile', 'resetProgress', 'confirmReset', 'undo', 'imported', 'importedNotSaved', 'notProgress',
   'tooLarge', 'reset', 'resetNotSaved', 'restored', 'restoredNotSaved', 'toolsFailed', 'checked', 'allChecked', 'whatChecked', 'parts', 'steps',
-  'connections', 'print', 'exportCsv', 'exportFailed', 'bom', 'find', 'search', 'showParts', 'all', 'missing', 'done', 'noMatch', 'filter', 'qty',
+  'connections', 'print', 'exportCsv', 'exportSome', 'exportFailed', 'bom', 'find', 'search', 'showParts', 'all', 'missing', 'done', 'noMatch', 'filter', 'qty',
   'component', 'specification', 'quantity', 'group', 'components', 'link', 'enlarge', 'image', 'close', 'zoomFailed', 'stepsTitle', 'usesParts',
   'note', 'caution', 'warning', 'stepsOf', 'fullscreen', 'exitFullscreen', 'zoomOut', 'zoomIn', 'fit', 'show', 'visible', 'thisStep',
   'selectedConnection', 'allConnections', 'from', 'to', 'cable', 'ringEnd', 'plainEnd', 'markChecked', 'isChecked', 'loading', 'previous',
@@ -494,18 +494,17 @@ export function check(data: Guide): string[] {
   return found;
 }
 
-// the file a relative reference names on disk, or undefined for a reference no folder holds (a URL with a scheme, a root path)
-const fileOf = (reference: string, base: URL): string | undefined => {
-  if (reference.startsWith('/')) return undefined;
-  try { const url = new URL(reference, base); return url.protocol === 'file:' ? fileURLToPath(url) : undefined; } catch { return undefined; }
+// true when a relative reference names no file below base: missing, a folder, or no path at all (such as an encoded slash or a
+// name too long). A reference with a scheme (https:) or a root path is no file of the data's folder and is not checked
+const missing = (reference: string, base: URL): boolean => {
+  if (reference.startsWith('/') || /^[a-z][a-z\d+.-]*:/i.test(reference)) return false;
+  try { return !statSync(fileURLToPath(new URL(reference, base))).isFile(); } catch { return true; }
 };
-const isFile = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
 /** The files a guide names that are not on disk, one line each: the assembly's models and downloads, relative to the data file
  *  `file`, and with `assets` (the folder the page's assets URL points at) the BOM images. An empty list when all are there. */
 export function assetProblems(data: Guide, file: string, assets?: string): string[] {
   const found: string[] = [];
-  const missing = (reference: string, base: URL) => { const path = fileOf(reference, base); return path !== undefined && !isFile(path); };
   const here = pathToFileURL(file);
   for (const [key, path] of Object.entries(data.assembly?.models ?? {})) if (missing(path, here)) found.push(`assembly: model ${key} file ${path} not found`);
   for (const [i, d] of (data.assembly?.downloads ?? []).entries()) if (missing(d.file, here)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);

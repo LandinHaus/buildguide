@@ -128,6 +128,7 @@ interface Window {
     connections: 'connections',
     print: 'Print',
     exportCsv: 'Export CSV',
+    exportSome: 'Export CSV ({n} / {m})',
     exportFailed: 'Export did not load. Try again.',
     // the BOM, its CSV and the enlarged image
     bom: 'Bill of materials',
@@ -513,7 +514,7 @@ interface Window {
     }
     const bom: Partial<Bom> = D.bom || {}, items = bom.items || [], textSteps = D.steps?.items || [];
     // the BOM's CSV holds the rows shown: while the search or the filter hides some, the button says how many
-    const exportText = () => { const n = board ? items.length : filteredParts().length; return `↓ ${t('exportCsv')}${n < items.length ? ` (${n} / ${items.length})` : ''}`; };
+    const exportText = () => { const n = board ? items.length : filteredParts().length, m = items.length; return '↓ ' + (n < m ? t('exportSome', {n, m}) : t('exportCsv')); };
     const filteredParts = () => items.filter(p => `${p.part} ${p.spec ?? ''} ${p.group}`.toLowerCase().includes(state.search.toLowerCase()) && (state.filter === 'All' || checked(bomKey(p)) === (state.filter === 'Done')));
     function renderBOM() {
       return `<section class="ag-bom"><div class="ag-head"><div>${bom.note ? `<p>${esc(bom.note)}</p>` : ''}</div>${actions()}</div><div class="ag-bom-tools"><label class="ag-search"><input type="search" data-role="search" placeholder="${esc(t('find'))}" aria-label="${esc(t('search'))}" value="${esc(state.search)}"></label><select data-role="filter" aria-label="${esc(t('showParts'))}">${(['All', 'Missing', 'Done'] as const).map(v => `<option value="${v}">${esc(t(v.toLowerCase() as Lowercase<typeof v>))}</option>`).join('')}</select></div><div class="ag-bom-results">${bomRows()}</div></section>`;
@@ -640,10 +641,17 @@ interface Window {
     }
     listen(document, 'fullscreenchange', () => { if (state.expanded && document.fullscreenElement !== root) setExpanded(false); });
     listen(document, 'keydown', (e: KeyboardEvent) => { if (e.key === 'Escape' && state.expanded && document.fullscreenElement !== root) toggleScreen(); });
+    // the BOM row whose tick the last single click toggled: the second click of a double-click undoes it
+    let toggled: string | undefined;
     function bindChecks(scope: ParentNode) {
-      // a BOM row toggles its tick wherever you click it (the box, its label and links keep their own click); a drag that selects
-      // text, such as a part number to copy, ends in a click that leaves the tick alone
-      for (const box of scope.querySelectorAll<HTMLInputElement>('.ag-bom-table [data-check]')) (box.closest('tr') as HTMLElement).onclick = e => { if (!(e.target as Element).closest('input,label,a,button') && !getSelection()?.toString()) box.click(); };
+      // a BOM row toggles its tick wherever you click it (the box, its label and links keep their own click). A click while text is
+      // selected, such as a dragged part number, leaves the tick alone, and so does a double-click (a word) or triple-click (a line)
+      for (const box of scope.querySelectorAll<HTMLInputElement>('.ag-bom-table [data-check]')) (box.closest('tr') as HTMLElement).onclick = e => {
+        if ((e.target as Element).closest('input,label,a,button')) return;
+        const key = box.dataset.check, toggle = e.detail === 2 ? toggled === key : e.detail < 2 && !getSelection()?.toString();
+        toggled = e.detail < 2 && toggle ? key : undefined;
+        if (toggle) box.click();
+      };
       for (const b of scope.querySelectorAll<HTMLElement>('[data-zoom]')) b.onclick = () => zoom(b);
       for (const box of scope.querySelectorAll<HTMLInputElement>('[data-check]')) box.onchange = () => {
         const key = box.dataset.check as string, sel = `[data-check="${CSS.escape(key)}"]`, index = [...root.querySelectorAll(sel)].indexOf(box);

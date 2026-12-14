@@ -75,14 +75,16 @@ test('command line: the files the guide names are on disk, BOM images with --ass
   mkdirSync(join(dir, 'models')); mkdirSync(join(dir, 'img')); mkdirSync(join(dir, 'models', 'folder.stl'));
   for (const name of ['models/here.stl', 'models/two words.stl', 'img/here.png']) writeFileSync(join(dir, name), '');
   const step = { id: 's', title: 'S' }, part = (id, model) => ({ id, title: id, model, step: 's' });
-  const models = { here: 'models/here.stl', encoded: 'models/two%20words.stl', gone: 'models/gone.stl', folder: 'models/folder.stl' };
+  // an encoded slash and a name too long for the file system are no file either, and stop nothing
+  const models = { here: 'models/here.stl', encoded: 'models/two%20words.stl', gone: 'models/gone.stl', folder: 'models/folder.stl', slash: 'models%2Fhere.stl', long: `${'a'.repeat(300)}.stl` };
   writeFileSync(file, JSON.stringify({
     formatVersion: 1, storage: 'assets-test',
     bom: { items: [{ id: 'a', group: 'G', part: 'A', qty: 1, image: 'here.png' }, { id: 'b', group: 'G', part: 'B', qty: 1, image: 'gone.png' }, { id: 'c', group: 'G', part: 'C', qty: 1, image: 'https://example.com/c.png' }] },
     assembly: { models, parts: Object.keys(models).map((key) => part(key, key)), steps: [step], downloads: [{ title: 'Here', file: 'models/here.stl' }, { title: 'Gone', file: 'cad/gone.step' }] },
   }));
   const run = (...args) => { try { execFileSync('node', [cli, ...args], { encoding: 'utf8', stdio: 'pipe' }); return { status: 0, stderr: '' }; } catch (e) { return e; } };
-  const disk = ['assembly: model gone file models/gone.stl not found', 'assembly: model folder file models/folder.stl not found', 'assembly: download 2 file cad/gone.step not found'];
+  const disk = ['assembly: model gone file models/gone.stl not found', 'assembly: model folder file models/folder.stl not found', 'assembly: model slash file models%2Fhere.stl not found',
+    `assembly: model long file ${models.long} not found`, 'assembly: download 2 file cad/gone.step not found'];
   const without = run(file);
   assert.equal(without.status, 1);
   assert.equal(without.stderr, disk.map((line) => `guide.json: ${line}\n`).join(''));

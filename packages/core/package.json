@@ -12,6 +12,7 @@
     "access": "public"
   },
   "type": "module",
+  "types": "./lib/buildguide-check.d.mts",
   "exports": {
     ".": {
       "types": "./lib/buildguide-check.d.mts",

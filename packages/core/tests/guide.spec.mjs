@@ -871,6 +871,11 @@ test('BOM: ticks, search, row click, text selection and CSV export', async ({ pa
   expect(await page.evaluate(() => getSelection().toString())).not.toBe('');
   await expect(row.locator('input')).not.toBeChecked();
   await expect(page.locator('.ag-progress')).toHaveText(`2 / ${items.length} checked`);
+  // a double-click selects a word and a triple-click a line: the tick stays as it was
+  for (const clickCount of [2, 3]) {
+    await row.locator('.ag-part-cell strong').click({ clickCount });
+    await expect(row.locator('input'), `${clickCount} clicks`).not.toBeChecked();
+  }
   await row.locator('td').nth(2).click();
   await expect(row.locator('input')).toBeChecked();
   await row.locator('input').uncheck();
