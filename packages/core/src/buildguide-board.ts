@@ -369,6 +369,7 @@
       }).catch(() => {
         if (disposed || run !== generation) return;
         drawn = '';   // the next show tries again
+        graph.removeCells(Object.values(links)); links = {};   // no connections of the set shown before
         if (!root.querySelector('.ag-board-error')) {
           const note = document.createElement('p'); note.className = 'ag-board-error';
           note.textContent = t('noRouter'); root.appendChild(note);

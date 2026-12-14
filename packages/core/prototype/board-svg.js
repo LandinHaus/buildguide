@@ -486,6 +486,8 @@
       zoomBy(step) { const r = root.getBoundingClientRect(); return zoomTo(shown + step, r.left + r.width / 2, r.top + r.height / 2); },
       fit() { zoomFactor = 1; fit(); root.scrollTo(0, 0); },
       highlight,
+      // the shipped renderer updates its paper in place; this one draws again at the same zoom
+      update(next) { this.destroy(); Object.assign(this, window.BuildGuideBoard(root, B, {...next, zoom: zoomFactor})); },
     };
   };
   window.BuildGuideBoard.wheelFactor = wheelFactor;   // for the unit tests
