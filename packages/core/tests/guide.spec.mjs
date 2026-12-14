@@ -398,20 +398,46 @@ for (const os of ['light', 'dark']) for (const want of ['light', 'dark']) {
     expect(style.color).toBe(token('ink', expected));
     // the browser's own light scheme is 'normal' when no host or rule names one
     expect(style.scheme === 'dark').toBe(expected === 'dark');
-    expect(style.filter).toBe(expected === 'dark' ? 'invert(0.9) hue-rotate(180deg)' : 'none');
+    expect(style.filter).toBe('none');
   });
 }
 
+// the drawing stays light and unfiltered in dark, so each wire shows its physical color, and the connection detail names the
+// color with a swatch on a phone and in fullscreen, where the connection list is hidden or drops its color column.
+// The legend's diode key matches the drawing: a light ring on a dark body, framed so it shows on a dark panel
+test('board: in dark the wires keep their data colors and the connection detail shows the swatch and color name, at 390 px and in fullscreen', async ({ page }) => {
+  const b = D.boards.wiring, s = b.steps.find(x => x.connections.some(c => !b.colors[c.color].diode)), c = s.connections.find(x => !b.colors[x.color].diode);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`${url('wiring')}#${at('wiring', s, c)}`); await ready(page); await signal(page, 'dark');
+  const look = () => page.locator('.ag-guide').evaluate(el => {
+    const canvas = el.querySelector('.ag-board-canvas'), chain = [];
+    for (let e = canvas.querySelector('[data-connection] [joint-selector=line]'); e && e !== el; e = e.parentElement) chain.push(getComputedStyle(e).filter);
+    const key = el.querySelector('.ag-diode-key'), prop = n => getComputedStyle(key).getPropertyValue(n).trim();
+    return { dark: getComputedStyle(el).colorScheme === 'dark', filters: [...new Set(chain)], body: prop('--ag-diode-body'), band: prop('--ag-diode-band'),
+      frame: getComputedStyle(key).borderTopColor, panel: getComputedStyle(el.querySelector('.ag-full-board')).backgroundColor,
+      lines: Object.fromEntries([...canvas.querySelectorAll('[data-connection]')].map(g => [g.dataset.connection, getComputedStyle(g.querySelector('[joint-selector=line]')).stroke])) };
+  });
+  const detail = page.locator('.ag-connection-detail .ag-wire-color');
+  for (const expanded of [false, true]) {
+    if (expanded) { await page.locator('[data-action=fullscreen]').click(); await expect(page.locator('.ag-guide')).toHaveClass(/ag-expanded/); await ready(page); }
+    const m = await look();
+    expect(m.dark, `expanded ${expanded}`).toBe(true);
+    expect(m.filters).toEqual(['none']);
+    expect(luminance(rgb(m.band))).toBeGreaterThan(luminance(rgb(m.body)));
+    expect(contrast(rgb(m.band), rgb(m.body))).toBeGreaterThanOrEqual(3);
+    expect(contrast(m.frame, m.panel), `${m.frame} on ${m.panel}`).toBeGreaterThanOrEqual(3);
+    for (const x of s.connections) if (!b.colors[x.color].diode) expect(m.lines[x.no], `${x.no}, expanded ${expanded}`).toBe(rgb(b.colors[x.color].line));
+    await expect(detail).toBeVisible();
+    await expect(detail.locator('strong')).toHaveText(c.color);
+    await expect(detail.locator('i')).toBeVisible();
+    expect(await detail.locator('i').evaluate(e => getComputedStyle(e).backgroundColor)).toBe(rgb(b.colors[c.color].swatch ?? b.colors[c.color].line));
+  }
+});
+
 // the selected terminal and the selected connection's outline take the --ag-board-* tokens, defaults in buildguide.css.
-// The drawing is light and --ag-board-filter darkens it in dark: the measured color is filtered (sRGB matrices of invert(.9) and hue-rotate(180deg))
-// and needs 3:1 against the canvas in both schemes
+// The drawing is light in both schemes and each needs 3:1 against the canvas, the board paper
 const BOARD = { 'board-terminal': '#237b33', 'board-terminal-bg': '#e1f7df', 'board-terminal-ink': '#173d23', 'board-outline': '#198b47' };
-const filtered = (color, dark) => {
-  const c = color.match(/[\d.]+/g).slice(0, 3).map(v => v / 255);
-  if (!dark) return color;
-  const v = c.map(x => 0.9 - 0.8 * x), m = [[-0.574, 1.43, 0.144], [0.426, 0.43, 0.144], [0.426, 1.43, -0.856]];
-  return `rgb(${m.map(r => Math.round(255 * Math.min(1, Math.max(0, r[0] * v[0] + r[1] * v[1] + r[2] * v[2])))).join(', ')})`;
-};
 test('board: the selected terminal and outline take the --ag-board-* tokens and keep 3:1 on the canvas in light and dark', async ({ page }) => {
   await page.goto(url('wiring')); await ready(page);
   const look = () => page.locator('.ag-guide').evaluate(el => {
@@ -432,7 +458,7 @@ test('board: the selected terminal and outline take the --ag-board-* tokens and 
     await page.goto(url('wiring')); await ready(page); await signal(page, scheme);
     m = await look();
     expect(m.dark, scheme).toBe(scheme === 'dark');
-    for (const c of [...m.terminal, ...m.outline]) expect(contrast(filtered(c, m.dark), m.canvas), `${scheme}: ${c} on ${m.canvas}`).toBeGreaterThanOrEqual(3);
+    for (const c of [...m.terminal, ...m.outline]) expect(contrast(c, m.canvas), `${scheme}: ${c} on ${m.canvas}`).toBeGreaterThanOrEqual(3);
   }
   // a site's value reaches the drawing without a redraw
   await page.locator('.ag-guide').evaluate(el => { el.style.setProperty('--ag-board-terminal', 'rgb(1, 2, 3)'); el.style.setProperty('--ag-board-outline', 'rgb(4, 5, 6)'); });
@@ -449,7 +475,7 @@ const expectScheme = async (page, want) => {
   if (!await hasRecipe(page)) expect(style.background).toBe(token('page', want));
   expect(style.color).toBe(token('ink', want));
   expect(style.scheme === 'dark').toBe(want === 'dark');
-  expect(style.filter).toBe(want === 'dark' ? 'invert(0.9) hue-rotate(180deg)' : 'none');
+  expect(style.filter).toBe('none');
 };
 const setScheme = (page, where, value) => page.evaluate(([w, v]) => (w === 'ancestor' ? document.documentElement : document.querySelector('.ag-guide')).setAttribute('data-ag-scheme', v), [where, value]);
 
@@ -705,7 +731,7 @@ test('tubing: all connections listed, keyboard selection', async ({ page }) => {
   await page.goto(url('tubing')); await ready(page);
   await expect(page.locator('.ag-wire-row')).toHaveCount(all.length);
   await expect(page.locator('.ag-list-heading h3')).toHaveText(`All ${b.title.toLowerCase()} connections`);
-  await expect(page.locator('.ag-row-color')).toHaveCount(0);
+  await expect(page.locator('.ag-row-color, .ag-wire-color')).toHaveCount(0);
   await page.locator(`[data-connection="${all[2].no}"]`).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`${url('tubing')}#${at('tubing', b.steps[2], all[2])}`);

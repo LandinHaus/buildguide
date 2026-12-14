@@ -434,9 +434,14 @@ interface Window {
     function toolbar() {
       return `<div class="ag-board-toolbar"><div class="ag-board-controls">${button('⛶ ' + t('fullscreen'), 'fullscreen', 'class="ag-fullscreen-button"')}${button('−', 'zoom-out', `aria-label="${esc(t('zoomOut'))}"`)}${button(t('fit'), 'zoom-fit')}${button('+', 'zoom-in', `aria-label="${esc(t('zoomIn'))}"`)}</div><label>${esc(t('show'))} <select data-role="scope" aria-label="${esc(t('visible'))}"><option value="step">${esc(t('thisStep'))}</option>${B().single ? `<option value="single">${esc(t('selectedConnection'))}</option>` : ''}<option value="all">${esc(t('allConnections'))}</option></select></label></div>`;
     }
+    // the color code's swatch, null for a diode, a board with listColor false or a color the browser cannot paint
+    function swatchOf(c: Connection) {
+      const swatch = B().listColor !== false && !color(c).diode ? color(c).swatch || color(c).line : null;
+      return swatch && CSS.supports('color', swatch) ? swatch : null;
+    }
     function connectionSummary(c: Connection) {
-      const diode = color(c).diode, key = connKey(c), cable = diode ? '' : [c.cable, c.size].filter(Boolean).join(' · ');
-      return `<div class="ag-connection-detail"><div><small>${esc(t('from') + (diode ? ' · ' + t('ringEnd') : ''))}</small><strong>${esc(label(c, 'a'))}</strong></div><span class="ag-detail-arrow">→</span><div><small>${esc(t('to') + (diode ? ' · ' + t('plainEnd') : ''))}</small><strong>${esc(label(c, 'b'))}</strong></div>${cable ? `<div class="ag-cable"><small>${esc(t('cable'))}</small><strong>${esc(cable)}</strong></div>` : ''}<label class="ag-verify"><input type="checkbox" data-check="${esc(key)}" ${checked(key) ? 'checked' : ''}>${esc(t(checked(key) ? 'isChecked' : 'markChecked'))}</label></div>`;
+      const diode = color(c).diode, key = connKey(c), cable = diode ? '' : [c.cable, c.size].filter(Boolean).join(' · '), paint = swatchOf(c);
+      return `<div class="ag-connection-detail"><div><small>${esc(t('from') + (diode ? ' · ' + t('ringEnd') : ''))}</small><strong>${esc(label(c, 'a'))}</strong></div><span class="ag-detail-arrow">→</span><div><small>${esc(t('to') + (diode ? ' · ' + t('plainEnd') : ''))}</small><strong>${esc(label(c, 'b'))}</strong></div>${paint ? `<div class="ag-wire-color"><small>${esc(t('color'))}</small><strong><i style="--wire:${esc(paint)}"></i>${esc(c.color)}</strong></div>` : ''}${cable ? `<div class="ag-cable"><small>${esc(t('cable'))}</small><strong>${esc(cable)}</strong></div>` : ''}<label class="ag-verify"><input type="checkbox" data-check="${esc(key)}" ${checked(key) ? 'checked' : ''}>${esc(t(checked(key) ? 'isChecked' : 'markChecked'))}</label></div>`;
     }
     const legendItem = (l: NonNullable<Board['legend']>[number]) => typeof l === 'string' ? `<span>${esc(l)}</span>` : `<span>${l.key === 'diode' ? '<i class="ag-diode-key"></i>' : ''}${esc(l.text)}</span>`;
     function progress() {
@@ -460,9 +465,9 @@ interface Window {
       <div class="ag-bom-table ag-print-list"></div></div></section>`;
     }
     function connectionRow(c: Connection, selected: boolean, index: number) {
-      const key = connKey(c), done = checked(key), swatch = B().listColor !== false && !color(c).diode ? color(c).swatch || color(c).line : null, paint = swatch && CSS.supports('color', swatch);
+      const key = connKey(c), done = checked(key), paint = swatchOf(c);
       const target = `data-conn="${esc(c.no)}" ` + (index >= 0 ? `data-wire="${index}"` : `data-goto="${esc(c.no)}"`);
-      return `<div class="ag-wire-row ${selected ? 'selected' : ''} ${done ? 'is-done' : ''}"><input type="checkbox" data-check="${esc(key)}" aria-label="${esc(t('connection', {no: c.no}))}" ${done ? 'checked' : ''}><button type="button" ${target} ${selected ? 'aria-current="true"' : ''}><span class="ag-wire-number">${esc(c.no)}</span><span>${esc(label(c, 'a'))}</span><span class="ag-row-arrow">→</span><span>${esc(label(c, 'b'))}</span>${paint ? `<span class="ag-row-color"><i style="--wire:${esc(swatch)}"></i>${esc(c.color)}</span>` : ''}</button></div>`;
+      return `<div class="ag-wire-row ${selected ? 'selected' : ''} ${done ? 'is-done' : ''}"><input type="checkbox" data-check="${esc(key)}" aria-label="${esc(t('connection', {no: c.no}))}" ${done ? 'checked' : ''}><button type="button" ${target} ${selected ? 'aria-current="true"' : ''}><span class="ag-wire-number">${esc(c.no)}</span><span>${esc(label(c, 'a'))}</span><span class="ag-row-arrow">→</span><span>${esc(label(c, 'b'))}</span>${paint ? `<span class="ag-row-color"><i style="--wire:${esc(paint)}"></i>${esc(c.color)}</span>` : ''}</button></div>`;
     }
     const bom: Partial<Bom> = D.bom || {}, items = bom.items || [], textSteps = D.steps?.items || [];
     const filteredParts = () => items.filter(p => `${p.part} ${p.spec ?? ''} ${p.group}`.toLowerCase().includes(state.search.toLowerCase()) && (state.filter === 'All' || checked(bomKey(p)) === (state.filter === 'Done')));
