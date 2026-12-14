@@ -42,8 +42,7 @@
  --ag-diode-body:light-dark(#202d28, #cfd6d1);
  --ag-diode-band:light-dark(#c4cdd0, #4a554e);
 }
-/* the board drawing's paper, the selected terminal and the outline of the selected connection: plain colors, since the drawing is
-   light in both schemes, so wire colors show as they are */
+/* the board drawing's paper, selected terminal and selected outline: plain colors, the drawing is light in both schemes */
 .ag-guide{--ag-board-paper:#fff;--ag-board-terminal:#237b33;--ag-board-terminal-bg:#e1f7df;--ag-board-terminal-ink:#173d23;--ag-board-outline:#198b47}
 .ag-guide{--ag-done-opacity:1;--ag-done-decoration:none;--ag-font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--ag-text-small:11px}
 .ag-guide{container-type:inline-size;padding:12px;background:var(--ag-page);color:var(--ag-ink);font:14px/1.55 var(--ag-font)}
@@ -219,7 +218,7 @@ body.ag-no-scroll{overflow:hidden}
  .ag-guide .ag-board-toolbar select{max-width:140px;padding:7px}
  .ag-guide .ag-connection-detail{gap:12px;flex-wrap:wrap;padding:12px}
  .ag-guide .ag-connection-detail>div{flex:1}
- .ag-guide .ag-connection-detail>.ag-cable,.ag-guide .ag-connection-detail>.ag-wire-color{flex-basis:100%}
+ .ag-guide .ag-connection-detail>:is(.ag-cable,.ag-wire-color){flex-basis:100%}
  .ag-guide .ag-connection-detail strong{font-size:12px}
  .ag-guide .ag-verify{width:100%;margin:0;padding-top:10px;border-top:1px solid var(--ag-divider)}
  .ag-guide .ag-board-legend{padding:8px 10px}
@@ -251,7 +250,7 @@ body.ag-no-scroll{overflow:hidden}
  .ag-guide.ag-expanded .ag-full-board{align-self:stretch;min-height:0}
  .ag-guide .ag-connection-detail{grid-area:detail;flex-wrap:wrap;gap:8px 12px;margin-top:0;padding:10px 12px}
  .ag-guide .ag-connection-detail>div{flex:1 1 120px}
- .ag-guide .ag-connection-detail>.ag-cable,.ag-guide .ag-connection-detail>.ag-wire-color{flex-basis:100%}
+ .ag-guide .ag-connection-detail>:is(.ag-cable,.ag-wire-color){flex-basis:100%}
  .ag-guide .ag-verify{width:100%;margin:0;padding-top:8px;border-top:1px solid var(--ag-divider)}
  .ag-guide .ag-wire-navigation{grid-area:nav;margin:8px 0 0}
  .ag-guide .ag-step-note{grid-area:note;margin:10px 0 6px}
@@ -275,11 +274,10 @@ body.ag-no-scroll{overflow:hidden}
  .ag-guide .ag-print-list .ag-group{break-after:avoid}
  .ag-guide .is-done td,.ag-guide .is-done button,.ag-guide .is-done .ag-step-title,.ag-guide .is-done .ag-step-text{opacity:1}
 }
-/* Dark: the component takes the dark side of its tokens; the board drawing stays on light paper in the colors of the data, so
-   a black wire stays black and a red one red. A host that signals dark sets color-scheme:dark on .ag-guide; without a host
-   signal the browser preference decides. data-ag-scheme on the component or an ancestor picks the side without a plugin: dark
-   forces dark, light opts out (light wins when both are set), auto leaves it to the browser. A light host signal on .ag-guide
-   (the plugins' rules, which are more specific) still wins over dark. */
+/* Dark: the board drawing stays light, so wires keep their physical colors. A host that signals dark sets color-scheme:dark
+   on .ag-guide; without a host signal the browser preference decides. data-ag-scheme on the component or an ancestor picks
+   the side without a plugin: dark forces dark, light opts out (light wins when both are set), auto leaves it to the browser.
+   A light host signal on .ag-guide (the plugins' rules, which are more specific) still wins over dark. */
 @media screen{
  .ag-guide:where([data-ag-scheme=dark],[data-ag-scheme=dark] *):not([data-ag-scheme=light],[data-ag-scheme=light] *){color-scheme:dark}
 }
