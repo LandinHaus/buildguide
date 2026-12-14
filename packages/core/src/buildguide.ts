@@ -360,20 +360,16 @@ interface Window {
     // true when this board's position changed. A foreign fragment such as #intro stays in the hash; scan() scrolls to it,
     // because once a board pair follows it the whole fragment is the anchor name and the browser finds no element
     function readHash() {
-      if (view === 'assembly') {
-        // the assembly's pair: assembly=<step id>; an unknown id shows the first step
-        const mine = pairs().find(p => nameOf(p) === 'assembly'), was = state.step;
-        if (mine !== undefined) state.step = Math.max(asmSteps.findIndex(s => s.id === decode(pairValue(mine))), 0);
-        return state.step !== was;
+      // no pair of this board or assembly (a heading anchor, another tool's hash): it stays where it is
+      const mine = pairs().find(p => nameOf(p) === (board ? boardKey : view)), {step, wire} = state;
+      if (mine === undefined || !board && view !== 'assembly') return false;
+      // the assembly's pair: assembly=<step id>; an unknown id shows the first step
+      if (!board) state.step = Math.max(asmSteps.findIndex(s => s.id === decode(pairValue(mine))), 0);
+      else {
+        const bits = pairValue(mine).split('/').map(decode);
+        const i = steps.findIndex(s => s.id === bits[0]); state.step = Math.max(i, 0);
+        const j = stepAt(state.step).connections.findIndex(c => c.no === bits[1]); state.wire = Math.max(j, 0);
       }
-      if (!board) return false;
-      const mine = pairs().find(p => nameOf(p) === boardKey);
-      // no pair of this board (a heading anchor, another tool's hash): the board stays where it is
-      if (mine === undefined) return false;
-      const bits = pairValue(mine).split('/').map(decode);
-      const {step, wire} = state;
-      const i = steps.findIndex(s => s.id === bits[0]); state.step = Math.max(i, 0);
-      const j = stepAt(state.step).connections.findIndex(c => c.no === bits[1]); state.wire = Math.max(j, 0);
       return state.step !== step || state.wire !== wire;
     }
 
@@ -384,17 +380,18 @@ interface Window {
       for (const name of ['data-action', 'data-step', 'data-conn', 'data-role', 'data-zoom']) if (el.hasAttribute(name)) return `[${name}="${CSS.escape(el.getAttribute(name) as string)}"]`;
       return null;
     }
-    // a board's drawing until the renderer has loaded: dead once replaced, inner once drawn. A drawn board keeps its canvas
+    // a board's canvas and drawing: dead once replaced, inner once the renderer has drawn it. A drawn board keeps its canvas
     // across renders, as the assembly keeps its stage: a tick or another connection updates the paper, so pan and zoom stay
-    type Drawing = BuildGuideDrawing & { dead?: boolean; inner?: BuildGuideDrawing; canvas: HTMLElement };
+    type Drawing = { canvas: HTMLElement; dead?: boolean; inner?: BuildGuideDrawing };
     let drawing: Drawing | null | undefined, stopSizing: (() => void) | undefined;
+    const dropDrawing = () => { if (drawing) { drawing.dead = true; drawing.inner?.destroy(); } drawing = null; };
     function render() {
       const refocus = focusSelector();
       // a connection path loses the focus with the markup around it: the drawing gives it back
       const active = document.activeElement as HTMLElement | null, focusConn = active && root.contains(active) ? active.dataset?.connection : undefined;
       stopSizing?.();
       const kept = drawing?.inner ? drawing : null, [left, top] = kept ? [kept.canvas.scrollLeft, kept.canvas.scrollTop] : [0, 0];
-      if (!kept) { drawing?.destroy(); drawing = null; }
+      if (!kept) dropDrawing();
       root.classList.add('ag-guide');
       if (board) root.style.setProperty('--ag-board-ratio', board.size.join(' / '));
       root.classList.toggle('ag-expanded', state.expanded);
@@ -413,18 +410,17 @@ interface Window {
       bind();
       if (board) {
         void exporter('print');
-        const placeholder = root.querySelector('.ag-board-canvas') as HTMLElement;
+        const canvas = root.querySelector('.ag-board-canvas') as HTMLElement;
         const boardOptions: BuildGuideBoardOptions = {t, key: boardKey as string, name: board.label || title, step: state.step, wire: state.wire, scope: state.scope, zoom: state.zoom, zoomed: value => { state.zoom = value; }, base: new URL('vendor/libavoid/', HERE).href,
           focus: focusConn, done: no => checked(connKey(all().find(c => c.no === no) as Connection)),
           label, pin: pinLabel, select(no) { const i = steps.findIndex(s => s.connections.some(c => c.no === no)); navigate(i, stepAt(i).connections.findIndex(c => c.no === no)); }};
         if (kept) {
           // the new markup's empty canvas gives way to the drawn one; a detached element loses its scroll position
-          placeholder.replaceWith(kept.canvas);
+          canvas.replaceWith(kept.canvas);
           kept.canvas.scrollTo(left, top);
-          kept.update(boardOptions);
+          kept.inner?.update(boardOptions);
         } else {
-          const canvas = placeholder;
-          drawing = {canvas, destroy() { this.dead = true; this.inner?.destroy(); }, zoomBy(d) { return this.inner?.zoomBy(d) ?? state.zoom; }, fit() { this.inner?.fit(); }, highlight(...a) { this.inner?.highlight(...a); }, update(o) { this.inner?.update(o); }}; const rendered = drawing;
+          const rendered: Drawing = {canvas}; drawing = rendered;
           boardRenderer().then(mountBoard => {
             if (rendered.dead) return;
             rendered.inner = mountBoard(canvas, board, boardOptions);
@@ -432,8 +428,8 @@ interface Window {
         }
         root.querySelectorAll<HTMLElement>('[data-wire]').forEach(row => {
           const no = (stepAt(state.step).connections[Number(row.dataset.wire)] as Connection).no;
-          row.onmouseenter = () => drawing?.highlight(no, true);
-          row.onmouseleave = () => drawing?.highlight(no, no === stepAt(state.step).connections[state.wire]?.no);
+          row.onmouseenter = () => drawing?.inner?.highlight(no, true);
+          row.onmouseleave = () => drawing?.inner?.highlight(no, no === stepAt(state.step).connections[state.wire]?.no);
         });
         stopSizing = fitWorkspace();
       }
@@ -479,7 +475,7 @@ interface Window {
     }
     // the color code's swatch, null for a diode, a board with listColor false or a color the browser cannot paint
     function swatchOf(c: Connection) {
-      const swatch = B().listColor !== false && !color(c).diode ? color(c).swatch || color(c).line : null;
+      const code = color(c), swatch = B().listColor !== false && !code.diode ? code.swatch || code.line : null;
       return swatch && CSS.supports('color', swatch) ? swatch : null;
     }
     function connectionSummary(c: Connection) {
@@ -671,9 +667,9 @@ interface Window {
       for (const b of root.querySelectorAll<HTMLElement>('[data-action]')) b.onclick = () => {
         switch (b.dataset.action) {
           case 'fullscreen': toggleScreen(); break;
-          case 'zoom-in': state.zoom = drawing?.zoomBy(.25) ?? state.zoom; break;
-          case 'zoom-out': state.zoom = drawing?.zoomBy(-.25) ?? state.zoom; break;
-          case 'zoom-fit': state.zoom = 1; drawing?.fit(); break;
+          case 'zoom-in': state.zoom = drawing?.inner?.zoomBy(.25) ?? state.zoom; break;
+          case 'zoom-out': state.zoom = drawing?.inner?.zoomBy(-.25) ?? state.zoom; break;
+          case 'zoom-fit': state.zoom = 1; drawing?.inner?.fit(); break;
           case 'next-wire': moveWire(1); break;
           case 'prev-wire': moveWire(-1); break;
           case 'export': void exporter('csv'); break;
@@ -692,7 +688,7 @@ interface Window {
     const destroy = () => {
       if (mounted.get(root) !== destroy) return;
       for (const stop of cleanups) stop();
-      stopSizing?.(); drawing?.destroy(); drawing = null; playing = false; stage?.destroy();
+      stopSizing?.(); dropDrawing(); playing = false; stage?.destroy();
       if (state.expanded) { document.body.classList.remove('ag-no-scroll'); if (document.fullscreenElement === root) document.exitFullscreen().catch(ignore); }
       root.replaceChildren(); root.classList.remove('ag-guide', 'ag-expanded'); root.removeAttribute('data-complete'); root.style.removeProperty('--ag-board-ratio');
       mounted.delete(root);
