@@ -140,6 +140,11 @@
     "views": [
       { "title": "Front", "azimuth": -60, "elevation": 30 },
       { "title": "Top", "azimuth": -90, "elevation": 89 }
+    ],
+    "section": "y",
+    "downloads": [
+      { "title": "Valve block (STL)", "file": "models/block.stl" },
+      { "title": "Lid (STL)", "file": "models/lid.stl" }
     ]
   }
 }

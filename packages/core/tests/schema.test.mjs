@@ -32,6 +32,8 @@ test('schemaProblems names each problem by its path, one line each', () => {
   guide.assembly.models.x = '../plate.stl';
   guide.assembly.parts[0].color = 'red';
   guide.assembly.views = [{ title: 'v', azimuth: 0, elevation: 100, zoom: 0 }];
+  guide.assembly.section = 'w';
+  guide.assembly.downloads[0].file = '../cad/housing.step';
   assert.deepEqual(schemaProblems(guide), [
     'storage: empty',
     'bom.items.0.qty: needs integer or string',
@@ -46,6 +48,8 @@ test('schemaProblems names each problem by its path, one line each', () => {
     'assembly.parts.0.color: is not a color written #rrggbb',
     'assembly.views.0.elevation: 100, needs at most 90',
     'assembly.views.0.zoom: 0, needs more than 0',
+    'assembly.section: "w" is not "x" or "y" or "z"',
+    'assembly.downloads.0.file: is not a relative file path below the data folder',
   ]);
   assert.deepEqual(schemaProblems([]), ['guide: needs object']);
   // data built in code: ajv and schemaProblems refuse NaN and Infinity as numbers
@@ -127,6 +131,19 @@ test('the schema keeps an assembly model below the data folder, also against a p
     guide.assembly.models.x = path;
     assert.equal(validate(guide), false, path);
     assert.deepEqual(validate.errors.map(e => e.instancePath), ['/assembly/models/x'], path);
+  }
+});
+
+test('the schema keeps an assembly download below the data folder and wants an extension', () => {
+  const guide = read('../example/guide.json'), [first] = guide.assembly.downloads;
+  for (const file of ['cad/housing.step', 'housing.3MF', 'cad/top plate.stp']) {
+    first.file = file;
+    assert.equal(validate(guide), true, file);
+  }
+  for (const file of ['../housing.step', 'cad/%2e%2e/housing.step', '/housing.step', 'https://example.org/housing.step', 'cad/housing', ' ../housing.step', 'cad/.\t./housing.step']) {
+    first.file = file;
+    assert.equal(validate(guide), false, file);
+    assert.deepEqual(validate.errors.map(e => e.instancePath), ['/assembly/downloads/0/file'], file);
   }
 });
 

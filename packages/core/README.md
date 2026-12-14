@@ -32,8 +32,8 @@ Docs: https://landinhaus.github.io/buildguide/
 
    | Attribute | Meaning | Default |
    |---|---|---|
-   | `data-buildguide` | `bom`, `steps`, `board`, or `guide` (the BOM, the steps and all boards behind tabs) | required |
-   | `data-board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys to show, in that order | required for `board`, all for `guide` |
+   | `data-buildguide` | `bom`, `steps`, `board`, `assembly`, or `guide` (the BOM, the steps, all boards and the assembly behind tabs) | required |
+   | `data-board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps`, `assembly` and board keys to show, in that order | required for `board`, all for `guide` |
    | `data-src` | URL of the guide data. Components with the same URL share one request | the JSON in an element with the id `guide-data` |
    | `data-assets` | folder of BOM images, relative to the page | `assets/` (or the `data-assets` of `#guide-data`) |
 

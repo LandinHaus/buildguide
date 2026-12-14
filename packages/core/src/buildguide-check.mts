@@ -99,7 +99,7 @@ export const STRING_KEYS = [
   'selectedConnection', 'allConnections', 'from', 'to', 'cable', 'ringEnd', 'plainEnd', 'markChecked', 'isChecked', 'loading', 'previous',
   'nextStep', 'nextConnection', 'lastConnection', 'inStep', 'allOf', 'connection', 'boardLabel', 'connectionLabel', 'ringAt', 'checkedLabel',
   'noRenderer', 'noRouter', 'number', 'color', 'size', 'yes', 'no', 'byStep', 'stepOf', 'playStep', 'playAll', 'stop', 'views',
-  'fasteners', 'loadingView', 'noViewer', 'viewerLabel', 'guide', 'tabsFailed', 'unknown', 'unavailable', 'noScript',
+  'fasteners', 'loadingView', 'noViewer', 'viewerLabel', 'section', 'downloads', 'assemblyTitle', 'guide', 'tabsFailed', 'unknown', 'unavailable', 'noScript',
 ] as const;
 export type Strings = Record<(typeof STRING_KEYS)[number], string>;
 const LEVELS = ['note', 'caution', 'warning'] as const;
@@ -250,8 +250,13 @@ const assemblyView = obj({
   elevation: t('number', { minimum: -90, maximum: 90, description: 'degrees above the XY plane' }),
   zoom: opt(t('number', { exclusiveMinimum: 0, description: 'larger is closer; default: 1, the whole assembly in view' })),
 });
-// a model path stays below the data file's folder: no .. segment, also not percent-encoded, no leading space and no control character
-const MODEL = String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.[sS][tT][lL]$`;
+// a model or download path stays below the data file's folder: no .. segment, also not percent-encoded, no leading space and no control character
+const below = (extension: string) => String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.` + `${extension}$`;
+const MODEL = below('[sS][tT][lL]'), FILE = below('[0-9A-Za-z]+');
+const download = obj({
+  title: t('string', { minLength: 1, description: 'the link text, such as Housing (STEP)' }),
+  file: matching(FILE, 'a relative file path below the data folder', { description: 'relative to the data file, below its folder, with an extension, such as cad/housing.step' }),
+});
 const assembly = obj({
   note: opt(string),
   models: record(matching(MODEL, 'a relative .stl path below the data folder'), { description: 'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character' }),
@@ -259,6 +264,8 @@ const assembly = obj({
   fasteners: opt(arr(fastener, { description: 'screws, nuts and the like: they move in the step of their host part, after it, along their own Z axis' })),
   steps: arr(assemblyStep),
   views: opt(arr(assemblyView, { description: 'camera presets; the first is the view at the start' })),
+  section: opt(oneOfValues(['x', 'y', 'z'], { description: 'axis of the section cut: a slider moves a plane along it and hides what lies beyond; without it there is no slider' })),
+  downloads: opt(arr(download, { description: 'CAD files to download, such as STEP or 3MF, linked below the step list' })),
 }, { description: 'the 3D assembly: parts move into place step by step, then their fasteners along their axes. Millimeters, Z up' });
 
 const guide = obj({
@@ -420,9 +427,9 @@ function isRigid(m: number[]): boolean {
 }
 // the problem of a placement matrix, or '' when it is one
 const badMatrix = (m: unknown): string => !isMatrix(m) ? 'needs 16 numbers' : isRigid(m as number[]) ? '' : 'is not a rotation and a translation (no scale, shear or mirror)';
-// a model path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
+// a model or download path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
 // no leading space and no control character, since URL strips leading spaces and C0 characters and removes tab, CR and LF anywhere (' ../x.stl' resolves to ../x.stl)
-const badModel = (path: unknown): boolean => typeof path !== 'string' || path.startsWith(' ') || [...path].some((c) => c < ' ') || !/^[^/\\?#:][^\\?#:]*\.stl$/i.test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
+const badPath = (path: unknown, extension = /\.stl$/i): boolean => typeof path !== 'string' || path.startsWith(' ') || [...path].some((c) => c < ' ') || !/^[^/\\?#:][^\\?#:]*$/.test(path) || !extension.test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
 
 function checkAssembly(a: Assembly): string[] {
   const found: string[] = [];
@@ -434,7 +441,8 @@ function checkAssembly(a: Assembly): string[] {
     if (!s.title) found.push(`assembly.${s.id}: title missing`);
     if (badLevel(s.note)) found.push(`assembly.${s.id}: note level ${s.note.level} unknown`);
   }
-  for (const [key, path] of Object.entries(models)) if (badModel(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
+  for (const [key, path] of Object.entries(models)) if (badPath(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
+  for (const [i, d] of (a.downloads || []).entries()) if (badPath(d.file, /\.[0-9a-z]+$/i)) found.push(`assembly: download ${i + 1} is not a relative file path`);
   for (const p of parts) {
     if (!has(models, p.model)) found.push(`assembly.${p.id}: no model ${p.model}`);
     if (!stepIds.includes(p.step)) found.push(`assembly.${p.id}: no step ${p.step}`);

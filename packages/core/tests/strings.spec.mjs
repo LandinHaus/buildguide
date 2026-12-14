@@ -61,7 +61,7 @@ test('a guide in a German element takes the shipped German texts and shows and s
   const of = view => page.locator(`[data-buildguide="${view}"]`), bom = of('bom'), steps = of('steps'), wiring = page.locator('[data-buildguide=board][data-board=wiring]');
   // both boards, and the wiring board again in the tab the hash opens
   await expect(page.locator('.ag-board-canvas[data-ready=true]')).toHaveCount(3);
-  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByRole('tab')).toHaveCount(5);
   texts.push(...await shown(page));
   // the states with texts of their own: full screen, the enlarged image, an empty search, every step ticked, a reset with its undo, a refused import
   await wiring.locator('[data-action=fullscreen]').click();
@@ -124,7 +124,7 @@ test('the nearest lang attribute picks the language (de-CH is German, en and any
     window.BuildGuide.mount(document.getElementById('page'), D, { lang: 'en' });
   }, D);
   // the panel of a guide follows the guide's language
-  await expect(page.locator('#option').getByRole('tab').first()).toHaveText(DE.bom);
+  await expect(page.locator('#option').getByRole('tab').first().locator('span:first-child')).toHaveText(DE.bom);
   await expect(print('option')).toHaveText(DE.print);
   await expect(page.locator('#option')).toHaveAttribute('lang', 'de');
   await expect(page.locator('#page')).toHaveAttribute('lang', 'en');
@@ -178,7 +178,7 @@ test('strings of the mount options, the guide and a board replace the English te
   await expect(tubing.locator('.ag-connection-detail small').first()).toHaveText('From (guide)');
   await expect(wiring.locator('[data-action=zoom-fit]')).toHaveText('Fit (mount)');
   // the combined guide passes the mount options' strings on to the component in its panel
-  await expect(guide.getByRole('tab').first()).toHaveText('Parts (mount)');
+  await expect(guide.getByRole('tab').first().locator('span:first-child')).toHaveText('Parts (mount)');
   await expect(guide.locator('[role=tabpanel] [data-action=print]')).toHaveText('Print (guide)');
   expect(await page.evaluate(() => window.injected)).toBeUndefined();
 });

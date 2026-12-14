@@ -9,7 +9,7 @@ The surface a site may style or test against. Anything not listed here can chang
 | Name | Meaning |
 |---|---|
 | `data-buildguide` | on the element to fill: `bom`, `steps`, `board`, `assembly` or `guide` |
-| `data-board` | the board key, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys (so no key with a space) to show as tabs, in that order, empty for the BOM, the steps and every board |
+| `data-board` | the board key, for `board`; for `guide` a space separated list of `bom`, `steps`, `assembly` and board keys (so no key with a space) to show as tabs, in that order, empty for the BOM, the steps, every board and the assembly |
 | `data-src` | URL of the guide data; components with the same URL share one request |
 | `data-assets` | folder of BOM images, relative to the page |
 | `data-models` | for `assembly`: the URL that the paths in `assembly.models` are relative to, relative to the page; without it the `data-src` URL, then the `data-models` of `#guide-data`, then the page |
@@ -22,12 +22,12 @@ The surface a site may style or test against. Anything not listed here can chang
 |---|---|
 | `.ag-guide` | the root of a mounted component |
 | `.ag-*` | the component classes inside it |
-| `.ag-tabbed`, `.ag-tabs`, `role=tab`, `role=tabpanel` | the root of a `guide` component (it carries `.ag-guide` too), its tab list, its tabs and its one panel; the panel is a mounted BOM, steps or board component, see [Tabs](#tabs) |
+| `.ag-tabbed`, `.ag-tabs`, `role=tab`, `.ag-tab-count`, `role=tabpanel` | the root of a `guide` component (it carries `.ag-guide` too), its tab list, its tabs, the `<done>/<total>` ticks in each tab after its title, and its one panel, named by the title alone; the panel is a mounted BOM, steps, board or assembly component, see [Tabs](#tabs) |
 | `data-step`, `data-wire`, `data-conn`, `data-connection` | step buttons, connection rows and board connections, see [Ticked connections](#ticked-connections) |
 | `data-zoom`, `.ag-zoom`, `.ag-zoom-dialog` | the button around a BOM image and the modal `<dialog>` it opens in the body, see [Image zoom](#image-zoom) |
 | `.ag-print-list` | on a board: the table of every connection grouped by step (`.ag-group` rows hold the step titles), hidden on screen and shown in print instead of `.ag-wire-list` |
-| `data-role` | `scope`, `search`, `filter`, `import-file`, see [BOM filter](#bom-filter); on an assembly `asm-<n>` for the title button of step `<n>` (from 0) in the step list and `asm-view-<n>` for the button of entry `<n>` of `views` (shown when there are two or more) |
-| `.ag-assembly`, `.ag-asm-work`, `.ag-asm-canvas`, `.ag-asm-side`, `.ag-asm-count`, `.ag-asm-controls`, `.ag-asm-go` | an assembly: its section, the row of the 3D view and the side panel, the box of the view, the side panel, its `Step <n> of <m>` status line, its button rows and the title buttons of the step list, see [Assembly](#assembly) |
+| `data-role` | `scope`, `search`, `filter`, `import-file`, see [BOM filter](#bom-filter); on an assembly `asm-<n>` for the title button of step `<n>` (from 0) in the step list, `asm-view-<n>` for the button of entry `<n>` of `views` (shown when there are two or more) and `section` for the range input of the section cut (shown with `assembly.section`) |
+| `.ag-assembly`, `.ag-asm-work`, `.ag-asm-canvas`, `.ag-asm-side`, `.ag-asm-count`, `.ag-asm-controls`, `.ag-asm-go`, `.ag-asm-cut`, `.ag-asm-downloads` | an assembly: its section, the row of the 3D view and the side panel, the box of the view, the side panel, its `Step <n> of <m>` status line, its button rows, the title buttons of the step list, the label of the section slider and the line of download links, see [Assembly](#assembly) |
 | `data-level` | on a step note (`.ag-step-note`): `note`, `caution` or `warning` for a note given as `{level, text}`, empty for a plain string note; the level word is a `<strong>` in the note's text, see [Note levels](theming.mdx#note-levels) |
 | `data-complete` | set by the component on its `.ag-guide` root while every item of the BOM, the steps or a board is ticked, see [Completion](#completion) |
 
@@ -39,8 +39,11 @@ The tabs of a `guide` component load `buildguide-tabs.js` from the folder of `bu
 
 An assembly loads `buildguide-assembly.js` and three.js (`vendor/three/`) from the folder of `buildguide.js` when it mounts, then the models of `assembly.models`. Until they are in, `.ag-asm-canvas` says `Loading 3D view…`; once the view is drawn it carries `data-ready="true"` and holds a `<canvas>` named `3D view, step <n>: <title>. Arrow keys turn, + and - zoom, Home resets the view.` When a file fails it says `3D view unavailable. Use the step list below.` and carries `data-ready="error"`; the steps, ticks and buttons work without the view.
 
-- Dragging or the arrow keys turn the view, Ctrl or Cmd with the wheel (and a trackpad pinch) or `+` and `-` zoom, `Home` goes back to the first entry of `views`. A plain wheel scrolls the page.
+- Dragging with one pointer or the arrow keys turn the view; a pinch with two fingers, Ctrl or Cmd with the wheel (and a trackpad pinch) or `+` and `-` zoom; `Home` goes back to the first entry of `views`. A plain wheel scrolls the page, and so does a vertical swipe on a touch screen.
 - The step list's current step carries `aria-current="step"`. The Play all steps button reads `Stop` while it runs.
+- With `assembly.section`, a `Section cut` slider moves a plane across the finished assembly along that axis and hides what lies on the plane's positive side: 100 cuts nothing, 50 hides the half with the larger coordinates. A tick or a step change keeps its position.
+- With `assembly.downloads`, a `CAD files:` line below the step list links each file, relative to the data like the models, with the `download` attribute.
+- The view keeps its drawing buffer, so printing shows the canvas as drawn; print hides the step buttons and the slider.
 
 #### Ticked connections
 
@@ -99,8 +102,8 @@ The [`--ag-*` tokens](theming.mdx#tokens) are stable too.
 | Name | Format |
 |---|---|
 | Hash pair | `<board key>=<step>/<no>`, one per board, joined with `&`: `#wiring=B/4&tubing=3`. `<step>` and `<no>` are percent-encoded; the number is left out for a step with one connection. A fragment without `=` is an anchor and leaves every board where it is. |
-| Assembly pair | `assembly=<step>`, `<step>` percent-encoded, is reserved for the step of an assembly: no component writes or reads it yet, and the check rejects a board key `assembly` so that no board pair takes it. |
-| Tab pair | `guide=<key>`, for the shown tab of a `guide` component, `bom` for the BOM and `steps` for the steps: `#guide=wiring&wiring=B/4`. It sits next to the board pairs. |
+| Assembly pair | `assembly=<step>`, the id of the assembly's shown step, percent-encoded: `#assembly=lid`. A step picked by the reader writes it, Play all steps writes the step it ends on; an unknown id shows the first step. The check rejects a board key `assembly` so that no board pair takes it, so a page holds one assembly. |
+| Tab pair | `guide=<key>`, for the shown tab of a `guide` component, `bom` for the BOM, `steps` for the steps and `assembly` for the assembly: `#guide=wiring&wiring=B/4`. It sits next to the board and assembly pairs. |
 | Tick key | `<prefix>-<no>:<a>:<b>` for a connection, `bom-<id>:<part>` for a BOM item, `step-<id>` for a text step, `asm-<id>` for an assembly step |
 | Storage key | the `storage` of the guide data: one `localStorage` key holding an object of `true` and `false` values. `localStorage` is per origin, so give each guide on an origin its own key, see [`storage`](data-format.mdx#what-the-keys-do) |
 
@@ -110,13 +113,13 @@ A board changes the hash with `history.pushState`, so it fires no `hashchange` a
 
 ### Tabs and the hash
 
-A `guide` component mounts the shown tab only: a board is drawn when its tab is shown, never in a hidden box, and a tab that is left releases its drawing, search text and filter. Ticks and each board's position (its hash pair) stay.
+A `guide` component mounts the shown tab only: a board or the assembly is drawn when its tab is shown, never in a hidden box, and a tab that is left releases its drawing, search text and filter. Ticks and the position of each board and of the assembly (their hash pairs) stay. Each tab shows the ticks of its component as `<done>/<total>`; the counts follow a tick in the panel, an import, reset or undo, and a change in another browser tab.
 
 When the hash is read (on load, `hashchange`, `popstate`), the first rule that applies picks the tab:
 
 1. The tab pair names the tab.
-2. A board pair that changed (on load: the first) opens its board's tab.
-3. An anchor or a pair of the shown board leaves the tab as it is.
+2. A board or assembly pair that changed (on load: the first) opens its tab.
+3. An anchor or a pair of the shown board or assembly leaves the tab as it is.
 4. A hash with none of these shows the first tab.
 
 Printing prints the shown component, without the tabs. A board whose key is `guide` or `bom`, or `steps` in a guide with steps, is not usable in a `guide` component.

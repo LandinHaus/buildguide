@@ -324,6 +324,38 @@
             "additionalProperties": false
           },
           "description": "camera presets; the first is the view at the start"
+        },
+        "section": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ],
+          "description": "axis of the section cut: a slider moves a plane along it and hides what lies beyond; without it there is no slider"
+        },
+        "downloads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "file"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "the link text, such as Housing (STEP)"
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^(?!(.*/)?(\\.|%2[eE]){2}/)[^/\\\\?#:\\x00-\\x20][^\\\\?#:\\x00-\\x1f]*\\.[0-9A-Za-z]+$",
+                "description": "relative to the data file, below its folder, with an extension, such as cad/housing.step"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "CAD files to download, such as STEP or 3MF, linked below the step list"
         }
       },
       "additionalProperties": false
@@ -503,6 +535,9 @@
           "loadingView",
           "noViewer",
           "viewerLabel",
+          "section",
+          "downloads",
+          "assemblyTitle",
           "guide",
           "tabsFailed",
           "unknown",

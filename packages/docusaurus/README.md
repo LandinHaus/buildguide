@@ -50,8 +50,8 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
 
    | Prop | Meaning |
    |---|---|
-   | `view` | `bom`, `steps`, `board`, `assembly` (the 3D assembly), or `guide` (the BOM, the steps and all boards behind tabs) |
-   | `board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps` and board keys to show, in that order |
+   | `view` | `bom`, `steps`, `board`, `assembly` (the 3D assembly), or `guide` (the BOM, the steps, all boards and the assembly behind tabs) |
+   | `board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps`, `assembly` and board keys to show, in that order |
    | `guide` | an id from `guides`; without it the component shows the guide of `data` |
 
    One site can hold several guides: `<BuildGuide guide="second" view="board" board="wiring" />`. A page can use several guides.
@@ -71,7 +71,7 @@ A wrong prop does not stop the build. The page shows it:
 
 ## What a page loads
 
-The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. The models of an assembly go below the folder of the published data as they sit below the data file, those of a named guide below `guides/<id>/`; a build where two different files would land on one path fails with both data files named. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
+The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (without whitespace) and each named guide to `<baseUrl>assets/buildguide/guides/<id>.json`. The models and downloads of an assembly go below the folder of the published data as they sit below the data file, those of a named guide below `guides/<id>/`; a build where two different files would land on one path fails with both data files named. No page holds any data: a page with a component makes one extra request for each file it uses, shared by its components.
 
 ## Texts and theme
 
