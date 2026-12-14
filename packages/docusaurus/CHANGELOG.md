@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.1.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v3.0.0...docusaurus-v3.1.0) (2026-12-14)
+
+
+### Features
+
+* **core:** fix BOM text-selection clicks, ship coarse-pointer targets, version progress JSON and add ESM exports plus asset checks ([#74](https://github.com/LandinHaus/buildguide/issues/74)) ([4e1eba1](https://github.com/LandinHaus/buildguide/commit/4e1eba12a44dc31b2636935dc714b1f4768eef6e))
+* **core:** include the 3D assembly tab in view="guide" with hash sync, section cut, pinch zoom and print buffer ([#72](https://github.com/LandinHaus/buildguide/issues/72)) ([349d35a](https://github.com/LandinHaus/buildguide/commit/349d35a6d9435fd9be7502a9c689874d90f02f05))
+
+
+### Bug fixes
+
+* **core:** preserve physical wire colors in dark mode and render wire color swatch and label on mobile and fullscreen ([#67](https://github.com/LandinHaus/buildguide/issues/67)) ([7409a93](https://github.com/LandinHaus/buildguide/commit/7409a93839e150aa937c6382ac1ece037b931ffa))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @landinhaus/buildguide bumped from 0.4.0 to 0.4.1
+
 ## [3.0.0](https://github.com/LandinHaus/buildguide/compare/docusaurus-v2.0.0...docusaurus-v3.0.0) (2026-12-09)
 
 
