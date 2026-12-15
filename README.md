@@ -6,7 +6,7 @@
 [![CI](https://github.com/LandinHaus/buildguide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LandinHaus/buildguide/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/LandinHaus/buildguide/badge)](https://scorecard.dev/viewer/?uri=github.com/LandinHaus/buildguide)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Release: core](https://img.shields.io/github/v/release/LandinHaus/buildguide?filter=core-v*)](https://github.com/LandinHaus/buildguide/releases)
+[![Release](https://img.shields.io/github/v/release/LandinHaus/buildguide)](https://github.com/LandinHaus/buildguide/releases)
 
 A parts checklist plus wiring and tubing diagrams for your build documentation, from one data file. Readers tick off each part and connection as they build, and the ticks stay in their browser.
 
