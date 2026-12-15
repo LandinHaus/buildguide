@@ -9,7 +9,7 @@ Docs: https://landinhaus.github.io/buildguide/
 ## Use
 
 <!-- --8<-- [start:release] -->
-1. Install. For BOM and text steps alone, download `buildguide-<version>.tar.gz` and `SHA256SUMS` from a `core-v*` [release](https://github.com/LandinHaus/buildguide/releases), check the archive and unpack it into the site's assets:
+1. Install. For BOM and text steps alone, download `buildguide-<version>.tar.gz` and `SHA256SUMS` from a [release](https://github.com/LandinHaus/buildguide/releases), check the archive and unpack it into the site's assets:
 
    ```sh
    sha256sum -c SHA256SUMS

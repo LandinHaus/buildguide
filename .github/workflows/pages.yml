@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      # the latest release of the repository (three components are released together, three tags on one commit)
+      # the latest release of the repository
       - id: latest
         env:
           GH_TOKEN: ${{ github.token }}
