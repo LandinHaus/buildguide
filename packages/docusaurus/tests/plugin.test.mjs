@@ -186,8 +186,10 @@ test('guides: a model of the data that lands on a named guide\'s model fails the
   assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths` });
 });
 
-test('without guides the build writes core, its resolved vendor packages, the schema and guide.json only', () => {
-  const { plugins } = site(example).configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
+test('without guides the build writes core, its resolved vendor packages, the schema and guide.json only', async () => {
+  const plugin = site(bom);
+  await plugin.loadContent();
+  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
   const tos = plugins[0].patterns.map((p) => p.to);
   assert.deepEqual(tos, [
     'assets/buildguide',

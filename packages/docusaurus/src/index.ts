@@ -10,6 +10,7 @@ import type CopyPlugin from 'copy-webpack-plugin';
 type Guide = import('@landinhaus/buildguide').Guide;
 type Assembly = NonNullable<Guide['assembly']>;
 type Check = typeof import('@landinhaus/buildguide');
+type VendorFile = import('@landinhaus/buildguide').VendorFile;
 /** The plugin options: `data` is the guide of the site, `guides` more guides by id, `assets` the folder of BOM images below baseUrl. */
 interface Options { data: string; guides?: Record<string, string>; assets?: string }
 
@@ -33,6 +34,7 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
   const core = `${context.baseUrl}assets/buildguide/`;
   let guide: Guide | undefined; // the validated data, written to guide.json by the copy below
   const guides: Record<string, Guide> = {}; // the validated data of each named guide, written to guides/<id>.json
+  let vendor: VendorFile[] = []; // resolved third-party browser files from @landinhaus/buildguide's pinned dependencies
   // the folder of BOM images below baseUrl, as a URL path with one trailing slash
   const raw = options.assets ?? 'assets/';
   let from = 0, to = raw.length;
@@ -47,7 +49,8 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
     getPathsToWatch: () => [data, ...named.map((g) => g.path)],
     async loadContent() {
       const validate = new Ajv({ allErrors: true, allowUnionTypes: true }).compile<Guide>(JSON.parse(readFileSync(SCHEMA, 'utf8')));
-      const { check, versionProblem } = (await import(pathToFileURL(path.join(LIB, 'buildguide-check.mjs')).href)) as Check;
+      const { check, vendorFiles, versionProblem } = (await import(pathToFileURL(path.join(LIB, 'buildguide-check.mjs')).href)) as Check;
+      vendor = vendorFiles();
       const load = (file: string, name: string) => {
         let loaded: unknown;
         try { loaded = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { throw new Error(`${name}: ${(error as Error).message}`); }
@@ -108,11 +111,10 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
       }
       // minimized: core's scripts and third-party packages ship unmodified; the declarations and the check's source map are for Node, not the page.
       // context: webpack matches the ignore patterns from it (by default the build's working directory, which need not hold core); rspack matches them against absolute paths
-      const { vendorFiles } = require(path.join(LIB, 'buildguide-check.mjs')) as Check;
       return {
         plugins: [new Copy({ patterns: [
           { from: LIB, context: LIB, to: 'assets/buildguide', info: { minimized: true }, globOptions: { ignore: ['**/*.d.ts', '**/*.d.mts', '**/*.map'] } },
-          ...vendorFiles().map(({ path: to, file: from }) => ({ from, to: `assets/buildguide/${to}`, toType: 'file' as const, info: { minimized: true } })),
+          ...vendor.map(({ path: to, file: from }) => ({ from, to: `assets/buildguide/${to}`, toType: 'file' as const, info: { minimized: true } })),
           { from: SCHEMA, to: 'assets/buildguide/buildguide.schema.json', info: { minimized: true } },
           // `from` makes the build watch the data file; the content is the validated data without its whitespace
           { from: data, to: 'assets/buildguide/guide.json', transform: () => JSON.stringify(guide) },
