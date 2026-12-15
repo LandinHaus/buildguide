@@ -26,8 +26,8 @@ test('guide.json is the validated data, minified, written next to core', async (
   const plugin = site(example);
   const guide = await plugin.loadContent();
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const [, , data] = plugins[0].patterns;
-  assert.equal(data.to, 'assets/buildguide/guide.json');
+  const data = plugins[0].patterns.find((p) => p.to === 'assets/buildguide/guide.json');
+  assert.ok(data);
   assert.equal(data.from, example);
   assert.equal(data.transform(), JSON.stringify(guide));
   assert.deepEqual(plugin.configureWebpack({}, true, {}), {});
@@ -127,8 +127,9 @@ test('guides: every guide is loaded, watched and written to guides/<id>.json, mi
   assert.deepEqual(guide, JSON.parse(readFileSync(example, 'utf8')));
   assert.deepEqual(plugin.getPathsToWatch(), [example, minimal, bom]);
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const [, , data, ...rest] = plugins[0].patterns, guides = rest.filter((p) => p.to.endsWith('.json'));
-  assert.equal(data.to, 'assets/buildguide/guide.json');
+  const data = plugins[0].patterns.find((p) => p.to === 'assets/buildguide/guide.json');
+  const guides = plugins[0].patterns.filter((p) => p.to.startsWith('assets/buildguide/guides/') && p.to.endsWith('.json'));
+  assert.ok(data);
   assert.deepEqual(guides.map((g) => [g.from, g.to]), [[minimal, 'assets/buildguide/guides/minimal.json'], [bom, 'assets/buildguide/guides/other_2.json']]);
   assert.equal(guides[0].transform(), JSON.stringify(JSON.parse(readFileSync(minimal, 'utf8'))));
 });
@@ -185,10 +186,24 @@ test('guides: a model of the data that lands on a named guide\'s model fails the
   assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths` });
 });
 
-test('without guides the build writes core, the schema and guide.json only', () => {
-  const { plugins } = site(example).configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  assert.equal(plugins[0].patterns.length, 3);
-  assert.equal(plugins[0].patterns[1].to, 'assets/buildguide/buildguide.schema.json');
+test('without guides the build writes core, its resolved vendor packages, the schema and guide.json only', async () => {
+  const plugin = site(bom);
+  await plugin.loadContent();
+  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
+  const tos = plugins[0].patterns.map((p) => p.to);
+  assert.deepEqual(tos, [
+    'assets/buildguide',
+    'assets/buildguide/vendor/joint/joint.min.js',
+    'assets/buildguide/vendor/joint/LICENSE',
+    'assets/buildguide/vendor/libavoid/index.js',
+    'assets/buildguide/vendor/libavoid/libavoid.wasm',
+    'assets/buildguide/vendor/libavoid/LICENSE',
+    'assets/buildguide/vendor/three/three.module.js',
+    'assets/buildguide/vendor/three/three.core.js',
+    'assets/buildguide/vendor/three/LICENSE',
+    'assets/buildguide/buildguide.schema.json',
+    'assets/buildguide/guide.json',
+  ]);
 });
 
 test('guides: a problem in a named guide stops the build and names its file', async () => {

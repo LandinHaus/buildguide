@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { vendorFiles } from '../lib/buildguide-check.mjs';
 
-// gzip budgets in bytes of the shipped files (lib/: the emitted scripts without their comments, the stylesheet, the third-party files);
+// gzip budgets in bytes of the shipped files (lib/: the emitted scripts without their comments, the stylesheet, and the resolved third-party files);
 // raise one only on purpose
 const BUDGET = {
   'buildguide.js': 13300, // the filtered count on Export CSV, the reset confirmation and the text selection check on BOM rows: 13124 emitted at the time (12856 before); scan, pushState navigation, the loader of buildguide-<name>.js, text steps, zoom and full screen, the English string table, the pick of a shipped language, the assembly's hash pair, section slider and downloads: 12856 emitted at the time
@@ -23,15 +24,19 @@ const BUDGET = {
 };
 const byName = (a, b) => a.localeCompare(b);
 const SRC = new URL('../lib/', import.meta.url);
-// the shipped files: the own files (buildguide.js, buildguide.css, buildguide-<name>.js) and everything under vendor/ except licenses and notes;
+// the fetched files: the own files in lib/ (buildguide.js, buildguide.css, buildguide-<name>.js) and the browser files resolved from pinned packages;
 // the declarations (.d.ts) and the check CLI are not loaded by a page
-const shipped = readdirSync(SRC, { recursive: true }).filter(f => /^(buildguide(-[a-z]+)?\.(js|css)|vendor\/.+)$/.test(f) && !/(^|\/)(LICENSE|README\.txt)$/.test(f) && /\.\w+$/.test(f)).sort(byName);
+const files = new Map([
+  ...readdirSync(SRC, { recursive: true }).filter(f => /^buildguide(-[a-z]+)?\.(js|css)$/.test(f)).map(f => [f, new URL(f, SRC)]),
+  ...vendorFiles().filter(v => v.fetched).map(v => [v.path, v.file]),
+]);
+const shipped = [...files.keys()].sort(byName);
 
 test('every shipped file has a budget', () => assert.deepEqual(shipped, Object.keys(BUDGET).sort(byName)));
 
 for (const [file, max] of Object.entries(BUDGET)) {
   test(`${file} stays within ${max} bytes gzipped`, () => {
-    const size = gzipSync(readFileSync(new URL(file, SRC))).length;
+    const size = gzipSync(readFileSync(files.get(file))).length;
     assert.ok(size <= max, `${file}: ${size} bytes gzipped, budget ${max}`);
   });
 }

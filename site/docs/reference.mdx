@@ -218,7 +218,7 @@ A reference with a scheme, such as an `https:` image, or a root path is not chec
 
 The npm package ships TypeScript declarations next to the scripts:
 
-- `buildguide-check.d.mts` types the package's ES module, `import { check, schemaProblems } from '@landinhaus/buildguide'` (also `@landinhaus/buildguide/lib/buildguide-check.mjs`). It types `check(data)`, `schemaProblems(data)`, the `schema` object and the guide data (`Guide`, `Board`, `Connection` and the rest).
+- `buildguide-check.d.mts` types the package's ES module, `import { check, schemaProblems, vendorFiles } from '@landinhaus/buildguide'` (also `@landinhaus/buildguide/lib/buildguide-check.mjs`). It types `check(data)`, `schemaProblems(data)`, `assetProblems(data, file, assets)`, `vendorFiles()` (`VendorFile`: `path`, `file`, `fetched`), the `schema` object and the guide data (`Guide`, `Board`, `Connection` and the rest).
 - `buildguide.d.ts` declares `window.BuildGuide`, the mount options and the `buildguide-progress` event on `document` as globals.
 
 ## Plugins

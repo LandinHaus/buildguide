@@ -12,7 +12,7 @@ Set the page up once, then take the data and the markup from a section below. Sa
 <Tabs groupId="host">
 <TabItem value="html" label="Plain HTML">
 
-Unpack the core files into `assets/` ([Plain HTML](core.mdx)) and replace `<version>` with the core version. The script fetches `guide.json`, so open the page through a web server, for example `python3 -m http.server`.
+Place the core files under `assets/` ([Plain HTML](core.mdx); boards and 3D assemblies also need the sibling `vendor/` files from `@landinhaus/buildguide`'s npm dependencies) and replace `<version>` with the core version. The script fetches `guide.json`, so open the page through a web server, for example `python3 -m http.server`.
 
 ```html title="guide.html"
 <!doctype html>

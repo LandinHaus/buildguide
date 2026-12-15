@@ -1,19 +1,30 @@
 // A page opened from a file: address: what the offline page (site/docs/offline.mdx) states about file: rests on this test.
 import { test, expect } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { vendorFiles } from '../lib/buildguide-check.mjs';
 
 // the core files of this package only: a built site has no file: page to test
 test.skip(!!process.env.BUILDGUIDE_SITE, 'core files only');
 
-const LIB = new URL('../lib/', import.meta.url).href;
+const LIB_DIR = fileURLToPath(new URL('../lib', import.meta.url));
 const minimal = name => new URL(`../example/minimal/${name}.json`, import.meta.url);
 const json = name => readFileSync(minimal(name), 'utf8');
-// a page in the test's output folder, the core files by absolute file: URL; inline data (json) needs no fetch
+// a page in the test's output folder, core and its resolved vendor files linked next to it; inline data (json) needs no fetch
 const filePage = (body, data = '') => {
+  const dir = test.info().outputPath('core');
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(LIB_DIR)) symlinkSync(join(LIB_DIR, name), join(dir, name));
+  for (const { path: rel, file } of vendorFiles()) {
+    const target = join(dir, rel);
+    mkdirSync(dirname(target), { recursive: true });
+    symlinkSync(file, target);
+  }
+  const base = `${pathToFileURL(dir).href}/`;
   const file = test.info().outputPath('index.html');
-  writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>file:</title><link rel="stylesheet" href="${LIB}buildguide.css"></head>
-<body>${body}${data && `<script type="application/json" id="guide-data">${data}</script>`}<script src="${LIB}buildguide.js" defer></script></body></html>`);
+  writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>file:</title><link rel="stylesheet" href="${base}buildguide.css"></head>
+<body>${body}${data && `<script type="application/json" id="guide-data">${data}</script>`}<script src="${base}buildguide.js" defer></script></body></html>`);
   return pathToFileURL(file).href;
 };
 

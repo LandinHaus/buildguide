@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { check } from '../lib/buildguide-check.mjs';
+import { check, vendorFiles } from '../lib/buildguide-check.mjs';
 
 // each fixture is a guide and the problem lines it must give
 const fixtures = new URL('./fixtures/', import.meta.url);
@@ -93,4 +93,19 @@ test('command line: the files the guide names are on disk, BOM images with --ass
   assert.equal(assets.stderr, [...disk, 'bom.b: image gone.png not found'].map((line) => `guide.json: ${line}\n`).join(''));
   assert.equal(run(file, '--assets').status, 2);
   assert.equal(run('--assets', '--json', file).status, 2);
+});
+
+test('vendorFiles resolves every pinned third-party browser asset and license from node_modules', () => {
+  const files = vendorFiles();
+  assert.deepEqual(files.map((v) => v.path), [
+    'vendor/joint/joint.min.js',
+    'vendor/joint/LICENSE',
+    'vendor/libavoid/index.js',
+    'vendor/libavoid/libavoid.wasm',
+    'vendor/libavoid/LICENSE',
+    'vendor/three/three.module.js',
+    'vendor/three/three.core.js',
+    'vendor/three/LICENSE',
+  ]);
+  for (const { file } of files) assert.ok(statSync(file).isFile(), file);
 });
