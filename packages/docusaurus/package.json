@@ -37,7 +37,7 @@
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@docusaurus/types": "3.10.2",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
