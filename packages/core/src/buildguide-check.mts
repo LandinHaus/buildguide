@@ -4,7 +4,8 @@
 // The guide data format is defined here too: its schema gives the data types, schemaProblems() and schema/buildguide.schema.json.
 // Use: node buildguide-check.mjs [--json] [--assets dir] guide.json [...]   (exit 1 and one line per problem; --json prints the problems of each file)
 import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The guide data. The schema below is the one source of the data types, of schemaProblems(data) and of
@@ -513,6 +514,33 @@ export function assetProblems(data: Guide, file: string, assets?: string): strin
     for (const item of data.bom?.items ?? []) if (item.image && missing(item.image, folder)) found.push(`bom.${item.id}: image ${item.image} not found`);
   }
   return found;
+}
+
+/** One file of a pinned third-party browser package (@joint/core, libavoid-js, three) resolved from node_modules. */
+export interface VendorFile {
+  /** Path under buildguide.js's folder, for example `vendor/joint/joint.min.js`. */
+  readonly path: string;
+  /** Resolved absolute path in the installed npm package. */
+  readonly file: string;
+  /** True for files a page fetches at run time, false for license notices. */
+  readonly fetched: boolean;
+}
+
+/** Resolves the browser files of @joint/core, libavoid-js and three from this package's installed dependencies. */
+export function vendorFiles(): VendorFile[] {
+  const req = createRequire(import.meta.url);
+  const rootOf = (pkg: string) => dirname(dirname(req.resolve(pkg)));
+  const joint = rootOf('@joint/core'), libavoid = rootOf('libavoid-js'), three = rootOf('three');
+  return [
+    { path: 'vendor/joint/joint.min.js', file: join(joint, 'dist', 'joint.min.js'), fetched: true },
+    { path: 'vendor/joint/LICENSE', file: join(joint, 'LICENSE'), fetched: false },
+    { path: 'vendor/libavoid/index.js', file: join(libavoid, 'dist', 'index.js'), fetched: true },
+    { path: 'vendor/libavoid/libavoid.wasm', file: join(libavoid, 'dist', 'libavoid.wasm'), fetched: true },
+    { path: 'vendor/libavoid/LICENSE', file: join(libavoid, 'LICENSE'), fetched: false },
+    { path: 'vendor/three/three.module.js', file: join(three, 'build', 'three.module.js'), fetched: true },
+    { path: 'vendor/three/three.core.js', file: join(three, 'build', 'three.core.js'), fetched: true },
+    { path: 'vendor/three/LICENSE', file: join(three, 'LICENSE'), fetched: false },
+  ];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {

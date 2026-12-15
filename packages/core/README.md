@@ -17,7 +17,7 @@ Docs: https://landinhaus.github.io/buildguide/
    ```
    <!-- --8<-- [end:release] -->
 
-   Or install `@landinhaus/buildguide` from npm with `npm install @landinhaus/buildguide` and copy `node_modules/@landinhaus/buildguide/lib/` into the site's assets.
+   Or install `@landinhaus/buildguide` from npm with `npm install @landinhaus/buildguide` and serve `node_modules/@landinhaus/buildguide/lib/` along with the files returned by `vendorFiles()` from `@landinhaus/buildguide` (`vendor/joint/joint.min.js`, `vendor/libavoid/index.js`, `vendor/libavoid/libavoid.wasm`, `vendor/three/three.module.js`, `vendor/three/three.core.js`) under the same folder. Boards and 3D assemblies require those sibling files; BOM and text steps need only core's own files.
 
 2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps, one board (wiring or tubing) or the 3D assembly (`data-buildguide="assembly"`; its STL models are paths relative to the data file). Use as many as you like on one page, each board once:
 
@@ -47,8 +47,8 @@ Docs: https://landinhaus.github.io/buildguide/
 
 ## Development
 
-The source is strict TypeScript in `src/`. `npm run build` compiles it into `lib/`, the folder that ships: classic scripts without import or export, their type declarations, the stylesheet and the unmodified third-party files. `npm run serve` builds and serves `example/`; the other commands are in [CONTRIBUTING.md](../../CONTRIBUTING.md). `npm run dist` builds `dist/buildguide-<version>.tar.gz` and `SHA256SUMS`, reproducible: the same commit gives the same checksum.
+The source is strict TypeScript in `src/`. `npm run build` compiles it into `lib/`, the folder that ships: classic scripts without import or export, their type declarations and the stylesheet. `vendorFiles()` in `lib/buildguide-check.mjs` resolves the pinned third-party packages (`@joint/core`, `libavoid-js`, `three`) from `node_modules`. `npm run serve` builds and serves `example/`; the other commands are in [CONTRIBUTING.md](../../CONTRIBUTING.md). `npm run dist` builds `dist/buildguide-<version>.tar.gz` and `SHA256SUMS`, reproducible: the same commit gives the same checksum.
 
 ## Licenses
 
-MIT (`LICENSE`). Vendored unmodified in `src/vendor/` (`src/vendor/README.txt`): [JointJS](https://github.com/clientIO/joint) `@joint/core` 4.3.4 (MPL-2.0) and [libavoid-js](https://github.com/Aksem/libavoid-js) 0.5.0-beta.5 (LGPL-2.1-or-later). The build copies [three.js](https://github.com/mrdoob/three.js) `three` 0.187.0 (MIT) from npm, unmodified, into `lib/vendor/three/`.
+MIT (`LICENSE`). Boards and 3D assemblies load [JointJS](https://github.com/clientIO/joint) (`@joint/core`, MPL-2.0), [libavoid-js](https://github.com/Aksem/libavoid-js) (LGPL-2.1-or-later) and [three.js](https://github.com/mrdoob/three.js) (`three`, MIT) from the pinned npm dependencies in `package.json`.

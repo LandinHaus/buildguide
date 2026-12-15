@@ -87,4 +87,4 @@ From the repository root, in the dev container: `npm test` (plugin tests), `npm 
 
 ## Licenses
 
-MIT (`LICENSE`). The build serves core from its dependency `@landinhaus/buildguide` with core's third-party files: JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT), see `lib/vendor/README.txt` in that package.
+MIT (`LICENSE`). The build serves core from its dependency `@landinhaus/buildguide` together with core's pinned npm dependencies: JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT).

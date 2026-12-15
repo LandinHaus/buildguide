@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { type VendorFile, vendorFiles } from '../../packages/core/lib/buildguide-check.mjs'
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 // the shipped core files: the emitted lib/ (npm run build -w packages/core)
@@ -113,11 +114,14 @@ export function tokenTable(css: string): string {
 }
 
 /** The files a page fetches, own files first (packages/core/tests/size.test.mjs lists the same set). */
-export function fetched(src: string): string[] {
+export function fetched(src: string, extra: readonly VendorFile[] = src === SRC ? vendorFiles().filter((v) => v.fetched) : []): string[] {
   const own = ['buildguide.css', 'buildguide.js', 'buildguide-board.js']
   const files = readdirSync(src, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
   const modules = files.filter((e) => e.parentPath === src && /^buildguide-.*\.js$/.test(e.name) && !own.includes(e.name)).map((e) => e.name)
-  const nested = files.filter((e) => e.parentPath !== src && !['LICENSE', 'README.txt'].includes(e.name)).map((e) => relative(src, join(e.parentPath, e.name)).split(sep).join('/'))
+  const nested = [
+    ...files.filter((e) => e.parentPath !== src && !['LICENSE', 'README.txt'].includes(e.name)).map((e) => relative(src, join(e.parentPath, e.name)).split(sep).join('/')),
+    ...extra.map((v) => v.path),
+  ]
   // code point order, as Python's sorted()
   const sorted = (a: string[]) => a.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0))
   return [...own, ...sorted(modules), ...sorted(nested)]
@@ -127,9 +131,10 @@ export function fetched(src: string): string[] {
 export const precacheLines = (src: string): string => fetched(src).map((name) => `  '/assets/buildguide-<version>/${name}',`).join('\n')
 
 /** Size and gzip size in bytes of the fetched files; level 6 is zlib's default, as in the size budgets. */
-export function filesTable(src: string): string {
-  const rows = fetched(src).map((name) => {
-    const data = readFileSync(join(src, name))
+export function filesTable(src: string, extra: readonly VendorFile[] = src === SRC ? vendorFiles().filter((v) => v.fetched) : []): string {
+  const resolved = new Map(extra.map((v) => [v.path, v.file]))
+  const rows = fetched(src, extra).map((name) => {
+    const data = readFileSync(resolved.get(name) ?? join(src, name))
     return [`\`${name}\``, data.length.toLocaleString('en-US'), gzipSync(data, { level: 6 }).length.toLocaleString('en-US')]
   })
   return table(['File', 'Bytes', 'Gzipped, about'], rows)

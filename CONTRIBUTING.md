@@ -16,7 +16,7 @@ A data format change updates the format in `packages/core/src/buildguide-check.m
 
 A contribution is licensed under the repository's license ([MIT](LICENSE)). There is no contributor license agreement (CLA).
 
-The repository follows the [REUSE](https://reuse.software/) specification: `REUSE.toml` gives the license of every file and `LICENSES/` holds the texts. Third-party code keeps its own license (MPL-2.0, LGPL-2.1-or-later), and the logos in `site/static/assets/` have no open license (`LicenseRef-Brand`). A new file under another license gets an entry in `REUSE.toml`. CI runs `reuse lint`.
+The repository follows the [REUSE](https://reuse.software/) specification: `REUSE.toml` gives the license of every file and `LICENSES/` holds the texts. The logos in `site/static/assets/` have no open license (`LicenseRef-Brand`). A new file under another license gets an entry in `REUSE.toml`. CI runs `reuse lint`.
 
 ## Checks
 

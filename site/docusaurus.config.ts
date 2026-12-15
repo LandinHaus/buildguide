@@ -85,8 +85,8 @@ const config = async (): Promise<Config> => ({
         { label: 'GitHub', href: repo },
         { label: 'Security policy', href: 'https://github.com/LandinHaus/.github/blob/main/SECURITY.md' },
       ],
-      // keep it in step with the third-party notice in packages/core/src/vendor/README.txt
-      copyright: 'MIT license. Core bundles JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT) unmodified.',
+      // names the third-party libraries served with the site's example boards and assemblies
+      copyright: 'MIT license. Serves JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT) from pinned packages.',
     },
     colorMode: { respectPrefersColorScheme: true },
     // code in the token colors: one color for every token keeps 4.5:1 in both schemes

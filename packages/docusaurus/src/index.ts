@@ -106,11 +106,13 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
         if (seen && seen.from !== m.from) throw new Error(`buildguide: ${seen.name} and ${m.name} both publish a model or download as ${m.to}: rename one of the paths`);
         targets.set(m.to, m);
       }
-      // minimized: the vendored files ship unmodified; the declarations and the check's source map are for Node, not the page.
+      // minimized: core's scripts and third-party packages ship unmodified; the declarations and the check's source map are for Node, not the page.
       // context: webpack matches the ignore patterns from it (by default the build's working directory, which need not hold core); rspack matches them against absolute paths
+      const { vendorFiles } = require(path.join(LIB, 'buildguide-check.mjs')) as Check;
       return {
         plugins: [new Copy({ patterns: [
           { from: LIB, context: LIB, to: 'assets/buildguide', info: { minimized: true }, globOptions: { ignore: ['**/*.d.ts', '**/*.d.mts', '**/*.map'] } },
+          ...vendorFiles().map(({ path: to, file: from }) => ({ from, to: `assets/buildguide/${to}`, toType: 'file' as const, info: { minimized: true } })),
           { from: SCHEMA, to: 'assets/buildguide/buildguide.schema.json', info: { minimized: true } },
           // `from` makes the build watch the data file; the content is the validated data without its whitespace
           { from: data, to: 'assets/buildguide/guide.json', transform: () => JSON.stringify(guide) },
