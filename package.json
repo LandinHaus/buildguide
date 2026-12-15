@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "publint": "0.3.25"
   },
   "overrides": {

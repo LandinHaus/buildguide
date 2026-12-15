@@ -1,9 +1,10 @@
 name: Release
-# release-please keeps one release PR. Merging it tags each changed component (<component>-vX.Y.Z) and creates its
-# GitHub Release; the assets are built here. The maintainer merges the release PR by hand; no step here merges it or
-# enables auto-merge. release-please runs as the org's release GitHub App (variable
-# RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with GITHUB_TOKEN wait for a maintainer to approve
-# their workflow runs, the App's PRs run them. GitHub signs the App's API commits, which main requires.
+# release-please keeps one release PR. Merging it tags vX.Y.Z, one version for both packages, and creates the GitHub
+# Release, which the job finish names "buildguide vX.Y.Z" with one flat list of notes; the assets are built here. The
+# maintainer merges the release PR by hand; no step here merges it or enables auto-merge. release-please runs as the
+# org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with
+# GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's PRs run them. GitHub signs the App's API
+# commits, which main requires.
 # The jobs core and docusaurus attach the archives to the GitHub Release and pack the npm tarballs; the job publish puts
 # them on npm with provenance through npm trusted publishing (no npm token), core first.
 on:
@@ -23,10 +24,8 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     outputs:
-      core: ${{ steps.release.outputs['packages/core--release_created'] }}
-      core-tag: ${{ steps.release.outputs['packages/core--tag_name'] }}
-      docusaurus: ${{ steps.release.outputs['packages/docusaurus--release_created'] }}
-      docusaurus-tag: ${{ steps.release.outputs['packages/docusaurus--tag_name'] }}
+      released: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
@@ -45,7 +44,7 @@ jobs:
           manifest-file: .release-please-manifest.json
   core:
     needs: release-please
-    if: needs.release-please.outputs.core == 'true'
+    if: needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -53,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.core-tag }}
+          ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -64,7 +63,7 @@ jobs:
       - name: Attach the archive and its checksum
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.core-tag }}
+          TAG: ${{ needs.release-please.outputs.tag }}
         run: gh release upload "$TAG" packages/core/dist/*.tar.gz packages/core/dist/SHA256SUMS --clobber
       - run: mkdir -p "$RUNNER_TEMP/npm" && npm pack -w packages/core --pack-destination "$RUNNER_TEMP/npm"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -76,7 +75,7 @@ jobs:
           overwrite: true
   docusaurus:
     needs: release-please
-    if: needs.release-please.outputs.docusaurus == 'true'
+    if: needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -84,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.docusaurus-tag }}
+          ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -95,7 +94,7 @@ jobs:
       - name: Attach the package
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.docusaurus-tag }}
+          TAG: ${{ needs.release-please.outputs.tag }}
         run: gh release upload "$TAG" packages/docusaurus/dist/*.tgz --clobber
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -107,9 +106,6 @@ jobs:
   # Holds the OIDC token, so it checks out nothing and runs no repository code: it publishes the tarballs packed above.
   publish:
     needs: [core, docusaurus]
-    if: >-
-      ${{ !cancelled() && !contains(needs.*.result, 'failure') &&
-      contains(needs.*.result, 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
@@ -170,3 +166,17 @@ jobs:
             if [ "$rc" -eq 0 ] && [ -n "$found" ]; then echo "$spec is on npm: skipped"; continue; fi
             npm publish "$tarball" --provenance --access public --ignore-scripts
           done
+
+  # Names the release "<repository> v<version>" and rewrites its notes as one flat list (LandinHaus/handbook decision
+  # 0020). A job of its own, so a failed rename reruns alone and holds back nothing else.
+  finish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.released == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: LandinHaus/workflows/actions/finish-release@6fe14e791cbdc68042392a4b56dddb51f34a96ba # v0.10.0
+        with:
+          tag: ${{ needs.release-please.outputs.tag }}

@@ -15,7 +15,7 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
    ```
    <!-- --8<-- [end:release] x-release-please-end -->
 
-   Or install it from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a `docusaurus-v*` [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
+   Or install it from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
 
 <!-- --8<-- [start:snippet] -->
 2. Add the plugin to `docusaurus.config.js`:
