@@ -17,7 +17,7 @@ const BUDGET = {
   'buildguide-assembly.js': 3200, // the 3D view of the assembly: STL loading, step motion, orbit camera by pointer and keys, pinch zoom, section cut: 3115 emitted at the time (2816 before the pinch and the cut)
   'buildguide.css': 6700, // 44 px targets and 16 px form fields on a coarse pointer: 6550 at the time (6308 before); tab counts and the section slider: 6308 at the time; text steps: 5757 (5567 before), progress bar in three engines and forced colors before that
   'vendor/joint/joint.min.js': 160000,
-  'vendor/libavoid/index.js': 19200,
+  'vendor/libavoid/index.js': 25000, // 0.5.0, the typed API with argument checks: 22625 at the time (17285 for 0.5.0-beta.5, whose wasm was 3.8 kB larger)
   'vendor/libavoid/libavoid.wasm': 202000,
   'vendor/three/three.module.js': 131000,
   'vendor/three/three.core.js': 293000,

@@ -11,24 +11,12 @@
   type LinkView = import('@joint/core').dia.LinkView;
   type XY = { x: number; y: number };
   type Box = { x0: number; y0: number; x1: number; y1: number };
-  // the parts of libavoid-js that the router uses (the package's own declarations type them as any)
-  type Router = { setRoutingParameter(parameter: unknown, value: number): void; setRoutingOption(option: unknown, value: boolean): void; processTransaction(): void; delete(): void };
-  type Avoid = {
-    Router: new (flags: number) => Router;
-    RouterFlag: { OrthogonalRouting: { value: number } };
-    RoutingParameter: Record<string, unknown>;
-    RoutingOption: Record<string, unknown>;
-    Point: new (x: number, y: number) => XY;
-    Rectangle: new (topLeft: XY, bottomRight: XY) => object;
-    ShapeRef: new (router: Router, polygon: object) => object;
-    ShapeConnectionPin: new (shape: object, classId: number, x: number, y: number, proportional: boolean, insideOffset: number, directions: number) => { setExclusive(exclusive: boolean): void };
-    ConnEnd: new (shape: object | undefined, classId: number | undefined) => object;
-    ConnRef: new (router: Router, source: object, target: object) => { displayRoute(): { size(): number; at(index: number): XY } };
-  };
+  type Avoid = import('libavoid-js').Avoid;
+  type ShapeRef = import('libavoid-js').ShapeRef;
   let library: Promise<Avoid> | null = null;
   const cachedRoutes = new Map<string, XY[][]>();
   function ready(base: string) {
-    if (!library) library = (import(base + 'index.js') as Promise<{ AvoidLib: { load(file: string): Promise<void>; getInstance(): Avoid } }>).then(async ({AvoidLib}) => {
+    if (!library) library = (import(base + 'index.js') as Promise<typeof import('libavoid-js')>).then(async ({AvoidLib}) => {
       await AvoidLib.load(base + 'libavoid.wasm');
       return AvoidLib.getInstance();
     }).catch(error => { library = null; throw error; });
@@ -176,34 +164,30 @@
       return routes.map(pts => pts.slice(1, -1));   // the terminals are the connection's ends: the vertices are the bends between
     }
     function attempt(Avoid: Avoid, list: Connection[], buffer: number) {
-      const param = (n: string) => Avoid.RoutingParameter[n], option = (n: string) => Avoid.RoutingOption[n];
-      const r = new Avoid.Router(Avoid.RouterFlag.OrthogonalRouting.value);
-      r.setRoutingParameter(param('shapeBufferDistance'), buffer);
-      r.setRoutingParameter(param('idealNudgingDistance'), 14);
-      r.setRoutingParameter(param('segmentPenalty'), 40);
-      r.setRoutingParameter(param('crossingPenalty'), 200);
-      r.setRoutingOption(option('nudgeOrthogonalSegmentsConnectedToShapes'), false);   // the leg into a terminal stays on it
-      r.setRoutingOption(option('nudgeSharedPathsWithCommonEndPoint'), true);
-      r.setRoutingOption(option('performUnifyingNudgingPreprocessingStep'), true);
-      const shapeOf: Record<string, object> = {}, pinOf: Record<string, number> = {};
+      const {RoutingParameter: param, RoutingOption: option} = Avoid;
+      const r = new Avoid.Router(Avoid.RouterFlag.OrthogonalRouting);
+      r.setRoutingParameter(param.shapeBufferDistance, buffer);
+      r.setRoutingParameter(param.idealNudgingDistance, 14);
+      r.setRoutingParameter(param.segmentPenalty, 40);
+      r.setRoutingParameter(param.crossingPenalty, 200);
+      r.setRoutingOption(option.nudgeOrthogonalSegmentsConnectedToShapes, false);   // the leg into a terminal stays on it
+      r.setRoutingOption(option.nudgeSharedPathsWithCommonEndPoint, true);
+      r.setRoutingOption(option.performUnifyingNudgingPreprocessingStep, true);
+      const shapeOf: Record<string, ShapeRef> = {}, pinOf: Record<string, number> = {};
       let cls = 1;
       for (const o of [...obstacles, ...walls(buffer)]) {
-        const shape = new Avoid.ShapeRef(r, new Avoid.Rectangle(new Avoid.Point(o.x0, o.y0), new Avoid.Point(o.x1, o.y1)));
+        const shape = r.addShape({x: o.x0, y: o.y0, width: o.x1 - o.x0, height: o.y1 - o.y0});
         shapeOf[o.id] = shape;
         for (const p of o.pins) {
-          const pin = new Avoid.ShapeConnectionPin(shape, cls, p.ox / (o.x1 - o.x0), p.oy / (o.y1 - o.y0), true, 0, p.dir);
+          const pin = shape.addPin({classId: cls, x: p.ox / (o.x1 - o.x0), y: p.oy / (o.y1 - o.y0), directions: p.dir});
           pin.setExclusive(false);   // a terminal may take two connections
           pinOf[p.key] = cls++;
         }
       }
-      const ref = (e: string) => new Avoid.ConnEnd(shapeOf[end(e)[0]], pinOf[e]);
-      const conns = list.map(c => new Avoid.ConnRef(r, ref(c.a), ref(c.b)));
+      const ref = (e: string) => ({shape: shapeOf[end(e)[0]] as ShapeRef, pin: pinOf[e] as number});
+      const conns = list.map(c => r.addConnector(ref(c.a), ref(c.b)));
       r.processTransaction();
-      const routes = conns.map(c => {
-        const pl = c.displayRoute(), pts = [];
-        for (let i = 0; i < pl.size(); i++) pts.push({x: pl.at(i).x, y: pl.at(i).y});
-        return pts;
-      });
+      const routes: XY[][] = conns.map(c => c.displayRoute().map(({x, y}) => ({x, y})));
       r.delete();
       return routes;
     }
