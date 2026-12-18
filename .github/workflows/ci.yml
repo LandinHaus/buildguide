@@ -22,9 +22,11 @@ jobs:
     permissions: { contents: read, pull-requests: read }
     uses: LandinHaus/workflows/.github/workflows/gates.yml@9dc07bb8bfc8eb37087a3ee9f9bc2ba8ec3aeca0 # v0.14.1
     with:
+      # @landinhaus/brand: our own brand package, MIT code and the brand marks under LicenseRef-Brand
+      # @rangefoundry/brand: our own brand package, MIT code, the OFL-1.1 font and the brand marks under LicenseRef-Brand
       license-allow-packages: >-
         pkg:npm/caniuse-lite, pkg:npm/path-is-inside, pkg:npm/unicode-match-property-value-ecmascript,
-        pkg:npm/uri-js
+        pkg:npm/uri-js, pkg:npm/%40landinhaus/brand, pkg:npm/%40rangefoundry/brand
   test:
     needs: release-pr
     if: ${{ !cancelled() && needs.release-pr.outputs.light != 'true' }}

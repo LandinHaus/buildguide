@@ -5,9 +5,3 @@ version = 1
 path = "**"
 SPDX-FileCopyrightText = "2026 the LandinHaus contributors"
 SPDX-License-Identifier = "MIT"
-
-# The logos: no open license. Show them unmodified to refer to the project.
-[[annotations]]
-path = "site/static/assets/**"
-SPDX-FileCopyrightText = "2026 the LandinHaus contributors"
-SPDX-License-Identifier = "LicenseRef-Brand"
