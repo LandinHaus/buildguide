@@ -1,9 +1,9 @@
 name: Release
 # release-please keeps one release PR. Merging it tags vX.Y.Z, one version for both packages, and creates the GitHub
 # Release as a draft; the assets are built here, publish-release publishes it, and the job finish names it
-# "buildguide vX.Y.Z" with one flat list of notes. If an upload fails, the release stays a draft and "Re-run failed
-# jobs" finishes it. The
-# maintainer merges the release PR by hand; no step here merges it or enables auto-merge. release-please runs as the
+# "buildguide vX.Y.Z" with one flat list of notes. The uploads run even when release-please fails after it created the
+# release (it opens the next release PR in the same step). If an upload fails, the release stays a draft; when
+# release-please succeeded, "Re-run failed jobs" finishes it. The maintainer merges the release PR by hand; no step here merges it or enables auto-merge. release-please runs as the
 # org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with
 # GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's PRs run them. GitHub signs the App's API
 # commits, which main requires.
@@ -46,7 +46,7 @@ jobs:
           manifest-file: .release-please-manifest.json
   core:
     needs: release-please
-    if: needs.release-please.outputs.released == 'true'
+    if: ${{ !cancelled() && needs.release-please.outputs.released == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -77,7 +77,7 @@ jobs:
           overwrite: true
   docusaurus:
     needs: release-please
-    if: needs.release-please.outputs.released == 'true'
+    if: ${{ !cancelled() && needs.release-please.outputs.released == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -174,6 +174,9 @@ jobs:
   # pages.yml itself (workflow_dispatch is the event GITHUB_TOKEN may start).
   publish-release:
     needs: [release-please, core, docusaurus]
+    if: >-
+      ${{ !cancelled() && needs.release-please.outputs.released == 'true' && needs.core.result == 'success'
+      && needs.docusaurus.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -194,7 +197,7 @@ jobs:
   # else.
   finish:
     needs: [release-please, publish-release]
-    if: ${{ needs.release-please.outputs.released == 'true' }}
+    if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
