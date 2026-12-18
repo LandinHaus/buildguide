@@ -41,8 +41,6 @@ Audit exceptions (advisories without a fix) are in `scripts/audit.mjs`.
 
 Optional: a pre-push hook runs `npm run lint` in the dev container (start it first) before each push. Enable it with `git config core.hooksPath .githooks`. CI stays the gate.
 
-CI runs its own pull request checks (`ci.yml`, `pr-title.yml`), a deviation from the CI checklist in LandinHaus/workflows [`docs/ci-conventions.md`](https://github.com/LandinHaus/workflows/blob/main/docs/ci-conventions.md), which asks for its shared `gates.yml`. [LandinHaus/.github#22](https://github.com/LandinHaus/.github/issues/22) moves them to `gates.yml` after the docs pass.
-
 ## Merge queue
 
 A merge queue can be enabled only after every required check reports on `merge_group`.
