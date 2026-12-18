@@ -29,6 +29,13 @@ jobs:
     # keep the image equal to .devcontainer/Dockerfile
     container: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     steps:
+      # check is the required check: a failed release check (a version that does not increase, a changelog without
+      # its heading) fails it too
+      - name: Release pull request check
+        if: ${{ needs.release-pr.result == 'failure' }}
+        run: |
+          echo "::error::the job release-pr failed"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
