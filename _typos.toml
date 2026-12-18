@@ -1,0 +1,8 @@
+# The German strings are not English prose; `iy` and `alo` are coordinates and `metalness` is the PBR material term.
+[files]
+extend-exclude = ["CHANGELOG.md", "packages/core/src/buildguide-de.ts", "packages/core/tests/strings.spec.mjs"]
+
+[default.extend-words]
+alo = "alo"
+iy = "iy"
+metalness = "metalness"
