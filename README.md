@@ -1,4 +1,4 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="site/static/assets/buildguide-dark.svg"><img src="site/static/assets/buildguide-light.svg" width="320" alt="LandinHaus BuildGuide"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/LandinHaus/brand/v1.1.0/buildguide/buildguide-dark.svg"><img src="https://raw.githubusercontent.com/LandinHaus/brand/v1.1.0/buildguide/buildguide-light.svg" width="320" alt="LandinHaus BuildGuide"></picture></p>
 
 # BuildGuide
 
@@ -24,4 +24,4 @@ Install with [`core`](packages/core/) (plain HTML) or [`docusaurus`](packages/do
 
 [Releases](https://github.com/LandinHaus/buildguide/releases). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [policy](https://github.com/LandinHaus/.github/blob/main/SECURITY.md).
 
-MIT (`LICENSE`). Core depends on JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT) as pinned npm packages, see its [licenses](packages/core/README.md#licenses). The logos in `site/static/assets/` have no open license (`LICENSES/LicenseRef-Brand.txt`). `REUSE.toml` gives the license of every file.
+MIT (`LICENSE`). Core depends on JointJS (MPL-2.0), libavoid-js (LGPL-2.1-or-later) and three.js (MIT) as pinned npm packages, see its [licenses](packages/core/README.md#licenses). The site's logos and colors come from the `@landinhaus/brand` and `@rangefoundry/brand` packages, under their own licenses. `REUSE.toml` gives the license of every file.

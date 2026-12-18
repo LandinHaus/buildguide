@@ -182,8 +182,9 @@ for (const [name, media] of [
       expect(found).toEqual([])
     })
 
-// brand.css maps Infima to the tokens by specificity, not by load order: a copy of Infima's dark rule loaded last changes nothing
-test('the Infima mapping of brand.css holds against a later Infima dark rule', async ({ page }) => {
+// the brand's docusaurus.css maps Infima to the tokens by specificity, not by load order: a copy of Infima's dark rule
+// loaded last changes nothing
+test('the Infima mapping of the brand holds against a later Infima dark rule', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto(`${BASE}docusaurus/`)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -193,7 +194,7 @@ test('the Infima mapping of brand.css holds against a later Infima dark rule', a
     document.head.append(style)
     return getComputedStyle(document.documentElement).getPropertyValue('--ifm-background-color').trim()
   })
-  expect(background).toBe('#10121b')
+  expect(background).toBe('#121416')
 })
 
 // a page without JavaScript has no data-theme, which an inline script sets; axe needs scripts, so the test takes the attribute away

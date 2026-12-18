@@ -105,4 +105,6 @@ jobs:
           # path-is-inside: declares (WTFPL OR MIT), the dependency graph reads MIT AND WTFPL
           # unicode-match-property-value-ecmascript: declares MIT, the dependency graph reads LicenseRef-scancode-unicode AND MIT
           # uri-js: declares BSD-2-Clause, the dependency graph reads BSD-2-Clause AND BSD-2-Clause-Views (not on the list)
-          allow-dependencies-licenses: pkg:npm/caniuse-lite, pkg:npm/path-is-inside, pkg:npm/unicode-match-property-value-ecmascript, pkg:npm/uri-js
+          # @landinhaus/brand: our own brand package, MIT code and the brand marks under LicenseRef-Brand
+          # @rangefoundry/brand: our own brand package, MIT code, the OFL-1.1 font and the brand marks under LicenseRef-Brand
+          allow-dependencies-licenses: pkg:npm/caniuse-lite, pkg:npm/path-is-inside, pkg:npm/unicode-match-property-value-ecmascript, pkg:npm/uri-js, pkg:npm/%40landinhaus/brand, pkg:npm/%40rangefoundry/brand

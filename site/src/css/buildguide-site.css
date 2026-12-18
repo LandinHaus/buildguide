@@ -1,5 +1,46 @@
-/* BuildGuide site layout on the brand tokens of brand.css. The home page is the doc "index": Docusaurus puts
-   docs-doc-id-index on <html>, which scopes its rules. Every control is a 44 px target (site/tests/site.spec.mjs). */
+/* The RangeFoundry brand: its tokens, their mapping to Infima and Pagefind, and BuildGuide's colors on them */
+@import "@rangefoundry/brand/tokens.css";
+@import "@rangefoundry/brand/docusaurus.css";
+@import "@rangefoundry/brand/buildguide.css";
+
+/* BuildGuide site layout on those tokens. The home page is the doc "index": Docusaurus puts docs-doc-id-index on
+   <html>, which scopes its rules. Every control is a 44 px target (site/tests/site.spec.mjs). */
+
+/* The site keeps the system font stack: the brand's UI font is not loaded here */
+:root,
+:root[data-theme] {
+  --ifm-font-family-base: var(--font-family-system);
+}
+
+/* BuildGuide components sit on the page: no slab of their own (the expanded view and the sticky bar keep --ag-page as
+   an opaque fill). Their panels take the page surface, where the accent links keep 4.5:1 (on the brand's --surface-alt
+   they fall to 4.2:1). The drawing's paper is light in both schemes: the light surface as a literal. */
+html[data-theme] .ag-guide {
+  background: transparent;
+  --ag-surface: var(--surface);
+  --ag-board-paper: #f6f5f3;
+}
+
+/* Dark scheme: the board panel, legend included, stays a light card around BuildGuide's light drawing, in the light
+   tokens as literals */
+html[data-theme="dark"] .ag-guide .ag-full-board {
+  color-scheme: light;
+  --ag-surface: #f6f5f3;
+  --ag-ink: #17181a;
+  --ag-text: #17181a;
+  --ag-muted: #535659;
+  --ag-line: #d5d8da;
+  --ag-divider: #d5d8da;
+  --ag-swatch-line: #7e8084;
+  background: #f6f5f3;
+  color: #17181a;
+}
+
+/* Board drawing: BuildGuide draws the done wire numbers on a green tint as an SVG attribute (buildguide-board.js);
+   CSS outranks it. The done numbers get the blue tint. A literal color: the drawing stays light in both schemes. */
+.ag-guide .ag-board-canvas rect[fill="#e1f7df"] {
+  fill: #d0ebff;
+}
 
 /* Links in running text are underlined, so they do not rely on color against the text around them */
 :is(.markdown, .not-found) :is(p, li, td) > a:not(.button) {
@@ -14,7 +55,7 @@
 }
 
 :is(.navbar, .footer) a:focus-visible {
-  outline-color: var(--header-ink);
+  outline-color: var(--ink);
 }
 
 /* Navbar: a page-colored bar with a line under it, the wordmark as the title */
@@ -160,8 +201,8 @@ a[href$="__docusaurus_skipToContent_fallback"],
   width: 100%;
 }
 
-/* The current page in the sidebar and the breadcrumbs, and code in a link: the link color on the accent tint, which
-   keeps 4.5:1 in both schemes (on --surface-alt, Infima's choice through brand.css, it is 4.4:1 in light) */
+/* The current page in the sidebar and the breadcrumbs, and code in a link: on the accent tint, as the axe contrast
+   tests of site/tests/site.spec.mjs check in both schemes */
 :root,
 html[data-theme] {
   --ifm-menu-color-background-active: var(--accent-tint);
@@ -209,14 +250,14 @@ html[data-theme] {
   padding-top: 8px;
 }
 
-/* Warnings are safety notices: the amber panel of brand.css */
+/* Warnings are safety notices: the amber panel of the brand tokens */
 .theme-admonition-warning {
   --ifm-alert-background-color: var(--warn-fill);
   --ifm-alert-background-color-highlight: var(--surface-alt);
   --ifm-alert-border-color: var(--warn-border);
-  --ifm-alert-foreground-color: var(--warn-body);
-  --ifm-link-color: var(--link);
-  --ifm-link-hover-color: var(--link-hover);
+  --ifm-alert-foreground-color: var(--ink);
+  --ifm-link-color: var(--ink);
+  --ifm-link-hover-color: var(--ink);
   border: 1px solid var(--warn-border);
   border-radius: 12px;
   box-shadow: none;
@@ -259,14 +300,14 @@ html[data-theme] {
   text-transform: uppercase;
 }
 
-/* Each component in a card on the page color, which the component's sticky bars also paint (brand.css); nothing
+/* Each component in a card on the page color, which the component's sticky bars also paint (--ag-page); nothing
    clips it, so its sticky step navigation stays on screen */
 .bg-card {
   margin: 0 0 32px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--page);
+  background: var(--surface);
 }
 
 /* every control of a component in a card is a 44 px target, the tick boxes stay at the component's 24 px; :where()
