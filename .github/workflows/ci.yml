@@ -18,7 +18,7 @@ jobs:
   # skipped on every other pull request and event, which run everything
   release-pr:
     permissions: { contents: read }
-    uses: LandinHaus/workflows/.github/workflows/release-pr.yml@7b6be3e759716fafd6e16b4a8994202bcf0a3959 # unreleased, LandinHaus/workflows#85
+    uses: LandinHaus/workflows/.github/workflows/release-pr.yml@bc1b8fa7cb02006ee6b4eafde763e1d8b402ff38 # v0.13.0
   check:
     needs: release-pr
     if: ${{ !cancelled() && needs.release-pr.outputs.light != 'true' }}
@@ -29,6 +29,13 @@ jobs:
     # keep the image equal to .devcontainer/Dockerfile
     container: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     steps:
+      # check is the required check: a failed release check (a version that does not increase, a changelog without
+      # its heading) fails it too
+      - name: Release pull request check
+        if: ${{ needs.release-pr.result == 'failure' }}
+        run: |
+          echo "::error::the job release-pr failed"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
