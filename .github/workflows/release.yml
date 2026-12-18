@@ -1,11 +1,13 @@
 name: Release
 # release-please keeps one release PR. Merging it tags vX.Y.Z, one version for both packages, and creates the GitHub
-# Release, which the job finish names "buildguide vX.Y.Z" with one flat list of notes; the assets are built here. The
+# Release as a draft; the assets are built here, publish-release publishes it, and the job finish names it
+# "buildguide vX.Y.Z" with one flat list of notes. If an upload fails, the release stays a draft and "Re-run failed
+# jobs" finishes it. The
 # maintainer merges the release PR by hand; no step here merges it or enables auto-merge. release-please runs as the
 # org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with
 # GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's PRs run them. GitHub signs the App's API
 # commits, which main requires.
-# The jobs core and docusaurus attach the archives to the GitHub Release and pack the npm tarballs; the job publish puts
+# The jobs core and docusaurus attach the archives to the draft GitHub Release and pack the npm tarballs; the job publish puts
 # them on npm with provenance through npm trusted publishing (no npm token), core first.
 on:
   push:
@@ -167,10 +169,31 @@ jobs:
             npm publish "$tarball" --provenance --access public --ignore-scripts
           done
 
+  # Publishes the draft release once core and docusaurus attached their files: an immutable release accepts files only
+  # while it is a draft. A release published with GITHUB_TOKEN starts no `release: published` run, so the job starts
+  # pages.yml itself (workflow_dispatch is the event GITHUB_TOKEN may start).
+  publish-release:
+    needs: [release-please, core, docusaurus]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - name: Publish the draft release and rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: |
+          gh release edit "$TAG" --draft=false --latest
+          gh workflow run pages.yml --ref main
+
   # Names the release "<repository> v<version>" and rewrites its notes as one flat list (LandinHaus/handbook decision
-  # 0020). A job of its own, so a failed rename reruns alone and holds back nothing else.
+  # 0020), after publish-release published it. A job of its own, so a failed rename reruns alone and holds back nothing
+  # else.
   finish:
-    needs: release-please
+    needs: [release-please, publish-release]
     if: ${{ needs.release-please.outputs.released == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
