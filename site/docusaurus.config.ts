@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Options as DocsOptions } from '@docusaurus/plugin-content-docs'
 import type { Options as ThemeOptions } from '@docusaurus/theme-classic'
@@ -25,12 +27,16 @@ const { data, ...guides } = editionGuides(
   fileURLToPath(new URL('.', import.meta.url)),
 )
 
+// the BuildGuide logos of @landinhaus/brand, served at the site root
+const logos = dirname(createRequire(import.meta.url).resolve('@landinhaus/brand/buildguide/buildguide-light.svg'))
+
 const config = async (): Promise<Config> => ({
   title: site.title,
   tagline: site.description,
   url: process.env.DOCS_URL ?? site.url,
   baseUrl,
   trailingSlash: true,
+  staticDirectories: [logos],
   titleDelimiter: '-',
   onBrokenLinks: 'warn',
   onBrokenAnchors: 'warn',
@@ -46,8 +52,8 @@ const config = async (): Promise<Config> => ({
   themes: [
     [
       '@docusaurus/theme-classic',
-      // brand.css: tokens and their mapping; buildguide-site.css: this site's layout
-      { customCss: ['./src/css/brand.css', './src/css/buildguide-site.css'] } satisfies ThemeOptions,
+      // buildguide-site.css: the @rangefoundry/brand tokens and their mapping, then this site's layout
+      { customCss: ['./src/css/buildguide-site.css'] } satisfies ThemeOptions,
     ],
   ],
   plugins: [
@@ -69,7 +75,7 @@ const config = async (): Promise<Config> => ({
   themeConfig: {
     navbar: {
       // the wordmark names the site: dark ink on the light navbar, light on the dark one
-      logo: { alt: site.title, src: 'assets/buildguide-light.svg', srcDark: 'assets/buildguide-dark.svg' },
+      logo: { alt: site.title, src: 'buildguide-light.svg', srcDark: 'buildguide-dark.svg' },
       items: [
         { type: 'doc', docId: 'example/index', label: 'Live example', position: 'left', activeBasePath: 'example' },
         // every page but the home page and the example guide is a docs page
