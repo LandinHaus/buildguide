@@ -1,14 +1,14 @@
 name: Release
 # release-please keeps one release PR. Merging it tags vX.Y.Z, one version for both packages, and creates the GitHub
-# Release as a draft; the assets are built here, publish-release publishes it, and the job finish names it
-# "buildguide vX.Y.Z" with one flat list of notes. The uploads run even when release-please fails after it created the
-# release (it opens the next release PR in the same step). If an upload fails, the release stays a draft; when
-# release-please succeeded, "Re-run failed jobs" finishes it. The maintainer merges the release PR by hand; no step here merges it or enables auto-merge. release-please runs as the
-# org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with
-# GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's PRs run them. GitHub signs the App's API
-# commits, which main requires.
-# The jobs core and docusaurus attach the archives to the draft GitHub Release and pack the npm tarballs; the job publish puts
-# them on npm with provenance through npm trusted publishing (no npm token), core first.
+# Release as a draft; the assets are built here, publish-release publishes it, and the job finish names it "buildguide
+# vX.Y.Z" with one flat list of notes. The uploads run even when release-please fails after it created the release (it
+# opens the next release PR in the same step). If an upload fails, the release stays a draft; when release-please
+# succeeded, "Re-run failed jobs" finishes it. The maintainer merges the release PR by hand; no step here merges it or
+# enables auto-merge. release-please runs as the org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret
+# RELEASE_APP_PRIVATE_KEY): PRs opened with GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's
+# PRs run them. GitHub signs the App's API commits, which main requires. The jobs core and docusaurus attach the
+# archives to the draft GitHub Release and pack the npm tarballs; the job publish puts them on npm with provenance
+# through npm trusted publishing (no npm token), core first.
 on:
   push:
     branches: [main]
