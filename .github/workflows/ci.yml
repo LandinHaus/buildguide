@@ -66,7 +66,7 @@ jobs:
       - run: node scripts/audit.mjs
   # the browser tests and the distribution archives: the queue (and main) run them, a pull request does not
   browsers:
-    if: ${{ true }} # TEMP: proves the job on this pull request
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
