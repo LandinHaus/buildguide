@@ -5,6 +5,9 @@ on:
   pull_request:
   # merge queue: every required check runs here and reports under the same name
   merge_group:
+  # CodeQL's weekly scan of main (it was `codeql.yml`'s schedule); the other jobs then test main as it is
+  schedule:
+    - cron: '21 3 * * 3'
 permissions: {}
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -14,7 +17,8 @@ env:
   REUSE_IMAGE: docker.io/fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6
 jobs:
   # light for a release pull request that changes only versions and changelogs: `test` skips;
-  # skipped on every other pull request and event, which run everything
+  # skipped on every other pull request and event, which run everything.
+  # `browsers` runs in the merge queue and on the push to main, not on a pull request
   release-pr:
     permissions: { contents: read }
     uses: LandinHaus/workflows/.github/workflows/release-pr.yml@6e321159371bfeddf2718ba899ec216db65cdb5d # v0.13.2
@@ -27,6 +31,13 @@ jobs:
       license-allow-packages: >-
         pkg:npm/caniuse-lite, pkg:npm/path-is-inside, pkg:npm/unicode-match-property-value-ecmascript,
         pkg:npm/uri-js, pkg:npm/%40landinhaus/brand, pkg:npm/%40rangefoundry/brand
+  codeql:
+    permissions: { security-events: write, contents: read, actions: read }
+    uses: LandinHaus/workflows/.github/workflows/codeql.yml@9dc07bb8bfc8eb37087a3ee9f9bc2ba8ec3aeca0 # v0.14.1
+    with:
+      languages: '["actions", "javascript-typescript"]'
+      # maintainability and reliability queries on top of the security ones; default setup has no such suite
+      queries: security-and-quality
   test:
     needs: release-pr
     if: ${{ !cancelled() && needs.release-pr.outputs.light != 'true' }}
@@ -52,6 +63,30 @@ jobs:
           npm_config_cache: ${{ runner.temp }}/npm
       - run: npm run lint
       - run: npm test
+      - run: node scripts/audit.mjs
+  # the browser tests and the distribution archives: the queue (and main) run them, a pull request does not
+  browsers:
+    if: ${{ true }} # TEMP: proves the job on this pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    # keep the image equal to .devcontainer/Dockerfile
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # the container user differs from the checkout owner: git refuses the repository without this
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-
+      - run: npm ci --ignore-scripts
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm
       - run: npm run test:browser
       # one folder per host of the core tests (core example, Docusaurus example) and the docs site's own
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -63,7 +98,6 @@ jobs:
             site/test-results
           if-no-files-found: ignore
       - run: npm run dist
-      - run: node scripts/audit.mjs
   # REUSE and the release guards; workflow lint, zizmor and dependency review are jobs of `gates`
   repo-guards:
     runs-on: ubuntu-latest
@@ -85,11 +119,11 @@ jobs:
         run: .github/scripts/release-guard.sh
   check:
     if: always()
-    needs: [release-pr, gates, test, repo-guards]
+    needs: [release-pr, gates, test, browsers, repo-guards]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test' || 'release-pr' }}
+          allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test, browsers' || github.event_name == 'pull_request' && 'release-pr, browsers' || 'release-pr' }}
