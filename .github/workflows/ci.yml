@@ -1,7 +1,5 @@
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
   # merge queue: every required check runs here and reports under the same name
   merge_group:
