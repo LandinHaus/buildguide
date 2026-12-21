@@ -19,10 +19,10 @@ jobs:
   # `browsers` runs in the merge queue and on the push to main, not on a pull request
   release-pr:
     permissions: { contents: read }
-    uses: LandinHaus/workflows/.github/workflows/release-pr.yml@6e321159371bfeddf2718ba899ec216db65cdb5d # v0.13.2
+    uses: LandinHaus/workflows/.github/workflows/release-pr.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
   gates:
     permissions: { contents: read, pull-requests: read }
-    uses: LandinHaus/workflows/.github/workflows/gates.yml@9dc07bb8bfc8eb37087a3ee9f9bc2ba8ec3aeca0 # v0.14.1
+    uses: LandinHaus/workflows/.github/workflows/gates.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
     with:
       # @landinhaus/brand: our own brand package, MIT code and the brand marks under LicenseRef-Brand
       # @rangefoundry/brand: our own brand package, MIT code, the OFL-1.1 font and the brand marks under LicenseRef-Brand
@@ -31,7 +31,7 @@ jobs:
         pkg:npm/uri-js, pkg:npm/%40landinhaus/brand, pkg:npm/%40rangefoundry/brand
   codeql:
     permissions: { security-events: write, contents: read, actions: read }
-    uses: LandinHaus/workflows/.github/workflows/codeql.yml@9dc07bb8bfc8eb37087a3ee9f9bc2ba8ec3aeca0 # v0.14.1
+    uses: LandinHaus/workflows/.github/workflows/codeql.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
     with:
       languages: '["actions", "javascript-typescript"]'
       # maintainability and reliability queries on top of the security ones; default setup has no such suite
@@ -125,3 +125,10 @@ jobs:
         with:
           jobs: ${{ toJSON(needs) }}
           allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test, browsers' || github.event_name == 'pull_request' && 'release-pr, browsers' || 'release-pr' }}
+  failure-issue:
+    needs: [check, codeql]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    permissions: { issues: write }
+    uses: LandinHaus/workflows/.github/workflows/failure-issue.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    with:
+      failed: ${{ contains(needs.*.result, 'failure') }}
