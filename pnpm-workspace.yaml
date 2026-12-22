@@ -15,7 +15,7 @@ catalog:
   oxlint-tsgolint: 7.1.2000
   react: 19.3.1
   react-dom: 19.3.1
-  typescript: 7.0.2
+  typescript: 7.1.2
   vitest: 5.1.2
 
 catalogMode: strict
