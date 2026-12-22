@@ -10,7 +10,7 @@
     "start": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run prepack && docusaurus start",
     "build": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run prepack && docusaurus build",
     "typecheck": "tsc",
-    "test": "pnpm --filter @landinhaus/buildguide run build && node --test scripts/*.test.mts",
+    "test": "pnpm --filter @landinhaus/buildguide run build && vitest run",
     "test:browser": "pnpm run build --out-dir build/test/buildguide && playwright test"
   },
   "dependencies": {
@@ -31,7 +31,9 @@
     "@docusaurus/types": "catalog:",
     "@playwright/test": "catalog:",
     "@types/react": "catalog:",
-    "typescript": "catalog:"
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "browserslist": {
     "production": [

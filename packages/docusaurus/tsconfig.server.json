@@ -4,7 +4,7 @@
     "module": "nodenext",
     "lib": ["es2023"],
     "types": ["node"],
-    // coverage and stack traces point at the TypeScript source (node --enable-source-maps)
+    // coverage and stack traces point at the TypeScript source (Vitest)
     "sourceMap": true,
     "inlineSources": true,
     // the Docusaurus types pull in React, MDX and bundler declarations that do not check on their own

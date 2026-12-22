@@ -2,6 +2,7 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+coverage/
 .playwright-mcp/
 .venv/
 __pycache__/
@@ -13,7 +14,6 @@ __pycache__/
 /packages/*/.tsbuild/
 .coverage
 coverage.xml
-lcov.info
 
 # agent skills, installed per checkout from skills-lock.json
 /.agents/skills/

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { marked } from './search.mts'
 
 test('the main content of a docs page is indexed, a page without it is not', () => {

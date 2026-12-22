@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { STRING_KEYS } from '../lib/buildguide-check.mjs';
 import { DE as de } from './german-strings.mjs';
