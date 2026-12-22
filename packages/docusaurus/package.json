@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "compile": "pnpm --filter @landinhaus/buildguide run build && node scripts/prepare-lib.mjs && tsc -b",
-    "test": "pnpm run compile && node --test --enable-source-maps --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
+    "test": "pnpm run compile && vitest run",
     "build": "pnpm run compile && docusaurus build example",
     "start": "pnpm run compile && docusaurus start example --host 0.0.0.0 --port 8080",
     "prepack": "pnpm run compile",
@@ -42,9 +42,11 @@
     "@docusaurus/types": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "types": "lib/index.d.ts"
 }

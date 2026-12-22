@@ -37,7 +37,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "schema": "pnpm run build && node scripts/schema.mjs",
-    "test": "pnpm run build && node --test --enable-source-maps --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
+    "test": "pnpm run build && vitest run",
     "test:browser": "pnpm run build && playwright test",
     "serve": "pnpm run build && node tests/serve.mjs 8080",
     "dist": "pnpm run build && node scripts/dist.mjs",
@@ -53,7 +53,9 @@
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "@types/three": "0.187.0",
+    "@vitest/coverage-v8": "catalog:",
     "ajv": "8.20.0",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

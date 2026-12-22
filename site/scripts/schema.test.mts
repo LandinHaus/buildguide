@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import site from '../site.json' with { type: 'json' }
 import { SCHEMA } from './markdown.mts'
 import { serveSchema } from './schema.mts'

@@ -13,7 +13,6 @@ __pycache__/
 /packages/*/.tsbuild/
 .coverage
 coverage.xml
-lcov.info
 
 # agent skills, installed per checkout from skills-lock.json
 /.agents/skills/
