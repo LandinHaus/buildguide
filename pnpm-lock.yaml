@@ -56,6 +56,9 @@ overrides:
   tinypool: 2.2.0
   websocket-driver: 0.8.3
 
+patchedDependencies:
+  domutils@4.1.2: 7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2
+
 importers:
 
   .:
@@ -9905,14 +9908,14 @@ snapshots:
       css-what: 8.1.0
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 4.1.2
+      domutils: 4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2)
 
   cheerio@1.0.0-rc.12:
     dependencies:
       cheerio-select: 2.1.0
       dom-serializer: 2.0.0
       domhandler: 5.0.3
-      domutils: 4.1.2
+      domutils: 4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2)
       htmlparser2: 8.0.2
       parse5: 8.1.1
       parse5-htmlparser2-tree-adapter: 7.1.0
@@ -10150,7 +10153,7 @@ snapshots:
       boolbase: 1.0.0
       css-what: 8.1.0
       domhandler: 4.3.1
-      domutils: 4.1.2
+      domutils: 4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2)
       nth-check: 2.1.1
 
   css-select@5.2.2:
@@ -10158,7 +10161,7 @@ snapshots:
       boolbase: 1.0.0
       css-what: 8.1.0
       domhandler: 5.0.3
-      domutils: 4.1.2
+      domutils: 4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2)
       nth-check: 2.1.1
 
   css-tree@2.2.1:
@@ -10349,7 +10352,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  domutils@4.1.2:
+  domutils@4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2):
     dependencies:
       dom-serializer: 3.2.0
       domelementtype: 3.0.0
@@ -10903,14 +10906,14 @@ snapshots:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 4.3.1
-      domutils: 4.1.2
+      domutils: 4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2)
       entities: 2.2.0
 
   htmlparser2@8.0.2:
     dependencies:
       domelementtype: 2.3.0
       domhandler: 5.0.3
-      domutils: 4.1.2
+      domutils: 4.1.2(patch_hash=7d00d0505a3bef0889565d1e51b941cb206871b241beff06978d0a33102cd8b2)
       entities: 4.5.0
 
   http-cache-semantics@4.3.0: {}
