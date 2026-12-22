@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 // the require function of the last package in a chain of dependencies, resolved the way each package resolves it
 const from = (...chain) =>
@@ -18,8 +19,9 @@ test('css-select gets the fixed domutils', () => {
     [...errorPage, 'renderkid', 'css-select'],
   ]) {
     const entry = from(...chain).resolve('domutils');
-    const { version } = JSON.parse(readFileSync(new URL('../package.json', `file://${entry}`), 'utf8'));
-    assert.equal(version.split('.')[0], '4', `${chain.join(' > ')} > domutils ${version}`);
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', pathToFileURL(entry)), 'utf8'));
+    // 4.1.0 is the first version without the high advisories
+    assert.match(version, /^4\.[1-9]/, `${chain.join(' > ')} > domutils ${version}`);
   }
 });
 
