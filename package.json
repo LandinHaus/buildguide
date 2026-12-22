@@ -21,6 +21,9 @@
     "publint": "0.3.25"
   },
   "overrides": {
+    "cheerio": {
+      "parse5": "8.1.1"
+    },
     "css-what": "8.1.0",
     "postcss-selector-parser": "7.1.7",
     "serialize-javascript": "7.1.4",
