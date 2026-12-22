@@ -1,14 +1,13 @@
 name: Release
+# The shared workflows of LandinHaus/workflows run release-please and publish to npm; the jobs here attach the archives.
 # release-please keeps one release PR. Merging it tags vX.Y.Z, one version for both packages, and creates the GitHub
 # Release as a draft; the assets are built here, publish-release publishes it, and the job finish names it "buildguide
-# vX.Y.Z" with one flat list of notes. The uploads run even when release-please fails after it created the release (it
-# opens the next release PR in the same step). If an upload fails, the release stays a draft; when release-please
-# succeeded, "Re-run failed jobs" finishes it. The maintainer merges the release PR by hand; no step here merges it or
-# enables auto-merge. release-please runs as the org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret
-# RELEASE_APP_PRIVATE_KEY): PRs opened with GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's
-# PRs run them. GitHub signs the App's API commits, which main requires. The jobs core and docusaurus attach the
-# archives to the draft GitHub Release and pack the npm tarballs; the job publish puts them on npm with provenance
-# through npm trusted publishing (no npm token), core first.
+# vX.Y.Z" with one flat list of notes. If an upload fails, the release stays a draft and "Re-run failed jobs" finishes
+# it. The maintainer merges the release PR by hand; no step here merges it or enables auto-merge. release-please runs as
+# the org's release GitHub App (variable RELEASE_APP_CLIENT_ID, secret RELEASE_APP_PRIVATE_KEY): PRs opened with
+# GITHUB_TOKEN wait for a maintainer to approve their workflow runs, the App's PRs run them. GitHub signs the App's API
+# commits, which main requires. npm packages go out through trusted publishing (environment npm, no npm token) with
+# provenance.
 on:
   push:
     branches: [main]
@@ -20,35 +19,24 @@ concurrency:
 jobs:
   release-please:
     if: github.repository == 'LandinHaus/buildguide'
-    runs-on: ubuntu-latest
-    # The App's private key is a secret of this environment, which only main may deploy to.
-    environment: release
-    timeout-minutes: 5
-    permissions: {}
-    outputs:
-      released: ${{ steps.release.outputs.release_created }}
-      tag: ${{ steps.release.outputs.tag_name }}
-    steps:
-      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        id: app-token
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          # GitHub refuses to create a release once main has changed a workflow file after its commit, without this.
-          permission-workflows: write
-          permission-issues: write
-          permission-pull-requests: write
-      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
-        id: release
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          target-branch: main
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+    permissions: { contents: write, pull-requests: write, issues: write }
+    uses: LandinHaus/workflows/.github/workflows/release-please.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    with:
+      skip-github-pull-request: true
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+  # A job of its own: a failure while it opens the next release PR leaves the release above to finish.
+  release-pr:
+    needs: release-please
+    permissions: { contents: write, pull-requests: write, issues: write }
+    uses: LandinHaus/workflows/.github/workflows/release-please.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    with:
+      skip-github-release: true
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
   core:
     needs: release-please
-    if: ${{ !cancelled() && needs.release-please.outputs.released == 'true' }}
+    if: needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -70,17 +58,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag }}
         run: gh release upload "$TAG" packages/core/dist/*.tar.gz packages/core/dist/SHA256SUMS --clobber
-      - run: mkdir -p "$RUNNER_TEMP/npm" && pnpm --filter @landinhaus/buildguide pack --pack-destination "$RUNNER_TEMP/npm"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: npm-core
-          path: ${{ runner.temp }}/npm/*.tgz
-          if-no-files-found: error
-          retention-days: 7
-          overwrite: true
   docusaurus:
     needs: release-please
-    if: ${{ !cancelled() && needs.release-please.outputs.released == 'true' }}
+    if: needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -102,85 +82,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag }}
         run: gh release upload "$TAG" packages/docusaurus/dist/*.tgz --clobber
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: npm-docusaurus
-          path: packages/docusaurus/dist/*.tgz
-          if-no-files-found: error
-          retention-days: 7
-          overwrite: true
-  # Holds the OIDC token, so it checks out nothing and runs no repository code: it publishes the tarballs packed above.
+  # Core before the plugin, and a re-run publishes only what is missing: pnpm publish -r does both.
   publish:
-    needs: [core, docusaurus]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: npm
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: npm-*
-          path: ${{ runner.temp }}/npm
-          merge-multiple: true
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-      # Trusted publishing needs npm 11.5.1 or later.
-      - name: npm supports trusted publishing
-        run: |
-          found=$(npm --version)
-          if [ "$(printf '%s\n' 11.5.1 "$found" | sort -V | head -n 1)" != 11.5.1 ]; then
-            echo "::error::npm $found is older than 11.5.1"
-            exit 1
-          fi
-      # Before the first publish, every package must accept this run's OIDC token (the exchange `npm publish` makes,
-      # lib/utils/oidc.js of the npm CLI), so a missing or expired trusted publisher stops the run with nothing
-      # published. The npm token the exchange returns is discarded.
-      - name: Trusted publishers accept this run
-        env:
-          TARBALLS: ${{ runner.temp }}/npm
-        run: |
-          id_token=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -r '.value // empty')
-          if [ -z "$id_token" ]; then echo "::error::GitHub gave no OIDC token (id-token: write)"; exit 1; fi
-          echo "::add-mask::$id_token"
-          failed=0
-          while IFS= read -r tarball; do
-            name=$(tar -xzOf "$tarball" package/package.json | jq -r .name)
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $id_token" "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${name/\//%2f}")
-            case "$code" in
-              2??) echo "$name: the trusted publisher accepts this run" ;;
-              *)
-                echo "::error::$name: npm refused this run's OIDC token (HTTP $code). Its trusted publisher must name $GITHUB_REPOSITORY, workflow release.yml, environment npm, with npm publish allowed: https://www.npmjs.com/package/$name/access"
-                failed=1
-                ;;
-            esac
-          done < <(find "$TARBALLS" -name '*.tgz')
-          exit "$failed"
-      # Core before the plugin; a rerun skips what is on npm.
-      - name: Publish with provenance
-        run: |
-          for tarball in "$RUNNER_TEMP"/npm/landinhaus-buildguide-*.tgz "$RUNNER_TEMP"/npm/landinhaus-docusaurus-plugin-buildguide-*.tgz; do
-            [ -e "$tarball" ] || continue
-            spec=$(tar -xOzf "$tarball" package/package.json | jq -r '.name + "@" + .version')
-            rc=0
-            found=$(npm view "$spec" version 2>"$RUNNER_TEMP/npm-view.err") || rc=$?
-            if [ "$rc" -ne 0 ] && ! grep -q 'code E404' "$RUNNER_TEMP/npm-view.err"; then cat "$RUNNER_TEMP/npm-view.err" >&2; exit 1; fi
-            if [ "$rc" -eq 0 ] && [ -n "$found" ]; then echo "$spec is on npm: skipped"; continue; fi
-            npm publish "$tarball" --provenance --access public --ignore-scripts
-          done
+    needs: [release-please, core, docusaurus]
+    if: needs.release-please.outputs.released == 'true'
+    permissions: { contents: read, id-token: write }
+    uses: LandinHaus/workflows/.github/workflows/publish-npm.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      node-version: "26"
+      # compiles core too; publishing runs no prepack
+      build-command: pnpm --filter @landinhaus/docusaurus-plugin-buildguide run compile
+      environment: npm
 
   # Publishes the draft release once core and docusaurus attached their files: an immutable release accepts files only
   # while it is a draft. The release App publishes it: GitHub refuses GITHUB_TOKEN once main has changed a workflow
-  # file after the release commit. A release the App publishes starts pages.yml (`release: published`).
+  # file after the release commit.
   publish-release:
     needs: [release-please, core, docusaurus]
-    if: >-
-      ${{ !cancelled() && needs.release-please.outputs.released == 'true' && needs.core.result == 'success'
-      && needs.docusaurus.result == 'success' }}
+    if: needs.release-please.outputs.released == 'true'
     runs-on: ubuntu-latest
     # The App's private key is a secret of this environment, which only main may deploy to.
     environment: release
@@ -207,7 +127,6 @@ jobs:
   # else.
   finish:
     needs: [release-please, publish-release]
-    if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
