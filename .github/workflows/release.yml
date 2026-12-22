@@ -21,6 +21,17 @@ jobs:
     if: github.repository == 'LandinHaus/buildguide'
     permissions: { contents: write, pull-requests: write, issues: write }
     uses: LandinHaus/workflows/.github/workflows/release-please.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    with:
+      skip-github-pull-request: true
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+  # A job of its own: a failure while it opens the next release PR leaves the release above to finish.
+  release-pr:
+    needs: release-please
+    permissions: { contents: write, pull-requests: write, issues: write }
+    uses: LandinHaus/workflows/.github/workflows/release-please.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    with:
+      skip-github-release: true
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
   core:

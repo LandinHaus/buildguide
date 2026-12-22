@@ -24,6 +24,7 @@ jobs:
       # runs in the checkout of the release tag and in that of main
       build-command: |
         # the runner's default Node.js is older than .nvmrc; its tool cache holds that line
+        # shortcut: only a major in .nvmrc that the runner image caches, until the shared workflow takes a node-version
         node_bin=$(ls -d "$RUNNER_TOOL_CACHE/node/$(cat .nvmrc)."*/x64/bin | sort -V | tail -n 1)
         export PATH="$node_bin:$PATH"
         if [ -n "${SITE_NEXT:-}" ]; then
