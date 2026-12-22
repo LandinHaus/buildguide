@@ -372,6 +372,7 @@
       }
       at -= len;
     }
+    return undefined; // fewer than two points
   }
   // a polyline with its corners rounded: the line to the start of each curve, a curve around the corner
   function rounded(pts, radius) {

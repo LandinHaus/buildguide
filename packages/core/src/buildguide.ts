@@ -1125,6 +1125,7 @@ interface Window {
     let screenChange = Promise.resolve();
     function toggleScreen() {
       screenChange = screenChange
+        // oxlint-disable-next-line promise/always-return -- the chain ends here, the catch passes no value on
         .then(async () => {
           if (!alive()) return; // unmounted while an earlier toggle was pending
           if (state.expanded) {
@@ -1328,6 +1329,7 @@ interface Window {
       // a language file that did not load leaves the English texts and the element's lang, without a second request
       pending.push(
         Promise.all([data.catch(ignore), tabs, texts])
+          // oxlint-disable-next-line promise/always-return -- the chain ends here, the catch passes no value on
           .then(([D, , table]) => {
             if (!D) throw new Error('no guide data');
             if (!entry.dead)
