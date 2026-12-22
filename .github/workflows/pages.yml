@@ -2,8 +2,8 @@ name: Pages
 # One site, one deployment (a Pages deployment replaces the whole site): the latest release, built from its tag, at the
 # root, and main under /next/ (site/, Docusaurus; DOCS_BASE_URL sets the path). Without a release the root redirects to
 # /next/. A release is published when
-# the release pull request is merged (release.yml; merged by the maintainer); release.yml then starts this workflow.
-# That run, a published release, a push to main and a manual run rebuild the site.
+# the release pull request is merged (release.yml; merged by the maintainer).
+# A published release, a push to main and a manual run rebuild the site.
 on:
   push:
     branches: [main]
