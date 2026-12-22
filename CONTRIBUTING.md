@@ -37,7 +37,7 @@ Every command of the table runs the same way, after `devcontainer exec`:
 | `pnpm run docs` | docs site (Docusaurus) into `site/build/` |
 | `pnpm run dist` | release archives, then both npm packages packed and checked (`scripts/pack-check.mjs`) |
 
-pnpm is pinned in `packageManager` of `package.json`, and `pnpm install` sets the workspace up. CI fails on a high or critical advisory (`pnpm audit --audit-level high`). An advisory without a fix is excepted in `auditConfig.ignoreGhsas` of `pnpm-workspace.yaml`.
+pnpm is pinned in `packageManager` of `package.json`, and `pnpm install` sets the workspace up. CI fails on a high or critical advisory (`pnpm audit --audit-level high`). An advisory without a fix is excepted in `auditConfig.ignoreGhsas` of `pnpm-workspace.yaml`. A fix younger than 3 days installs only when `minimumReleaseAgeExclude` there names its exact version.
 
 Optional: a pre-push hook runs `pnpm run lint` in the dev container (start it first) before each push. Enable it with `git config core.hooksPath .githooks`. CI stays the gate.
 

@@ -17,7 +17,10 @@ catalog:
 catalogMode: strict
 strictPeerDependencies: true
 savePrefix: ''
-# Dependency cooldown of 3 days, transitive ones included (Dependabot uses the same).
+# core-js only prints a funding notice in its postinstall; an unreviewed build script fails the install.
+allowBuilds:
+  core-js: false
+# Dependency cooldown of 3 days, transitive ones included (Dependabot version updates use the same).
 minimumReleaseAge: 4320
 # One YAML document in pnpm-lock.yaml: with the packageManager pin enforced, pnpm writes a second one first, and GitHub's
 # dependency graph then finds no dependency in the file (no Dependabot alerts). CI installs the pinned version itself.
