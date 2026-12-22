@@ -8,5 +8,5 @@
   "remoteUser": "ubuntu",
   "updateRemoteUserUID": false,
   "forwardPorts": [8080],
-  "postCreateCommand": "npm ci"
+  "postCreateCommand": "pnpm install --frozen-lockfile"
 }

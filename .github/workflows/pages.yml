@@ -47,6 +47,10 @@ jobs:
           ref: ${{ steps.latest.outputs.tag }}
           path: stable
           persist-credentials: false
+      # pnpm at the version main pins
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: next/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: next/.nvmrc
@@ -58,7 +62,11 @@ jobs:
         if: steps.latest.outputs.tag != ''
         working-directory: stable
         run: |
-          if [ -f site/package.json ]; then
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile --ignore-scripts
+            pnpm --filter buildguide-site run build --out-dir "$GITHUB_WORKSPACE/site"
+          elif [ -f site/package.json ]; then
+            # a release from before pnpm; this branch goes with the first release after it
             npm ci --ignore-scripts
             npm run build -w site -- --out-dir "$GITHUB_WORKSPACE/site"
           else
@@ -71,8 +79,8 @@ jobs:
       - name: Build main into /next/
         working-directory: next
         run: |
-          npm ci --ignore-scripts
-          npm run build -w site -- --out-dir "$GITHUB_WORKSPACE/site/next"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --filter buildguide-site run build --out-dir "$GITHUB_WORKSPACE/site/next"
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BUILDGUIDE_EDITION: next

@@ -13,7 +13,7 @@ import { gzipSync } from 'node:zlib'
 import { type VendorFile, vendorFiles } from '../../packages/core/lib/buildguide-check.mjs'
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-// the shipped core files: the emitted lib/ (npm run build -w packages/core)
+// the shipped core files: the emitted lib/ (pnpm --filter ./packages/core run build)
 export const SRC = join(ROOT, 'packages/core/lib')
 export const SCHEMA = join(ROOT, 'packages/core/schema/buildguide.schema.json')
 const SNIPPET = /^([ \t]*)--8<-- "([^"]+)"[ \t]*$/gm

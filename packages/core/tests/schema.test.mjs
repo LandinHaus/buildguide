@@ -15,7 +15,7 @@ const validate = data => {
   return valid;
 };
 
-test('the schema file is the golden copy of the module\'s schema (npm run schema writes it)', () => {
+test('the schema file is the golden copy of the module\'s schema (pnpm run schema writes it)', () => {
   assert.equal(readFileSync(new URL('../schema/buildguide.schema.json', import.meta.url), 'utf8'), `${JSON.stringify(schema, null, 2)}\n`);
 });
 

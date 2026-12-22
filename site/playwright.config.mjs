@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// the site built under its real base path (npm run test:browser: build/test/buildguide), served by core's test server
+// the site built under its real base path (pnpm run test:browser: build/test/buildguide), served by core's test server
 export default defineConfig({
   testDir: 'tests',
   testMatch: '*.spec.mjs',

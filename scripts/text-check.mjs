@@ -1,9 +1,9 @@
 // Fails on an em dash or an emoji in tracked text files (vendored code is left out) and when the CI job's container image
-// differs from the dev container's.
+// differs from the dev container's, or the dev container's pnpm from packageManager.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const SKIP = /\/vendor\/|\.(png|jpg|wasm|ico|woff2?|stl)$|package-lock\.json$/;
+const SKIP = /\/vendor\/|\.(png|jpg|wasm|ico|woff2?|stl)$|pnpm-lock\.yaml$/;
 const BAD = /\u2014|\p{Emoji_Presentation}|\uFE0F/u;
 // Paths git ignores (.gitignore and the local agent config), left out when there is no git to ask (a worktree opened in the dev container).
 const IGNORED = /^(\.agents|\.claude|\.codex)\/|(^|\/)(\.git|node_modules|dist|test-results|playwright-report|\.playwright-mcp|\.venv|__pycache__|\.docusaurus)\/|(^|\/)(\.coverage|coverage\.xml|lcov\.info)$|^site\/build\/|^packages\/docusaurus\/example\/build\/|^packages\/[^/]+\/(lib|\.tsbuild)\//;
@@ -30,6 +30,11 @@ const ciImage = readFileSync('.github/workflows/ci.yml', 'utf8').match(/^\s+cont
 const devImage = readFileSync('.devcontainer/Dockerfile', 'utf8').match(/^FROM\s+(\S+)/m)?.[1];
 if (!ciImage || ciImage !== devImage) {
   console.error(`.github/workflows/ci.yml: container ${ciImage ?? '(none)'} differs from .devcontainer/Dockerfile: FROM ${devImage ?? '(none)'}`);
+  failed = true;
+}
+const pnpm = JSON.parse(readFileSync('package.json', 'utf8')).packageManager;
+if (!readFileSync('.devcontainer/Dockerfile', 'utf8').includes(` ${pnpm}\n`)) {
+  console.error(`.devcontainer/Dockerfile: does not install ${pnpm}, the packageManager of package.json`);
   failed = true;
 }
 process.exit(failed ? 1 : 0);

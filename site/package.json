@@ -4,30 +4,31 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "start": "npm run prepack -w @landinhaus/docusaurus-plugin-buildguide && docusaurus start",
-    "build": "npm run prepack -w @landinhaus/docusaurus-plugin-buildguide && docusaurus build",
+    "start": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run prepack && docusaurus start",
+    "build": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run prepack && docusaurus build",
     "typecheck": "tsc",
-    "test": "npm run build -w @landinhaus/buildguide && node --test scripts/*.test.mts",
-    "test:browser": "npm run build -- --out-dir build/test/buildguide && playwright test"
+    "test": "pnpm --filter @landinhaus/buildguide run build && node --test scripts/*.test.mts",
+    "test:browser": "pnpm run build --out-dir build/test/buildguide && playwright test"
   },
   "dependencies": {
-    "@docusaurus/core": "3.10.2",
+    "@docusaurus/core": "catalog:",
     "@docusaurus/plugin-content-docs": "3.10.2",
     "@docusaurus/plugin-sitemap": "3.10.2",
     "@docusaurus/theme-classic": "3.10.2",
     "@landinhaus/brand": "1.1.0",
-    "@landinhaus/docusaurus-plugin-buildguide": "*",
+    "@landinhaus/docusaurus-plugin-buildguide": "workspace:*",
     "@rangefoundry/brand": "3.0.0",
     "pagefind": "1.6.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
+    "@axe-core/playwright": "catalog:",
     "@docusaurus/theme-common": "3.10.2",
-    "@docusaurus/types": "3.10.2",
-    "@playwright/test": "1.66.1",
-    "typescript": "7.0.2"
+    "@docusaurus/types": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
   },
   "browserslist": {
     "production": [

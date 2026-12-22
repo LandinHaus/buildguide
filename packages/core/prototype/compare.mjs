@@ -13,7 +13,7 @@ const CORE = resolve(import.meta.dirname, '..');
 const OUT = `${CORE}/prototype/comparison`;
 const WORK = `${CORE}/test-results/compare`;   // inside the package: the static server serves only folders of the repository
 const gz = file => gzipSync(readFileSync(`${CORE}/${file}`)).length;
-// the third-party scripts and the wasm module are the files in the folders under lib/ (npm run build)
+// the third-party scripts and the wasm module are the files in the folders under lib/ (pnpm run build)
 const thirdParty = readdirSync(`${CORE}/lib`, { recursive: true }).filter(f => /[\\/]/.test(f) && /\.(js|wasm)$/.test(f));
 const SIZES = {
   shipped: ['buildguide-board.js', ...thirdParty].map(f => gz(`lib/${f}`)).reduce((a, b) => a + b, 0),

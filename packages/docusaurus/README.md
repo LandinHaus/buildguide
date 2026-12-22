@@ -83,7 +83,7 @@ The build writes the validated data to `<baseUrl>assets/buildguide/guide.json` (
 
 ## Development
 
-From the repository root, in the dev container: `npm test` (plugin tests), `npm run build -w packages/docusaurus` (example site in `example/build/`, the example pages under `/example/`), `npm run start -w packages/docusaurus` (dev server on port 8080) and `npm run test:browser` (the core browser tests, also against the example build). `npm run dist -w packages/docusaurus` writes the .tgz to `dist/`. Builds, tests and `npm pack` first run `npm run compile`: it builds core, which the plugin takes from its `@landinhaus/buildguide` dependency (in the repository, the workspace's `packages/core`), and compiles the plugin's TypeScript into `lib/`. The dependency is pinned to one core version; release-please raises it with each core release.
+From the repository root, in the dev container: `pnpm test` (plugin tests), `pnpm --filter ./packages/docusaurus run build` (example site in `example/build/`, the example pages under `/example/`), `pnpm --filter ./packages/docusaurus run start` (dev server on port 8080) and `pnpm run test:browser` (the core browser tests, also against the example build). `pnpm --filter ./packages/docusaurus run dist` writes the .tgz to `dist/`. Builds, tests and `pnpm pack` first run `pnpm run compile`: it builds core, which the plugin takes from its `@landinhaus/buildguide` dependency (in the repository, the workspace's `packages/core`), and compiles the plugin's TypeScript into `lib/`. The dependency is `workspace:*`, which `pnpm pack` writes as the exact version of core.
 
 ## Licenses
 

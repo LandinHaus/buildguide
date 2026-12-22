@@ -47,7 +47,7 @@ Docs: https://landinhaus.github.io/buildguide/
 
 ## Development
 
-The source is strict TypeScript in `src/`. `npm run build` compiles it into `lib/`, the folder that ships: classic scripts without import or export, their type declarations and the stylesheet. `vendorFiles()` in `lib/buildguide-check.mjs` resolves the pinned third-party packages (`@joint/core`, `libavoid-js`, `three`) from `node_modules`. `npm run serve` builds and serves `example/`; the other commands are in [CONTRIBUTING.md](../../CONTRIBUTING.md). `npm run dist` builds `dist/buildguide-<version>.tar.gz` and `SHA256SUMS`, reproducible: the same commit gives the same checksum.
+The source is strict TypeScript in `src/`. `pnpm run build` compiles it into `lib/`, the folder that ships: classic scripts without import or export, their type declarations and the stylesheet. `vendorFiles()` in `lib/buildguide-check.mjs` resolves the pinned third-party packages (`@joint/core`, `libavoid-js`, `three`) from `node_modules`. `pnpm run serve` builds and serves `example/`; the other commands are in [CONTRIBUTING.md](../../CONTRIBUTING.md). `pnpm run dist` builds `dist/buildguide-<version>.tar.gz` and `SHA256SUMS`, reproducible: the same commit gives the same checksum.
 
 ## Licenses
 

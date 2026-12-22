@@ -9,7 +9,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The guide data. The schema below is the one source of the data types, of schemaProblems(data) and of
-// schema/buildguide.schema.json (JSON Schema 2020-12), which `npm run schema` writes from it for editors and other validators.
+// schema/buildguide.schema.json (JSON Schema 2020-12), which `pnpm run schema` writes from it for editors and other validators.
 
 /** The JSON Schema keywords the format uses; schemaProblems() reads each of them. */
 interface Keywords {
