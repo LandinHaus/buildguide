@@ -33,12 +33,12 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "schema": "npm run build && node scripts/schema.mjs",
-    "test": "npm run build && node --test --enable-source-maps --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
-    "test:browser": "npm run build && playwright test",
-    "serve": "npm run build && node tests/serve.mjs 8080",
-    "dist": "npm run build && node scripts/dist.mjs",
-    "prepack": "npm run build"
+    "schema": "pnpm run build && node scripts/schema.mjs",
+    "test": "pnpm run build && node --test --enable-source-maps --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 --test-coverage-functions=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info tests/*.test.mjs",
+    "test:browser": "pnpm run build && playwright test",
+    "serve": "pnpm run build && node tests/serve.mjs 8080",
+    "dist": "pnpm run build && node scripts/dist.mjs",
+    "prepack": "pnpm run build"
   },
   "dependencies": {
     "@joint/core": "4.3.5",
@@ -46,11 +46,11 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.66.1",
-    "@types/node": "26.6.12",
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
     "@types/three": "0.187.0",
     "ajv": "8.20.0",
-    "typescript": "7.0.2"
+    "typescript": "catalog:"
   }
 }

@@ -17,7 +17,8 @@ Try the [live example](https://landinhaus.github.io/buildguide/example/) (a 12 V
 ```sh
 git clone https://github.com/LandinHaus/buildguide.git
 cd buildguide
-npm run serve -w packages/core   # http://127.0.0.1:8080/example/
+pnpm install
+pnpm --filter ./packages/core run serve   # http://127.0.0.1:8080/example/
 ```
 
 Install with [`core`](packages/core/) (plain HTML) or [`docusaurus`](packages/docusaurus/). The [docs](https://landinhaus.github.io/buildguide/) cover the data format and theming.

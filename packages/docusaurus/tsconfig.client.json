@@ -13,5 +13,5 @@
     "tsBuildInfoFile": ".tsbuild/client.tsbuildinfo"
   },
   // core's global declarations, from its npm package, type window.BuildGuide
-  "files": ["src/theme/BuildGuide/index.ts", "../../node_modules/@landinhaus/buildguide/lib/buildguide.d.ts"]
+  "files": ["src/theme/BuildGuide/index.ts", "node_modules/@landinhaus/buildguide/lib/buildguide.d.ts"]
 }

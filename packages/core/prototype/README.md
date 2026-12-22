@@ -8,7 +8,7 @@ It has the entry point, the options and the DOM hooks of the shipped board rende
 
 ```sh
 cd packages/core
-npm run build                            # the script takes the emitted lib/
+pnpm run build                            # the script takes the emitted lib/
 node prototype/compare.mjs               # compare, then the browser tests against the prototype
 SKIP_SPECS=1 node prototype/compare.mjs  # compare only
 ```

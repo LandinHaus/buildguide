@@ -12,7 +12,7 @@ reviews:
       - 'chore(main): release'
   path_filters:
     - '!**/vendor/**'
-    - '!**/package-lock.json'
+    - '!**/pnpm-lock.yaml'
     - '!.agents/**'
     - '!.claude/**'
   path_instructions:

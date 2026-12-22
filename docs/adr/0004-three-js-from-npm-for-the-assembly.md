@@ -11,7 +11,7 @@ The assembly view as built draws with three.js: `WebGLRenderer`, `MeshStandardMa
 ## Decision
 
 1. three.js comes from the npm package `three`, pinned to an exact version (0.187.0) as a dev dependency of core. Nothing resolves it through Node at run time: it is an input of the build.
-2. `npm run build` copies `build/three.module.js`, `build/three.core.js` and `LICENSE` of the package, unmodified, into `lib/vendor/three/`. The repository keeps no copy; the lockfile's integrity hash pins the bytes. `src/vendor/README.txt` names the version and the license and ships in `lib/vendor/`.
+2. `pnpm run build` copies `build/three.module.js`, `build/three.core.js` and `LICENSE` of the package, unmodified, into `lib/vendor/three/`. The repository keeps no copy; the lockfile's integrity hash pins the bytes. `src/vendor/README.txt` names the version and the license and ships in `lib/vendor/`.
 3. The files are the published ES module build, not a tree-shaken bundle: `buildguide-assembly.js` imports `vendor/three/three.module.js` from the URL of `buildguide.js`, and that file imports `three.core.js` next to it. No bundler and no generated file.
 4. They load only on a page with an assembly, and offline as before: no request outside the site.
 5. Each file has its own gzip budget in `packages/core/tests/size.test.mjs` (131000 and 293000 bytes).

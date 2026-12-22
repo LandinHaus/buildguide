@@ -7,4 +7,4 @@ if ! dc true >/dev/null 2>&1; then
   echo "pre-push: the dev container is not running. Start it with: devcontainer up --docker-path podman --workspace-folder ." >&2
   exit 1
 fi
-dc npm run lint
+dc pnpm run lint

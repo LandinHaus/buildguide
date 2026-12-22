@@ -57,17 +57,14 @@ jobs:
           persist-credentials: false
       # the container user differs from the checkout owner: git refuses the repository without this
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # pnpm at the version of packageManager in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          path: ${{ runner.temp }}/npm
-          key: npm-${{ hashFiles('package-lock.json') }}
-          restore-keys: npm-
-      - run: npm ci --ignore-scripts
-        env:
-          npm_config_cache: ${{ runner.temp }}/npm
-      - run: npm run lint
-      - run: npm test
-      - run: node scripts/audit.mjs
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run lint
+      - run: pnpm test
+      - run: pnpm audit --audit-level high
   # the browser tests and the distribution archives: the queue and the weekly run run them, a pull request does not
   browsers:
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }}
@@ -83,15 +80,12 @@ jobs:
           persist-credentials: false
       # the container user differs from the checkout owner: git refuses the repository without this
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # pnpm at the version of packageManager in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          path: ${{ runner.temp }}/npm
-          key: npm-${{ hashFiles('package-lock.json') }}
-          restore-keys: npm-
-      - run: npm ci --ignore-scripts
-        env:
-          npm_config_cache: ${{ runner.temp }}/npm
-      - run: npm run test:browser
+          cache: true
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run test:browser
       # one folder per host of the core tests (core example, Docusaurus example) and the docs site's own
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -101,7 +95,7 @@ jobs:
             packages/core/test-results
             site/test-results
           if-no-files-found: ignore
-      - run: npm run dist
+      - run: pnpm run dist
   # REUSE and the release guards; workflow lint, zizmor and dependency review are jobs of `gates`
   repo-guards:
     if: ${{ github.event_name != 'push' }}
