@@ -6,7 +6,7 @@
     "lib": ["es2023"],
     "types": ["node"],
     "verbatimModuleSyntax": true,
-    // coverage and stack traces point at the TypeScript source (node --enable-source-maps)
+    // coverage and stack traces point at the TypeScript source (Vitest)
     "sourceMap": true,
     "inlineSources": true,
     "rootDir": "src",

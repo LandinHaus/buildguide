@@ -13,6 +13,8 @@
     "resolveJsonModule": true,
     // Node runs the scripts with their .mts imports as written
     "allowImportingTsExtensions": true,
+    // and only strips their types, unlike Vitest, which compiles them
+    "erasableSyntaxOnly": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
