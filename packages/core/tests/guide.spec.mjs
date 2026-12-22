@@ -374,7 +374,7 @@ test('host styles do not restyle the components', async ({ page }) => {
 // the stylesheet's own colors: --ag-<name>:light-dark(light, dark)
 const css = readFileSync(new URL('../src/buildguide.css', import.meta.url), 'utf8');
 const rgb = hex => { const full = hex.length === 4 ? '#' + [...hex.slice(1)].map(c => c + c).join('') : hex, n = parseInt(full.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
-const token = (name, scheme) => rgb(css.match(new RegExp(`--ag-${name}:light-dark\\((#[0-9a-f]+), (#[0-9a-f]+)\\)`))[scheme === 'dark' ? 2 : 1]);
+const token = (name, scheme) => rgb(css.match(new RegExp(`--ag-${name}:\\s*light-dark\\((#[0-9a-f]+), (#[0-9a-f]+)\\)`))[scheme === 'dark' ? 2 : 1]);
 // the Docusaurus example loads a host recipe (below) that replaces accent, primary, page and surface: those defaults hold only where there is no recipe
 const hasRecipe = page => page.evaluate(() => document.body.hasAttribute('data-md-color-scheme') || document.documentElement.hasAttribute('data-theme'));
 // the signal of the host under test: Material's body attribute, Docusaurus' html attribute, or only the browser preference (core example)
@@ -699,9 +699,9 @@ for (const key of Object.keys(tickKeys)) {
 
 // the engines paint the fill through their own pseudo-elements, which getComputedStyle does not report: the stylesheet is read
 test('the progress fill uses --ag-done in every engine and system colors in forced colors', () => {
-  expect(css).toContain('progress::-webkit-progress-value{background:var(--ag-done)}');
-  expect(css).toContain('progress::-moz-progress-bar{background:var(--ag-done)}');
-  expect(css).toMatch(/forced-colors:active\)\{[\s\S]*progress::-webkit-progress-value\{background:CanvasText\}[\s\S]*progress::-moz-progress-bar\{background:CanvasText\}/);
+  expect(css).toMatch(/progress::-webkit-progress-value\s*\{\s*background:\s*var\(--ag-done\);?\s*\}/);
+  expect(css).toMatch(/progress::-moz-progress-bar\s*\{\s*background:\s*var\(--ag-done\);?\s*\}/);
+  expect(css).toMatch(/forced-colors:\s*active\)\s*\{[\s\S]*progress::-webkit-progress-value\s*\{\s*background:\s*CanvasText;?\s*\}[\s\S]*progress::-moz-progress-bar\s*\{\s*background:\s*CanvasText;?\s*\}/);
 });
 
 // the bar sits in the head on a phone and stays visible in forced colors

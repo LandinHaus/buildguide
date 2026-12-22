@@ -34,6 +34,7 @@ Every command of the table runs the same way, after `devcontainer exec`:
 | `pnpm run lint` | Biome, no em dash or emoji, the same image in CI and the dev container, the strict flags in every tsconfig, strict TypeScript build of core and the Docusaurus plugin, tsc type check of the site |
 | `pnpm test` | Vitest unit tests of both packages and the site scripts, with coverage floors (each `vitest.config.mjs`) |
 | `pnpm run test:browser` | browser tests: docs site, core example, Docusaurus example |
+| `pnpm run format` | Biome formatter, rewrites the files |
 | `pnpm run docs` | docs site (Docusaurus) into `site/build/` |
 | `pnpm run dist` | release archives, then both npm packages packed and checked (`scripts/pack-check.mjs`) |
 

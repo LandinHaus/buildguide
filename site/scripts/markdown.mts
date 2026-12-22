@@ -19,7 +19,7 @@ export const SCHEMA = join(ROOT, 'packages/core/schema/buildguide.schema.json')
 const SNIPPET = /^([ \t]*)--8<-- "([^"]+)"[ \t]*$/gm
 const MARKER = /<!-- generated: (schema|tokens|files|precache)(?: (\S+))? -->/g
 const SECTION = /--8<-- \[(start|end):[\w-]+\]/
-const TOKEN = /--ag-([\w-]+):light-dark\((#[0-9a-fA-F]+), (#[0-9a-fA-F]+)\)/g
+const TOKEN = /--ag-([\w-]+):\s*light-dark\((#[0-9a-fA-F]+), (#[0-9a-fA-F]+)\)/g
 const DECLARED = /--ag-[\w-]+:\s*light-dark\(/g
 
 const dedent = (lines: string[]): string[] => {
