@@ -3,9 +3,12 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!.agents", "!.claude", "!**/vendor", "!**/dist"]
+    // release-please writes the changelogs and the manifest; the schema file is the golden output of pnpm run schema
+    "includes": ["**", "!.agents", "!.claude", "!**/vendor", "!**/dist", "!**/CHANGELOG.md", "!packages/core/schema", "!.release-please-manifest.json"]
   },
-  "formatter": { "enabled": false },
+  // pnpm run format writes it
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
   "linter": {
     "enabled": true,
     "rules": {

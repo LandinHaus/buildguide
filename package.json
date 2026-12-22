@@ -6,7 +6,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && pnpm run typecheck",
+    "format": "biome format --write .",
+    "lint": "biome lint . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && pnpm run typecheck",
     "typecheck": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run compile && pnpm --filter buildguide-site run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 --no-bail run test",
     "test:browser": "pnpm -r --workspace-concurrency=1 --no-bail run test:browser && pnpm --filter @landinhaus/docusaurus-plugin-buildguide run build && BUILDGUIDE_SITE=../docusaurus/example/build pnpm --filter @landinhaus/buildguide run test:browser",
