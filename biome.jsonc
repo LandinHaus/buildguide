@@ -1,10 +1,11 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "ignoreUnknown": true,
-    // release-please writes the changelogs and the manifest; the schema file is the golden output of pnpm run schema
-    "includes": ["**", "!.agents", "!.claude", "!**/vendor", "!**/dist", "!**/CHANGELOG.md", "!packages/core/schema", "!.release-please-manifest.json"]
+    // release-please writes the changelogs and the manifest; the schema file is the golden output of pnpm run schema,
+    // prototype/compare.mjs writes comparison/
+    "includes": ["**", "!.agents", "!.claude", "!**/vendor", "!**/dist", "!**/CHANGELOG.md", "!packages/core/schema", "!.release-please-manifest.json", "!packages/core/prototype/comparison"]
   },
   // pnpm run format writes it
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },

@@ -699,8 +699,8 @@ for (const key of Object.keys(tickKeys)) {
 
 // the engines paint the fill through their own pseudo-elements, which getComputedStyle does not report: the stylesheet is read
 test('the progress fill uses --ag-done in every engine and system colors in forced colors', () => {
-  expect(css).toMatch(/progress::-webkit-progress-value\s*\{\s*background:\s*var\(--ag-done\)/);
-  expect(css).toMatch(/progress::-moz-progress-bar\s*\{\s*background:\s*var\(--ag-done\)/);
+  expect(css).toMatch(/progress::-webkit-progress-value\s*\{\s*background:\s*var\(--ag-done\);?\s*\}/);
+  expect(css).toMatch(/progress::-moz-progress-bar\s*\{\s*background:\s*var\(--ag-done\);?\s*\}/);
   expect(css).toMatch(/forced-colors:\s*active\)\s*\{[\s\S]*progress::-webkit-progress-value\s*\{\s*background:\s*CanvasText;?\s*\}[\s\S]*progress::-moz-progress-bar\s*\{\s*background:\s*CanvasText;?\s*\}/);
 });
 
