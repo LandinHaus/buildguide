@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "start": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run prepack && docusaurus start",
     "build": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run prepack && docusaurus build",

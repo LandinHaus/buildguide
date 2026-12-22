@@ -16,7 +16,7 @@ Docs: https://landinhaus.github.io/buildguide/
    tar -xzf buildguide-<version>.tar.gz -C assets/
    ```
 
-   For boards and 3D assemblies, install `@landinhaus/buildguide` from npm (`npm install @landinhaus/buildguide`) and serve `node_modules/@landinhaus/buildguide/lib/` along with the sibling files returned by `vendorFiles()` (`vendor/joint/joint.min.js`, `vendor/libavoid/index.js`, `vendor/libavoid/libavoid.wasm`, `vendor/three/three.module.js`, `vendor/three/three.core.js`) under the same folder.
+   The package and its check CLI need Node.js 22 or later. For boards and 3D assemblies, install `@landinhaus/buildguide` from npm (`npm install @landinhaus/buildguide`) and serve `node_modules/@landinhaus/buildguide/lib/` along with the sibling files returned by `vendorFiles()` (`vendor/joint/joint.min.js`, `vendor/libavoid/index.js`, `vendor/libavoid/libavoid.wasm`, `vendor/three/three.module.js`, `vendor/three/three.core.js`) under the same folder.
    <!-- --8<-- [end:release] -->
 
 2. Put the components into your own pages. The page owns its title, notices, text and navigation: a component draws only a BOM checklist, the text steps, one board (wiring or tubing) or the 3D assembly (`data-buildguide="assembly"`; its STL models are paths relative to the data file). Use as many as you like on one page, each board once:

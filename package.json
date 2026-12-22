@@ -2,6 +2,9 @@
   "name": "buildguide-monorepo",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && pnpm run typecheck",
     "typecheck": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run compile && pnpm --filter buildguide-site run typecheck",

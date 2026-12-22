@@ -17,7 +17,7 @@ env:
   # Dependabot does not track these images: bump them by hand
   REUSE_IMAGE: docker.io/fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6
 jobs:
-  # light for a release pull request that changes only versions and changelogs: `test` skips;
+  # light for a release pull request that changes only versions and changelogs: `test` and `test-oldest` skip;
   # skipped on every other pull request and event, which run everything.
   # `browsers` runs in the merge queue and weekly, not on a pull request
   release-pr:
@@ -65,6 +65,28 @@ jobs:
       - run: pnpm run lint
       - run: pnpm test
       - run: pnpm audit --audit-level high
+  # the oldest Node.js line the published packages support (their engines.node); `test` runs the newest
+  test-oldest:
+    needs: release-pr
+    if: ${{ github.event_name != 'push' && !cancelled() && needs.release-pr.outputs.light != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm at the version of packageManager in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --workspace-concurrency=1 --filter './packages/*' run test
   # the browser tests and the distribution archives: the queue and the weekly run run them, a pull request does not
   browsers:
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }}
@@ -118,14 +140,14 @@ jobs:
         run: .github/scripts/release-guard.sh
   check:
     if: ${{ always() && github.event_name != 'push' }}
-    needs: [release-pr, gates, test, browsers, repo-guards]
+    needs: [release-pr, gates, test, test-oldest, browsers, repo-guards]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test, browsers' || github.event_name == 'pull_request' && 'release-pr, browsers' || 'release-pr' }}
+          allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test, test-oldest, browsers' || github.event_name == 'pull_request' && 'release-pr, browsers' || 'release-pr' }}
   failure-issue:
     needs: [check, codeql]
     if: ${{ !cancelled() && github.event_name == 'schedule' }}
