@@ -1,5 +1,5 @@
-// Packs both npm packages and checks each tarball with publint and Are The Types Wrong; any error fails. pnpm run dist runs
-// it and puts both tools on the PATH. knip checks the imports against the declared dependencies (knip.js).
+// Packs both npm packages and checks each tarball with publint and Are The Types Wrong; any error fails. knip checks
+// the imports against the declared dependencies (knip.js).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -31,10 +31,10 @@ for (const [prefix, attwArgs] of Object.entries(PACKAGES)) {
   }
   const tgz = join(out, found[0]);
   // publint exits non-zero on errors only; its warnings pass
-  ok = passed(spawnSync('publint', ['run', '--pack', 'false', tgz], SHOW)) && ok;
+  ok = passed(spawnSync('pnpm', ['exec', 'publint', 'run', '--pack', 'false', tgz], SHOW)) && ok;
   // attw exits 0 on a tarball with no types at all, so core's declaration must be in it
   if (prefix === 'landinhaus-buildguide-')
     ok = passed(spawnSync('tar', ['-tzf', tgz, 'package/lib/buildguide-check.d.mts'], SHOW)) && ok;
-  ok = passed(spawnSync('attw', [tgz, ...attwArgs], SHOW)) && ok;
+  ok = passed(spawnSync('pnpm', ['exec', 'attw', tgz, ...attwArgs], SHOW)) && ok;
 }
 process.exit(ok ? 0 : 1);

@@ -613,8 +613,8 @@
   border-radius: 8px;
 }
 .ag-guide.ag-zoom-dialog::backdrop {
-  --backdrop: #000b;
-  background: var(--backdrop);
+  --ag-backdrop: #000b;
+  background: var(--ag-backdrop);
 }
 .ag-guide.ag-zoom-dialog > button {
   display: block;
@@ -1127,9 +1127,9 @@ body.ag-no-scroll {
 @media print {
   .ag-guide,
   .ag-tabbed > .ag-guide {
-    --paper: #fff;
+    --ag-paper: #fff;
     padding: 0;
-    background: var(--paper);
+    background: var(--ag-paper);
   }
   .ag-guide .ag-tabs,
   .ag-guide .ag-steps,

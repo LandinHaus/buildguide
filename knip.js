@@ -11,7 +11,7 @@ export default ({ production }) => ({
     '.': {},
     'packages/core': { entry: ['prototype/compare.mjs', 'example/*.css'] },
     'packages/docusaurus': {
-      entry: ['src/*.css', 'example/src/css/*.css'],
+      entry: ['src/*.css!', 'example/src/css/*.css'],
       // the example site does not ship; its config also tells knip that @docusaurus/core aliases useGlobalData
       ...(production
         ? { ignoreDependencies: ['@docusaurus/useGlobalData'], ignore: ['lib/**'] } // lib/ is built from src/
