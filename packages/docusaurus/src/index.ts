@@ -67,12 +67,12 @@ function buildguide(context: Pick<LoadContext, 'siteDir' | 'baseUrl'>, options: 
         try {
           loaded = JSON.parse(readFileSync(file, 'utf8'));
         } catch (error) {
-          throw new Error(`${name}: ${(error as Error).message}`);
+          throw new Error(`${name}: ${(error as Error).message}`, { cause: error });
         }
         // the version first: data of another version is refused whole, without the schema's problems with its keys;
         // a root that is no object keeps the schema's message
         const version = loaded && typeof loaded === 'object' && !Array.isArray(loaded) && versionProblem(loaded);
-        if (version) throw new Error(`${name}:\n${version}`);
+        if (version) throw new Error(`${name}:\n${String(version)}`);
         // before the check: it reads the data as the schema describes it
         // a key outside a closed set (propertyNames) gives two errors: the one of its value names the key, the other repeats it without
         if (!validate(loaded))

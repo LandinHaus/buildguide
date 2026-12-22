@@ -1,7 +1,7 @@
 // Browser checks of the example guide components. Every expectation is derived from example/guide.json.
 // The example pages exist in the core example and the Docusaurus example: /example/{bom,steps,wiring,tubing,assembly,all,guide}/.
 import { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { TEXT, GRAPHICS } from './contrast-pairs.mjs';
 
@@ -585,7 +585,7 @@ test('host styles do not restyle the components', async ({ page }) => {
 // the stylesheet's own colors: --ag-<name>:light-dark(light, dark)
 const css = readFileSync(new URL('../src/buildguide.css', import.meta.url), 'utf8');
 const rgb = (hex) => {
-  const full = hex.length === 4 ? '#' + [...hex.slice(1)].map((c) => c + c).join('') : hex,
+  const full = hex.length === 4 ? '#' + Array.from(hex.slice(1), (c) => c + c).join('') : hex,
     n = parseInt(full.slice(1), 16);
   return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`;
 };
@@ -1615,7 +1615,7 @@ test('progress reset: asks first, Cancel keeps the progress, OK removes it every
     dialogs = [];
   page.once('dialog', (d) => {
     dialogs.push([d.type(), d.message()]);
-    d.dismiss();
+    void d.dismiss();
   });
   await bomOf(page).locator('[data-action=reset-progress]').click();
   await expect.poll(() => dialogs).toEqual([['confirm', 'Reset the saved progress of this guide?']]);

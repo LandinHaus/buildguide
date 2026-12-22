@@ -1,6 +1,5 @@
 // <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="wiring"/>, <BuildGuide view="assembly"/> and <BuildGuide view="guide"/>: one guide component, any number per page.
 // guide="ID" shows a guide of the plugin's guides option. The URLs come from the plugin's <meta name="buildguide">; the data is fetched once per file (guide.json, guides/ID.json).
-// biome-ignore lint/correctness/noUndeclaredDependencies: Docusaurus alias, provided by @docusaurus/core
 import { usePluginData } from '@docusaurus/useGlobalData';
 import React, { useEffect, useRef } from 'react';
 

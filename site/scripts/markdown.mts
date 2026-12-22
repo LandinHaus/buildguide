@@ -41,7 +41,7 @@ export function snippet(spec: string, root = ROOT): string {
   return lines.filter((l) => !SECTION.test(l)).join('\n');
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: a JSON Schema node, read key by key
+// oxlint-disable-next-line typescript/no-explicit-any -- a JSON Schema node, read key by key
 type Node = any;
 
 /** The node with its $ref filled in; keys next to the $ref win. */

@@ -12,7 +12,7 @@ for (const [, name, light, dark] of css.matchAll(/--ag-([\w-]+):\s*light-dark\((
 }
 
 const channel = (hex, i) => {
-  const full = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);
+  const full = hex.length === 4 ? Array.from(hex.slice(1), (c) => c + c).join('') : hex.slice(1);
   const v = parseInt(full.slice(i * 2, i * 2 + 2), 16) / 255;
   return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 };

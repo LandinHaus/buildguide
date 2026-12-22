@@ -2,7 +2,7 @@
 // by keyboard and every page against WCAG 2.2 AA in light, dark and print at 390 and 1440 px. The components themselves
 // are tested by packages/core/tests against the core and Docusaurus examples.
 import { readdirSync, readFileSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const ORIGIN = 'http://127.0.0.1:8080';
@@ -243,7 +243,7 @@ test('text contrast without data-theme, as on a page without JavaScript', async 
 });
 
 test('search: the index of the built site answers a query', async ({ page }) => {
-  await page.goto(`${BASE}`);
+  await page.goto(BASE);
   const hits = await page.evaluate(async (base) => {
     const pagefind = await import(`${base}pagefind/pagefind.js`);
     const search = await pagefind.search('storage');

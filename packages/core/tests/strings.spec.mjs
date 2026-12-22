@@ -139,7 +139,7 @@ test('a guide in a German element takes the shipped German texts and shows and s
   // Reset progress asks first, in German too
   page.once('dialog', (d) => {
     texts.push(d.message());
-    d.accept();
+    void d.accept();
   });
   await steps.locator('[data-action=reset-progress]').click();
   await expect(steps.locator('[data-action=undo-progress]')).toBeVisible();

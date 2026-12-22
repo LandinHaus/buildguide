@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node", "vitest", "react", "jsx-a11y"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "options": { "typeAware": true, "denyWarnings": true, "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": [".agents/**", ".claude/**", "**/vendor/**", "**/lib/**", "**/build/**", "**/dist/**"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/require-array-sort-compare": "error",
+    "promise/no-nesting": "error",
+    "import/no-cycle": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/no-disabled-tests": "error",
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-cond-assign": ["error", "always"],
+    "no-case-declarations": "error",
+    "no-constructor-return": "error",
+    "array-callback-return": ["error", { "checkForEach": true }],
+    "no-fallthrough": "error",
+    "react/button-has-type": "error",
+    "react/jsx-no-target-blank": "error",
+    "promise/always-return": ["error", { "ignoreLastCallback": true }],
+    // off: the code asserts the types of DOM nodes and parsed JSON it has checked itself
+    "typescript/no-unsafe-type-assertion": "off",
+    // off: helpers stay next to their one use
+    "unicorn/consistent-function-scoping": "off",
+    // off: a leading underscore marks the globals the browser tests set in the page
+    "no-underscore-dangle": "off",
+    // off: callbacks reuse short names on purpose
+    "no-shadow": "off",
+    // off: a re-render replaces a handler by assigning it
+    "unicorn/prefer-add-event-listener": "off",
+    // off: sorting in place is how this code sorts; the published packages sort arrays they have just made
+    "unicorn/no-array-sort": "off",
+    // off: the methods taken off their objects are closures, or are called with .call
+    "typescript/unbound-method": "off",
+    // off: String() on guide data guards values the types promise and the JSON may not hold
+    "typescript/no-unnecessary-type-conversion": "off",
+    // off: unknown guide data reaches the page and the messages as text on purpose
+    "typescript/no-base-to-string": "off",
+    // off: the automatic JSX runtime needs no React in scope
+    "react/react-in-jsx-scope": "off"
+  },
+  "overrides": [
+    // off in plain JavaScript: the values from fixtures and the page have no types to check
+    {
+      "files": ["**/*.mjs", "packages/core/prototype/**"],
+      "rules": { "typescript/restrict-template-expressions": "off" }
+    },
+    {
+      "files": ["packages/core/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          { "patterns": [{ "group": ["node:*", "node:*/**"], "message": "The browser library runs without Node." }] }
+        ]
+      }
+    },
+    { "files": ["packages/core/src/buildguide-check.mts"], "rules": { "no-restricted-imports": "off" } }
+  ]
+}
