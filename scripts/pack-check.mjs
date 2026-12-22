@@ -17,12 +17,17 @@ const run = (cmd, args) => {
 };
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-if (!run('pnpm', ['--workspace-concurrency=1', '--filter', './packages/*', 'pack', '--pack-destination', resolve(out)])) process.exit(1);
+if (!run('pnpm', ['--workspace-concurrency=1', '--filter', './packages/*', 'pack', '--pack-destination', resolve(out)]))
+  process.exit(1);
 const files = readdirSync(out);
 let ok = true;
 for (const [prefix, attwArgs] of Object.entries(PACKAGES)) {
   const found = files.filter((f) => f.startsWith(prefix) && f.endsWith('.tgz'));
-  if (found.length !== 1) { console.error(`expected one ${prefix}*.tgz in ${out}, found ${found.length}`); ok = false; continue; }
+  if (found.length !== 1) {
+    console.error(`expected one ${prefix}*.tgz in ${out}, found ${found.length}`);
+    ok = false;
+    continue;
+  }
   const tgz = join(out, found[0]);
   // publint exits non-zero on errors only; its warnings pass
   ok = run('node_modules/.bin/publint', ['run', '--pack', 'false', tgz]) && ok;

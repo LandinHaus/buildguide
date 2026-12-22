@@ -1,12 +1,12 @@
 /** The facts the navbar's repository widget shows. Each is absent when GitHub did not give it. */
 export interface RepoFacts {
-  tag?: string
-  stars?: number
-  forks?: number
+  tag?: string;
+  stars?: number;
+  forks?: number;
 }
 
 /** The widget's own request, the build's `fetch` unless a test passes one. */
-type Fetch = (url: string, init: RequestInit) => Promise<Response>
+type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
  * Stars, forks and the latest release tag (else the newest tag) of a GitHub repository, read at
@@ -27,24 +27,21 @@ export async function repoFacts(
         ...(token && { Authorization: `Bearer ${token}` }),
       },
       signal: AbortSignal.timeout(5000),
-    })
-    if (!response.ok) throw new Error(`${path}: ${response.status}`)
-    return response.json()
-  }
+    });
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response.json();
+  };
   const latestTag = async (): Promise<unknown> => {
     try {
-      return (await get('/releases/latest')).tag_name
+      return (await get('/releases/latest')).tag_name;
     } catch {
-      return (await get('/tags'))[0]?.name
+      return (await get('/tags'))[0]?.name;
     }
-  }
-  const [info, tag] = await Promise.all([
-    get('').catch(() => undefined),
-    latestTag().catch(() => undefined),
-  ])
-  const facts: RepoFacts = {}
-  if (typeof tag === 'string') facts.tag = tag
-  if (typeof info?.stargazers_count === 'number') facts.stars = info.stargazers_count
-  if (typeof info?.forks_count === 'number') facts.forks = info.forks_count
-  return facts
+  };
+  const [info, tag] = await Promise.all([get('').catch(() => undefined), latestTag().catch(() => undefined)]);
+  const facts: RepoFacts = {};
+  if (typeof tag === 'string') facts.tag = tag;
+  if (typeof info?.stargazers_count === 'number') facts.stars = info.stargazers_count;
+  if (typeof info?.forks_count === 'number') facts.forks = info.forks_count;
+  return facts;
 }

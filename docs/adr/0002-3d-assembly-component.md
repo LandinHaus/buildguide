@@ -26,15 +26,15 @@ This changes the line of #47 that reads "three.js bundled or pinned" to "no thir
 
 Gzip level 6 as in `packages/core/tests/size.test.mjs`, 2026-10-28. Library bundles built with esbuild 0.28.2 (`--bundle --minify --format=iife`) from the npm release named, the entry file importing only the listed names. "Alone" is what a page with an assembly block downloads for the renderer, without models.
 
-| Option | Alone, gzipped | License (npm metadata) | Loads on demand | Offline | Notes |
-|---|---|---|---|---|---|
-| Own WebGL renderer (prototype) | 4187, plus 155 in `buildguide.js` and 140 in `buildguide.css` | MIT (this repository) | yes, `loadScript` from the call site | yes, no request but the models | STL only; camera, step motion, keyboard, step list included |
-| three.js 0.186.1, tree-shaken: renderer, standard material, two lights, STL loader, orbit controls | 142591 | MIT | yes, if bundled as one classic file | yes | the 0.186.1 package has no classic (non-module) build, so the file is a generated bundle; the scene, camera and step logic are still ours |
-| three.js 0.186.1, whole namespace | 191625 | MIT | as above | yes | `three.module.js` plus `three.core.js` unbundled: 131382 plus 288150, modules only |
-| OGL 1.0.11: renderer, camera, mesh, program, geometry, orbit | 15844 | Unlicense | yes, if bundled | yes | no loader, no lighting: shader and STL parser are still ours, so nothing is saved over the prototype |
-| twgl.js 7.0.0: program, buffer and draw helpers, `m4` | 13528 (`twgl-full.js` as published: 87370) | MIT | yes | yes | helpers only: no camera, no loader |
-| regl 2.1.1 (`regl.min.js` as published) | 28458 | MIT | yes | yes | state wrapper only: no camera, no loader |
-| `@google/model-viewer` 4.4.0 (`model-viewer-umd.min.js`, three inside) | 289966 (143873 without three, which it then needs separately) | Apache-2.0 | yes, as a custom element | not by default, see below | glTF and GLB only, no STL |
+| Option                                                                                             | Alone, gzipped                                                | License (npm metadata) | Loads on demand                      | Offline                        | Notes                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------- | ------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Own WebGL renderer (prototype)                                                                     | 4187, plus 155 in `buildguide.js` and 140 in `buildguide.css` | MIT (this repository)  | yes, `loadScript` from the call site | yes, no request but the models | STL only; camera, step motion, keyboard, step list included                                                                               |
+| three.js 0.186.1, tree-shaken: renderer, standard material, two lights, STL loader, orbit controls | 142591                                                        | MIT                    | yes, if bundled as one classic file  | yes                            | the 0.186.1 package has no classic (non-module) build, so the file is a generated bundle; the scene, camera and step logic are still ours |
+| three.js 0.186.1, whole namespace                                                                  | 191625                                                        | MIT                    | as above                             | yes                            | `three.module.js` plus `three.core.js` unbundled: 131382 plus 288150, modules only                                                        |
+| OGL 1.0.11: renderer, camera, mesh, program, geometry, orbit                                       | 15844                                                         | Unlicense              | yes, if bundled                      | yes                            | no loader, no lighting: shader and STL parser are still ours, so nothing is saved over the prototype                                      |
+| twgl.js 7.0.0: program, buffer and draw helpers, `m4`                                              | 13528 (`twgl-full.js` as published: 87370)                    | MIT                    | yes                                  | yes                            | helpers only: no camera, no loader                                                                                                        |
+| regl 2.1.1 (`regl.min.js` as published)                                                            | 28458                                                         | MIT                    | yes                                  | yes                            | state wrapper only: no camera, no loader                                                                                                  |
+| `@google/model-viewer` 4.4.0 (`model-viewer-umd.min.js`, three inside)                             | 289966 (143873 without three, which it then needs separately) | Apache-2.0             | yes, as a custom element             | not by default, see below      | glTF and GLB only, no STL                                                                                                                 |
 
 Offline of `<model-viewer>`: the published bundle contains the default locations `https://www.gstatic.com/draco/versioned/decoders/1.5.6/` and `https://www.gstatic.com/basis-universal/versioned/2021-04-15-ba1c3e4/` (found by searching the file). The bundle was not run, so whether a page requests them only for Draco or KTX2 content is unverified; the locations can be overridden in its API (unverified). It animates through the animation clips stored in a glTF file, so each assembly step would be authored as a clip in the CAD export, not as data in the guide. Not measured on a page.
 
@@ -46,15 +46,15 @@ How the library numbers were made: `npm install --legacy-peer-deps` of the relea
 
 A page with two clamp halves and two bolts: the lower half rises into place, the upper half lowers onto it, the bolts drop in along their axes. The clamp halves are the handle clamp of `cad/` in AutoLever, rendered with OpenSCAD 2021.01 in about 2 seconds for both halves; the bolt is invented. Struts, nuts and washers are not modeled.
 
-| Part | Raw | Gzipped |
-|---|---|---|
-| `buildguide-assembly.js` | 10351 | 4187 |
-| call site in `buildguide.js` | | +155 (12157 of 12700) |
-| rules in `buildguide.css` | | +140 (5910 of 6300) |
-| `clamp-top.stl`, 1376 triangles | 68884 | 15471 |
-| `clamp-bottom.stl`, 1390 triangles | 69584 | 15687 |
-| `bolt.stl`, 148 triangles | 7484 | 1320 |
-| one assembly page, all of the above | about 156 kB | about 37 kB |
+| Part                                | Raw          | Gzipped               |
+| ----------------------------------- | ------------ | --------------------- |
+| `buildguide-assembly.js`            | 10351        | 4187                  |
+| call site in `buildguide.js`        |              | +155 (12157 of 12700) |
+| rules in `buildguide.css`           |              | +140 (5910 of 6300)   |
+| `clamp-top.stl`, 1376 triangles     | 68884        | 15471                 |
+| `clamp-bottom.stl`, 1390 triangles  | 69584        | 15687                 |
+| `bolt.stl`, 148 triangles           | 7484         | 1320                  |
+| one assembly page, all of the above | about 156 kB | about 37 kB           |
 
 The models are three quarters of the transfer. They are unindexed binary STL (50 bytes per triangle); indexing the vertices would shrink them (not measured). Whether a host compresses `.stl` files is not measured; a host that serves them as plain binary sends 146 kB raw for this assembly.
 

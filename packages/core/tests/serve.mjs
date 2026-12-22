@@ -14,8 +14,18 @@ if (FROM_REPO.startsWith('..') || isAbsolute(FROM_REPO)) throw new Error(`folder
 const ROOT = await realpath(FOLDER);
 if (!(await stat(ROOT)).isDirectory()) throw new Error(`not a directory: ${ROOT}`);
 // when serving this package directly (no built site), resolve /lib/vendor/* from installed dependencies without copying them
-const VENDOR = process.argv[3] ? new Map() : new Map(vendorFiles().map(v => [`/lib/${v.path}`, v.file]));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg' };
+const VENDOR = process.argv[3] ? new Map() : new Map(vendorFiles().map((v) => [`/lib/${v.path}`, v.file]));
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+};
 
 createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'https://x').pathname);
@@ -30,7 +40,10 @@ createServer(async (req, res) => {
       return;
     }
     const rel = relative(ROOT, file);
-    if (rel.startsWith('..') || isAbsolute(rel)) { res.writeHead(400).end(); return; }
+    if (rel.startsWith('..') || isAbsolute(rel)) {
+      res.writeHead(400).end();
+      return;
+    }
   }
   try {
     const body = await readFile(file);

@@ -1,4 +1,4 @@
-import type { SidebarsConfig } from '@docusaurus/plugin-content-docs'
+import type { SidebarsConfig } from '@docusaurus/plugin-content-docs';
 
 // The groups are headings, not toggles: every page is one click away, in the phone menu too
 const group = (label: string, items: { id: string; label: string }[]) => ({
@@ -6,7 +6,7 @@ const group = (label: string, items: { id: string; label: string }[]) => ({
   label,
   collapsible: false,
   items: items.map((item) => ({ type: 'doc' as const, ...item })),
-})
+});
 
 export default {
   docs: [
@@ -35,4 +35,4 @@ export default {
       { id: 'example/second', label: 'Two guides' },
     ]),
   ],
-} satisfies SidebarsConfig
+} satisfies SidebarsConfig;

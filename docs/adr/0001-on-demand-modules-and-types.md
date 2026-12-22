@@ -12,11 +12,11 @@ Status: decisions 1 and 2 are implemented (spike #129): the progress, export, ta
 
 Base `f39be44`, gzip level 6 as in `packages/core/tests/size.test.mjs`.
 
-| File | Gzipped | Budget | Left |
-|---|---|---|---|
-| `buildguide.js` | 12217 | 12700 | 483 |
-| `buildguide-board.js` | 9052 | 9900 | 848 |
-| `buildguide.css` | 5770 | 6300 | 530 |
+| File                  | Gzipped | Budget | Left |
+| --------------------- | ------- | ------ | ---- |
+| `buildguide.js`       | 12217   | 12700  | 483  |
+| `buildguide-board.js` | 9052    | 9900   | 848  |
+| `buildguide.css`      | 5770    | 6300   | 530  |
 
 The issue text quotes 11555 of 11600 for `buildguide.js`: the budget was raised since (#141, #145). The rule "split, do not raise" stands.
 
@@ -24,20 +24,20 @@ The issue text quotes 11555 of 11600 for `buildguide.js`: the budget was raised 
 
 "Alone" is the gzip size of the new file, "core" the change in `buildguide.js` after the code moved out and a call site (and, where the code needs core's state, a context object) was added. Rows marked prototype were written for this spike and not run in a browser; rows marked estimate are not measured on code.
 
-| Candidate | Alone | Core | Basis |
-|---|---|---|---|
-| Loader helper `ext(name)` | | +34 | prototype; reuses `loadScript` and the base URL of `boardRenderer` |
-| Progress: export, import, reset, undo (lines 29-31 and 248-284 of `buildguide.js`, passive listeners stay) | 1178 | -636 | prototype, context object included |
-| Tabs (`mountTabs`) | 1783 | -1256 | prototype, helpers passed in |
-| Progress and tabs together | | -1885 | prototype; leaves 2368 bytes of the 12700 |
-| CSV of the BOM (exists today) | 279 | -90 | prototype; too small to move alone |
-| Print all connections and CSV of boards (#75) | about 650 | about +100 | estimate; +261 measured when inline (comment on #75) |
-| Image zoom dialog (#76) | 333 | +104 | prototype of the module; the call site was measured in the file; needs about 300 bytes of CSS too |
-| UI strings (#77): English table kept in core | | about +300 | estimate: 66 distinct literals, 1001 bytes raw, 534 gzipped as text, 723 as a keyed table, plus the lookups |
-| UI strings: one more language | about 550 | 0 | estimate, loaded only when a language is set |
-| Fullscreen (board only) | 523 | -306 | prototype range cut; no context cost measured |
-| Board-only interface in `buildguide.js` (steps, toolbar, summary, rows, fit) | about 2400 to 2800 | -1900 to -2200 before the context object | range cut only; not worth doing before the others |
-| Text steps (`renderSteps`) | 512 | -223 | stays: used by a whole view and just shipped |
+| Candidate                                                                                                  | Alone              | Core                                     | Basis                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------- | ------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Loader helper `ext(name)`                                                                                  |                    | +34                                      | prototype; reuses `loadScript` and the base URL of `boardRenderer`                                          |
+| Progress: export, import, reset, undo (lines 29-31 and 248-284 of `buildguide.js`, passive listeners stay) | 1178               | -636                                     | prototype, context object included                                                                          |
+| Tabs (`mountTabs`)                                                                                         | 1783               | -1256                                    | prototype, helpers passed in                                                                                |
+| Progress and tabs together                                                                                 |                    | -1885                                    | prototype; leaves 2368 bytes of the 12700                                                                   |
+| CSV of the BOM (exists today)                                                                              | 279                | -90                                      | prototype; too small to move alone                                                                          |
+| Print all connections and CSV of boards (#75)                                                              | about 650          | about +100                               | estimate; +261 measured when inline (comment on #75)                                                        |
+| Image zoom dialog (#76)                                                                                    | 333                | +104                                     | prototype of the module; the call site was measured in the file; needs about 300 bytes of CSS too           |
+| UI strings (#77): English table kept in core                                                               |                    | about +300                               | estimate: 66 distinct literals, 1001 bytes raw, 534 gzipped as text, 723 as a keyed table, plus the lookups |
+| UI strings: one more language                                                                              | about 550          | 0                                        | estimate, loaded only when a language is set                                                                |
+| Fullscreen (board only)                                                                                    | 523                | -306                                     | prototype range cut; no context cost measured                                                               |
+| Board-only interface in `buildguide.js` (steps, toolbar, summary, rows, fit)                               | about 2400 to 2800 | -1900 to -2200 before the context object | range cut only; not worth doing before the others                                                           |
+| Text steps (`renderSteps`)                                                                                 | 512                | -223                                     | stays: used by a whole view and just shipped                                                                |
 
 What follows from the numbers:
 
@@ -67,10 +67,10 @@ No source in TypeScript:
 
 JSDoc with `tsc --checkJs` as a check only keeps the rule. Measured with TypeScript 7.0.2 over `buildguide.js` and `buildguide-board.js` (`--allowJs --checkJs --noEmit --lib es2023,dom,dom.iterable`):
 
-| Setting | Errors |
-|---|---|
-| the flags above (defaults of TypeScript 7, strict) | 273, of which 187 are untyped parameters (TS7006) |
-| the flags above plus `--strict false` | 16: globals the code adds (`window.BuildGuide`, `BuildGuideBoard`, `document$`, `joint`), `dataset` and `src` on elements typed as `Element`, one `fetch` overload; none is a logic fault |
+| Setting                                            | Errors                                                                                                                                                                                    |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the flags above (defaults of TypeScript 7, strict) | 273, of which 187 are untyped parameters (TS7006)                                                                                                                                         |
+| the flags above plus `--strict false`              | 16: globals the code adds (`window.BuildGuide`, `BuildGuideBoard`, `document$`, `joint`), `dataset` and `src` on elements typed as `Element`, one `fetch` overload; none is a logic fault |
 
 Effect on the published packages: none. No emit, no change to the files that ship. Costs: a `typescript` dev dependency (3.6 MB installed), a `tsconfig.json`, an `npm run typecheck` step in `npm run lint` and the `check` job, and the 16 fixes. Put the globals and the guide data types in a `.d.ts` file outside `src/`; annotate inline only at module boundaries. The check is `tsc -p packages/core` (the `npm run typecheck` script): `packages/core/tsconfig.json` lists `buildguide.js`, `buildguide-board.js` and the `.d.ts` in `files`, so the declarations are part of every run. Going strict later needs about 190 parameter types and costs bytes (see above), so it is not part of this decision.
 

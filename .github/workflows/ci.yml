@@ -8,7 +8,7 @@ on:
   merge_group:
   # CodeQL's weekly scan of main (it was `codeql.yml`'s schedule); the other jobs then test main as it is
   schedule:
-    - cron: '21 3 * * 3'
+    - cron: "21 3 * * 3"
 permissions: {}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}

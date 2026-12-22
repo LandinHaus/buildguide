@@ -1,7 +1,5 @@
 {
-  "problems": [
-    "formatVersion: missing, this check reads version 1"
-  ],
+  "problems": ["formatVersion: missing, this check reads version 1"],
   "guide": {
     "storage": "test-guide",
     "steps": { "items": [{ "id": "a", "title": "" }] }

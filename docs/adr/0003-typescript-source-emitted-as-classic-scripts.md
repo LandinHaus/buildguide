@@ -16,13 +16,13 @@ Status: accepted. Supersedes decision 3 and the TypeScript section of [0001](000
 
 Emitted with TypeScript 7.0.2, measured with zlib level 6 against the budgets:
 
-| File | Budget | Hand-written script before | Emitted |
-|---|---|---|---|
-| `buildguide.js` | 12,700 | 12,174 | 10,360 |
-| `buildguide-board.js` | 9,900 | 9,015 | 7,504 |
-| `buildguide-progress.js` | 850 | 771 | 632 |
-| `buildguide-zoom.js` | 1,000 | 944 | 674 |
-| `buildguide-export.js` | 1,090 | 988 | 816 |
+| File                     | Budget | Hand-written script before | Emitted |
+| ------------------------ | ------ | -------------------------- | ------- |
+| `buildguide.js`          | 12,700 | 12,174                     | 10,360  |
+| `buildguide-board.js`    | 9,900  | 9,015                      | 7,504   |
+| `buildguide-progress.js` | 850    | 771                        | 632     |
+| `buildguide-zoom.js`     | 1,000  | 944                        | 674     |
+| `buildguide-export.js`   | 1,090  | 988                        | 816     |
 
 The compiler reprints the code (four-space indentation, one statement per line). With comments the emitted `buildguide.js` measured 12,560 bytes before typing, 140 bytes under its budget; without them the string table and the tabs work have room again.
 

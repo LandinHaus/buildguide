@@ -1,7 +1,5 @@
 {
-  "problems": [
-    "formatVersion: 2 is not readable, this check reads version 1"
-  ],
+  "problems": ["formatVersion: 2 is not readable, this check reads version 1"],
   "guide": {
     "formatVersion": 2,
     "storage": "test-guide",

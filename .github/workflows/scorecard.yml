@@ -5,7 +5,7 @@ name: Scorecard
 on:
   branch_protection_rule:
   schedule: # publish_results supports only the default branch, which the schedule runs on
-    - cron: '52 1 * * 1'
+    - cron: "52 1 * * 1"
 
 permissions: {}
 

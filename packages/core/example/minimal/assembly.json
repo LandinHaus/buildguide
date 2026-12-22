@@ -5,14 +5,33 @@
     "models": { "plate": "models/plate.stl", "cover": "models/cover.stl", "screw": "models/m4x10.stl" },
     "parts": [
       { "id": "plate", "title": "Base plate", "model": "plate", "step": "plate", "explode": [0, 0, -40] },
-      { "id": "cover", "title": "Cover", "model": "cover", "color": "#4f8a6b", "step": "cover", "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 8, 1] }
+      {
+        "id": "cover",
+        "title": "Cover",
+        "model": "cover",
+        "color": "#4f8a6b",
+        "step": "cover",
+        "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 8, 1]
+      }
     ],
     "fasteners": [
-      { "model": "screw", "kind": "M4x10", "host": "cover", "instances": [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -20, 0, 12, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 0, 12, 1]] }
+      {
+        "model": "screw",
+        "kind": "M4x10",
+        "host": "cover",
+        "instances": [
+          [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -20, 0, 12, 1],
+          [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 20, 0, 12, 1]
+        ]
+      }
     ],
     "steps": [
       { "id": "plate", "title": "Lay out the base plate" },
-      { "id": "cover", "title": "Screw on the cover", "text": "Put the cover on the plate and fix it with two M4x10 screws." }
+      {
+        "id": "cover",
+        "title": "Screw on the cover",
+        "text": "Put the cover on the plate and fix it with two M4x10 screws."
+      }
     ],
     "section": "y",
     "downloads": [{ "title": "Cover (STEP)", "file": "cad/cover.step" }]

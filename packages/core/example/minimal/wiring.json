@@ -10,7 +10,13 @@
         "BK": { "line": "#1f2937", "outline": "#000000" }
       },
       "parts": {
-        "PSU": { "name": "Power supply", "sub": "12 V DC", "at": [40, 40], "size": [150, 80], "ports": { "bottom": ["+", "-"] } },
+        "PSU": {
+          "name": "Power supply",
+          "sub": "12 V DC",
+          "at": [40, 40],
+          "size": [150, 80],
+          "ports": { "bottom": ["+", "-"] }
+        },
         "LAMP": { "name": "Lamp", "sub": "12 V", "at": [330, 40], "size": [150, 80], "ports": { "bottom": ["1", "2"] } }
       },
       "steps": [

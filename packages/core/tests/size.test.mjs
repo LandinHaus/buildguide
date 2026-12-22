@@ -27,8 +27,12 @@ const SRC = new URL('../lib/', import.meta.url);
 // the fetched files: the own files in lib/ (buildguide.js, buildguide.css, buildguide-<name>.js) and the browser files resolved from pinned packages;
 // the declarations (.d.ts) and the check CLI are not loaded by a page
 const files = new Map([
-  ...readdirSync(SRC, { recursive: true }).filter(f => /^buildguide(-[a-z]+)?\.(js|css)$/.test(f)).map(f => [f, new URL(f, SRC)]),
-  ...vendorFiles().filter(v => v.fetched).map(v => [v.path, v.file]),
+  ...readdirSync(SRC, { recursive: true })
+    .filter((f) => /^buildguide(-[a-z]+)?\.(js|css)$/.test(f))
+    .map((f) => [f, new URL(f, SRC)]),
+  ...vendorFiles()
+    .filter((v) => v.fetched)
+    .map((v) => [v.path, v.file]),
 ]);
 const shipped = [...files.keys()].sort(byName);
 

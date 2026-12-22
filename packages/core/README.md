@@ -28,14 +28,15 @@ Docs: https://landinhaus.github.io/buildguide/
    <div data-buildguide="board" data-board="wiring" data-src="guide.json"><noscript>This guide needs JavaScript.</noscript></div>
    <script src="assets/buildguide-<version>/buildguide.js" defer></script>
    ```
+
    <!-- --8<-- [end:snippet] -->
 
-   | Attribute | Meaning | Default |
-   |---|---|---|
-   | `data-buildguide` | `bom`, `steps`, `board`, `assembly`, or `guide` (the BOM, the steps, all boards and the assembly behind tabs) | required |
-   | `data-board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps`, `assembly` and board keys to show, in that order | required for `board`, all for `guide` |
-   | `data-src` | URL of the guide data. Components with the same URL share one request | the JSON in an element with the id `guide-data` |
-   | `data-assets` | folder of BOM images, relative to the page | `assets/` (or the `data-assets` of `#guide-data`) |
+   | Attribute         | Meaning                                                                                                                              | Default                                           |
+   | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+   | `data-buildguide` | `bom`, `steps`, `board`, `assembly`, or `guide` (the BOM, the steps, all boards and the assembly behind tabs)                        | required                                          |
+   | `data-board`      | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps`, `assembly` and board keys to show, in that order | required for `board`, all for `guide`             |
+   | `data-src`        | URL of the guide data. Components with the same URL share one request                                                                | the JSON in an element with the id `guide-data`   |
+   | `data-assets`     | folder of BOM images, relative to the page                                                                                           | `assets/` (or the `data-assets` of `#guide-data`) |
 
    Colors and dark mode: [Theming](https://landinhaus.github.io/buildguide/theming/). The script, hash and storage details: [Reference](https://landinhaus.github.io/buildguide/reference/).
 

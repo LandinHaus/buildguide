@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 
 /** Pagefind's search modal. */
 const modal = `<pagefind-modal>
@@ -9,12 +9,12 @@ const modal = `<pagefind-modal>
     <pagefind-results></pagefind-results>
   </pagefind-modal-body>
   <pagefind-modal-footer><pagefind-keyboard-hints></pagefind-keyboard-hints></pagefind-modal-footer>
-</pagefind-modal>`
+</pagefind-modal>`;
 
 /** The parts of Pagefind's `window.PagefindComponents` the search box calls. */
 interface Pagefind {
-  getInstanceManager(): { hasInstance(name: string): boolean }
-  configureInstance(name: string, options: object): void
+  getInstanceManager(): { hasInstance(name: string): boolean };
+  configureInstance(name: string, options: object): void;
 }
 
 /**
@@ -23,21 +23,19 @@ interface Pagefind {
  * after hydration, outside React. The index exists after `docusaurus build` only.
  */
 export default function SearchBar(): ReactNode {
-  const box = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // the index sits next to the script under the site's base URL; Pagefind falls back to /pagefind/
-    const script = document.querySelector<HTMLScriptElement>(
-      'script[src$="pagefind-component-ui.js"]',
-    )
-    const base = script?.src.replace(/pagefind\/[^/]+$/, '')
-    const pagefind = (window as { PagefindComponents?: Pagefind }).PagefindComponents
+    const script = document.querySelector<HTMLScriptElement>('script[src$="pagefind-component-ui.js"]');
+    const base = script?.src.replace(/pagefind\/[^/]+$/, '');
+    const pagefind = (window as { PagefindComponents?: Pagefind }).PagefindComponents;
     if (base && pagefind && !pagefind.getInstanceManager().hasInstance('default'))
-      pagefind.configureInstance('default', { bundlePath: `${base}pagefind/` })
+      pagefind.configureInstance('default', { bundlePath: `${base}pagefind/` });
     // phone width (the navbar's breakpoint): the icon only, so the site title fits
-    const compact = matchMedia('(max-width: 996px)').matches ? ' compact' : ''
+    const compact = matchMedia('(max-width: 996px)').matches ? ' compact' : '';
     // no shortcut hint: its keys are not in the button's name (WCAG 2.5.3); aria-keyshortcuts still names Ctrl+K
     if (box.current)
-      box.current.innerHTML = `<pagefind-modal-trigger${compact} hide-shortcut></pagefind-modal-trigger>${modal}`
-  }, [])
-  return <div ref={box} />
+      box.current.innerHTML = `<pagefind-modal-trigger${compact} hide-shortcut></pagefind-modal-trigger>${modal}`;
+  }, []);
+  return <div ref={box} />;
 }
