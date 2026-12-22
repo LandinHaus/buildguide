@@ -1,9 +1,8 @@
 name: Pages
 # The shared Pages workflow of LandinHaus/workflows: the newest release at the root and main under /next/, after each
-# run of the Release workflow and on a manual run on main. A pull request only builds the site. One site, one
-# deployment; site/scripts/edition.mts handles the editions.
+# run of the Release workflow and on a manual run on main. One site, one deployment; site/scripts/edition.mts handles
+# the editions. No pull_request run: ci.yml builds the site in the merge queue.
 on:
-  pull_request:
   # The called workflow builds main and a release tag it looks up itself, and reads nothing of the Release run.
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [Release]
@@ -12,8 +11,8 @@ on:
 permissions: {}
 # A deploy is never canceled: a newer run waits, and a newer waiting run replaces an older one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   pages:
     if: github.repository == 'LandinHaus/buildguide'
