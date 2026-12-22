@@ -38,7 +38,7 @@ for (const [prefix, attwArgs] of Object.entries(PACKAGES)) {
 }
 // an import the workspace resolves but package.json does not declare would fail only where the package is installed
 const IMPORT =
-  /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]((?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(?::[\w./-]+)?)(?:\/[\w./-]*)?['"]/g;
+  /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire(?:\.resolve)?\(\s*)['"]((?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(?::[\w./-]+)?)(?:\/[\w./-]*)?['"]/g;
 for (const dir of ['packages/core', 'packages/docusaurus']) {
   const { dependencies, peerDependencies } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   const declared = new Set(Object.keys({ ...dependencies, ...peerDependencies }));
