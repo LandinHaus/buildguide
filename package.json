@@ -8,7 +8,7 @@
     "site"
   ],
   "scripts": {
-    "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs &&npm run typecheck",
+    "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && npm run typecheck",
     "typecheck": "npm run compile -w packages/docusaurus && npm run typecheck -w site",
     "test": "npm test --workspaces --if-present",
     "test:browser": "npm run test:browser --workspaces --if-present && npm run build -w packages/docusaurus && BUILDGUIDE_SITE=../docusaurus/example/build npm run test:browser -w packages/core",
