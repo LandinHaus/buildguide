@@ -17,7 +17,7 @@ env:
   # Dependabot does not track these images: bump them by hand
   REUSE_IMAGE: docker.io/fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6
 jobs:
-  # light for a release pull request that changes only versions and changelogs: `test` skips;
+  # light for a release pull request that changes only versions and changelogs: `test` and `test-oldest` skip;
   # skipped on every other pull request and event, which run everything.
   # `browsers` runs in the merge queue and weekly, not on a pull request
   release-pr:
