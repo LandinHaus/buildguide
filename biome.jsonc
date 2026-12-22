@@ -19,31 +19,8 @@
   },
   // pnpm run format writes it
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
-  "javascript": { "formatter": { "quoteStyle": "single" } },
-  "linter": {
-    "enabled": true,
-    "rules": {
-      "preset": "recommended",
-      "correctness": { "noUnusedVariables": "error", "noUnusedImports": "error", "noUndeclaredDependencies": "error" },
-      "suspicious": { "noNestedPromises": "error", "useArraySortCompare": "error" }
-    }
-  },
-  "overrides": [
-    {
-      "includes": ["packages/core/src/**", "!packages/core/src/buildguide-check.mts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [{ "group": ["node:*", "node:*/**"], "message": "The browser library runs without Node." }]
-              }
-            }
-          }
-        }
-      }
-    }
-  ],
+  // Oxlint lints the JavaScript and TypeScript
+  "javascript": { "formatter": { "quoteStyle": "single" }, "linter": { "enabled": false } },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "assist": { "enabled": false }
 }

@@ -705,6 +705,7 @@ const badMatrix = (m: unknown): string =>
 const badPath = (path: unknown, extension = 'stl'): boolean =>
   typeof path !== 'string' ||
   path.startsWith(' ') ||
+  // oxlint-disable-next-line typescript/no-misused-spread -- looks for control characters, so code points are what it needs
   [...path].some((c) => c < ' ') ||
   !new RegExp(String.raw`^[^/\\?#:][^\\?#:]*\.${extension}$`, 'i').test(path) ||
   path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));

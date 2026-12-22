@@ -23,7 +23,7 @@ interface BuildGuideProgressDetail {
   saved: BuildGuideProgress;
   before: BuildGuideProgress;
 }
-// biome-ignore lint/correctness/noUnusedVariables: merges into the DOM's DocumentEventMap, so document.addEventListener types the event
+// oxlint-disable-next-line no-unused-vars -- merges into the DOM's DocumentEventMap, so document.addEventListener types the event
 interface DocumentEventMap {
   'buildguide-progress': CustomEvent<BuildGuideProgressDetail>;
 }
@@ -134,7 +134,7 @@ interface BuildGuideModuleMap {
     options: { models: string; three: string; step: number },
   ) => Promise<BuildGuideAssemblyStage>;
 }
-// biome-ignore lint/correctness/noUnusedVariables: merges into the DOM's Window
+// oxlint-disable-next-line no-unused-vars -- merges into the DOM's Window
 interface Window {
   /** Set once buildguide.js has run: mount one component, or scan the page for new ones. */
   BuildGuide?: {
@@ -415,6 +415,7 @@ interface Window {
     if (view === 'steps') return (D.steps?.items || []).map(stepKey);
     if (view === 'assembly') return (D.assembly?.steps || []).map(asmKey);
     const board = own(D.boards, key),
+      // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsc needs it: the map below takes a string
       prefix = board?.prefix || (key as string);
     return (board?.steps || []).flatMap((s) => s.connections).map((c) => connKeyOf(prefix, c));
   };
@@ -590,6 +591,7 @@ interface Window {
     const B = () => board as Board;
     const stepAt = (i: number) => steps[i] as BoardStep;
     const cleanups: (() => void)[] = [];
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the event its handler takes
     const listen = <E extends Event>(target: EventTarget, type: string, handler: (e: E) => void) => {
       target.addEventListener(type, handler as EventListener);
       cleanups.push(() => target.removeEventListener(type, handler as EventListener));
@@ -954,6 +956,7 @@ interface Window {
           return;
         }
         playing = true;
+        // oxlint-disable-next-line no-unmodified-loop-condition -- a click handler sets playing while the loop awaits
         for (let i = 0; i < asmSteps.length && playing && alive(); i++) {
           state.step = i;
           render();
@@ -1296,7 +1299,7 @@ interface Window {
         delete requests[url];
         throw error;
       });
-    return requests[url] as Promise<Guide>;
+    return requests[url];
   };
   // Runs at load and when the page changes without a reload (Material's document$): mounts new components, unmounts those that left
   function scan() {
@@ -1320,7 +1323,7 @@ interface Window {
         texts = lang && ext(lang).catch(ignore);
       const data = root.dataset.src
         ? fetchData(root.dataset.src)
-        : Promise.resolve().then(() => (inlineData ||= inline && JSON.parse(inline.textContent as string)));
+        : Promise.resolve().then(() => (inlineData ||= inline && JSON.parse(inline.textContent)));
       // data that fails to load waits for the language's texts too, so its message is in the component's language
       // a language file that did not load leaves the English texts and the element's lang, without a second request
       pending.push(

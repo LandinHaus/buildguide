@@ -74,6 +74,7 @@
       areas = B.areas || {};
     const kindOf = (p: { kind?: string | undefined }): PartKind => ({ ...DEFAULT_KIND, ...kinds[p.kind as string] });
     const colorOf = (c: Connection) => ({ line: '#64748b', outline: '#1f2937', ...colors[c.color] });
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- the graph holds only the elements made below
     const cell = (id: string) => graph.getCell(id) as JointElement;
 
     const Area = dia.Element.define(

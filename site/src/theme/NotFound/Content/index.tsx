@@ -1,6 +1,4 @@
-// biome-ignore lint/correctness/noUndeclaredDependencies: Docusaurus alias, provided by @docusaurus/core
 import Link from '@docusaurus/Link';
-// biome-ignore lint/correctness/noUndeclaredDependencies: Docusaurus alias for the theme's own component
 import Heading from '@theme/Heading';
 import type { ReactNode } from 'react';
 
