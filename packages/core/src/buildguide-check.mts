@@ -51,21 +51,48 @@ const IS = {
   object: (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v),
 };
 type Scalars = { string: string; number: number; integer: number; boolean: boolean };
-const t = <K extends keyof Scalars>(type: K | K[], keywords: Options = {}): Schema<Scalars[K]> => ({ type, ...keywords });
-const oneOfValues = <const V extends readonly (string | number)[]>(values: V, keywords: Options = {}): Schema<V[number]> => ({ enum: values, ...keywords });
-const tuple = <S extends Schema, const N extends number>(items: S, length: N, keywords: Options = {}): Schema<Tuple<Infer<S>, N>> =>
-  ({ type: 'array', items, minItems: length, maxItems: length, ...keywords });
-const prefixed = <S extends Schema[]>(...items: S): Schema<{ -readonly [I in keyof S]: Infer<S[I]> }> =>
-  ({ type: 'array', prefixItems: items, minItems: items.length, maxItems: items.length });
+const t = <K extends keyof Scalars>(type: K | K[], keywords: Options = {}): Schema<Scalars[K]> => ({
+  type,
+  ...keywords,
+});
+const oneOfValues = <const V extends readonly (string | number)[]>(
+  values: V,
+  keywords: Options = {},
+): Schema<V[number]> => ({ enum: values, ...keywords });
+const tuple = <S extends Schema, const N extends number>(
+  items: S,
+  length: N,
+  keywords: Options = {},
+): Schema<Tuple<Infer<S>, N>> => ({ type: 'array', items, minItems: length, maxItems: length, ...keywords });
+const prefixed = <S extends Schema[]>(...items: S): Schema<{ -readonly [I in keyof S]: Infer<S[I]> }> => ({
+  type: 'array',
+  prefixItems: items,
+  minItems: items.length,
+  maxItems: items.length,
+});
 const PATTERN_TEXTS = new Map<string, string>();
 const matching = (pattern: string, text: string, keywords: Options = {}): Schema<string> => {
   PATTERN_TEXTS.set(pattern, text);
   return { type: 'string', pattern, ...keywords };
 };
-const arr = <S extends Schema>(items: S, keywords: Options = {}): Schema<Infer<S>[]> => ({ type: 'array', items, ...keywords });
-const record = <S extends Schema>(values: S, keywords: Options = {}): Schema<Record<string, Infer<S>>> => ({ type: 'object', ...keywords, additionalProperties: values });
-const keyed = <const K extends readonly string[], S extends Schema>(keys: K, values: S): Schema<Partial<Record<K[number], Infer<S>>>> =>
-  ({ type: 'object', propertyNames: { enum: keys }, additionalProperties: values });
+const arr = <S extends Schema>(items: S, keywords: Options = {}): Schema<Infer<S>[]> => ({
+  type: 'array',
+  items,
+  ...keywords,
+});
+const record = <S extends Schema>(values: S, keywords: Options = {}): Schema<Record<string, Infer<S>>> => ({
+  type: 'object',
+  ...keywords,
+  additionalProperties: values,
+});
+const keyed = <const K extends readonly string[], S extends Schema>(
+  keys: K,
+  values: S,
+): Schema<Partial<Record<K[number], Infer<S>>>> => ({
+  type: 'object',
+  propertyNames: { enum: keys },
+  additionalProperties: values,
+});
 const oneOf = <S extends Schema[]>(...choices: S): Schema<Infer<S[number]>> => ({ oneOf: choices });
 // a reference to one of the $defs below: the name for the schema and the walker, the node for the type (checked below defs)
 const refs: [string, Schema][] = [];
@@ -73,18 +100,29 @@ const ref = <T,>(name: string, node: Schema<T>, keywords: Options = {}): Schema<
   refs.push([name, node]);
   return { $ref: `#/$defs/${name}`, ...keywords };
 };
-class Optional<S extends Schema> { constructor(readonly schema: S) {} }
+class Optional<S extends Schema> {
+  constructor(readonly schema: S) {}
+}
 const opt = <S extends Schema>(schema: S) => new Optional(schema);
 type Fields = Record<string, Schema | Optional<Schema>>;
 type ObjectOf<F extends Fields> = Flat<
-  { -readonly [K in keyof F as F[K] extends Optional<Schema> ? never : K]: Infer<F[K]> } &
-  { -readonly [K in keyof F as F[K] extends Optional<Schema> ? K : never]?: Infer<F[K]> }
+  { -readonly [K in keyof F as F[K] extends Optional<Schema> ? never : K]: Infer<F[K]> } & {
+    -readonly [K in keyof F as F[K] extends Optional<Schema> ? K : never]?: Infer<F[K]>;
+  }
 >;
 /** A closed object: the keys of `fields` and no other, each required unless wrapped in opt(). */
 function obj<F extends Fields>(fields: F, keywords: Options = {}): Schema<ObjectOf<F>> {
   const required = Object.keys(fields).filter((key) => !(fields[key] instanceof Optional));
-  const properties = Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f instanceof Optional ? f.schema : f]));
-  return { type: 'object', ...(required.length ? { required } : {}), ...keywords, properties, additionalProperties: false };
+  const properties = Object.fromEntries(
+    Object.entries(fields).map(([key, f]) => [key, f instanceof Optional ? f.schema : f]),
+  );
+  return {
+    type: 'object',
+    ...(required.length ? { required } : {}),
+    ...keywords,
+    properties,
+    additionalProperties: false,
+  };
 }
 
 /** The format version this module reads; a reader refuses data of any other version whole. */
@@ -92,15 +130,113 @@ export const FORMAT_VERSION = 1;
 /** The keys of the texts the components show or speak. `strings` in the guide, in a board or in the mount options replaces the
  *  English text of the keys it names (the table is in buildguide.ts); `noScript` and `unavailable` are also the plugins' messages. */
 export const STRING_KEYS = [
-  'saved', 'notSaved', 'exportProgress', 'importProgress', 'progressFile', 'resetProgress', 'confirmReset', 'undo', 'imported', 'importedNotSaved', 'notProgress',
-  'tooLarge', 'reset', 'resetNotSaved', 'restored', 'restoredNotSaved', 'toolsFailed', 'checked', 'allChecked', 'whatChecked', 'parts', 'steps',
-  'connections', 'print', 'exportCsv', 'exportSome', 'exportFailed', 'bom', 'find', 'search', 'showParts', 'all', 'missing', 'done', 'noMatch', 'filter', 'qty',
-  'component', 'specification', 'quantity', 'group', 'components', 'link', 'enlarge', 'image', 'close', 'zoomFailed', 'stepsTitle', 'usesParts',
-  'note', 'caution', 'warning', 'stepsOf', 'fullscreen', 'exitFullscreen', 'zoomOut', 'zoomIn', 'fit', 'show', 'visible', 'thisStep',
-  'selectedConnection', 'allConnections', 'from', 'to', 'cable', 'ringEnd', 'plainEnd', 'markChecked', 'isChecked', 'loading', 'previous',
-  'nextStep', 'nextConnection', 'lastConnection', 'inStep', 'allOf', 'connection', 'boardLabel', 'connectionLabel', 'ringAt', 'checkedLabel',
-  'noRenderer', 'noRouter', 'number', 'color', 'size', 'yes', 'no', 'byStep', 'stepOf', 'playStep', 'playAll', 'stop', 'views',
-  'fasteners', 'loadingView', 'noViewer', 'viewerLabel', 'section', 'downloads', 'assemblyTitle', 'guide', 'tabsFailed', 'unknown', 'unavailable', 'noScript',
+  'saved',
+  'notSaved',
+  'exportProgress',
+  'importProgress',
+  'progressFile',
+  'resetProgress',
+  'confirmReset',
+  'undo',
+  'imported',
+  'importedNotSaved',
+  'notProgress',
+  'tooLarge',
+  'reset',
+  'resetNotSaved',
+  'restored',
+  'restoredNotSaved',
+  'toolsFailed',
+  'checked',
+  'allChecked',
+  'whatChecked',
+  'parts',
+  'steps',
+  'connections',
+  'print',
+  'exportCsv',
+  'exportSome',
+  'exportFailed',
+  'bom',
+  'find',
+  'search',
+  'showParts',
+  'all',
+  'missing',
+  'done',
+  'noMatch',
+  'filter',
+  'qty',
+  'component',
+  'specification',
+  'quantity',
+  'group',
+  'components',
+  'link',
+  'enlarge',
+  'image',
+  'close',
+  'zoomFailed',
+  'stepsTitle',
+  'usesParts',
+  'note',
+  'caution',
+  'warning',
+  'stepsOf',
+  'fullscreen',
+  'exitFullscreen',
+  'zoomOut',
+  'zoomIn',
+  'fit',
+  'show',
+  'visible',
+  'thisStep',
+  'selectedConnection',
+  'allConnections',
+  'from',
+  'to',
+  'cable',
+  'ringEnd',
+  'plainEnd',
+  'markChecked',
+  'isChecked',
+  'loading',
+  'previous',
+  'nextStep',
+  'nextConnection',
+  'lastConnection',
+  'inStep',
+  'allOf',
+  'connection',
+  'boardLabel',
+  'connectionLabel',
+  'ringAt',
+  'checkedLabel',
+  'noRenderer',
+  'noRouter',
+  'number',
+  'color',
+  'size',
+  'yes',
+  'no',
+  'byStep',
+  'stepOf',
+  'playStep',
+  'playAll',
+  'stop',
+  'views',
+  'fasteners',
+  'loadingView',
+  'noViewer',
+  'viewerLabel',
+  'section',
+  'downloads',
+  'assemblyTitle',
+  'guide',
+  'tabsFailed',
+  'unknown',
+  'unavailable',
+  'noScript',
 ] as const;
 export type Strings = Record<(typeof STRING_KEYS)[number], string>;
 const LEVELS = ['note', 'caution', 'warning'] as const;
@@ -117,8 +253,15 @@ const note: Schema<string | Infer<typeof noteObject>> = { ...noteObject, type: [
 const matrix = arr(t('number'), {
   minItems: 16,
   maxItems: 16,
-  description: '4x4 transform, column-major, millimeters: a rotation and a translation, no scale, shear or mirror (the check tests the axes), bottom row 0 0 0 1, each within 0.001',
-  prefixItems: Array.from({ length: 16 }, (_, i) => (i === 15 ? t('number', { minimum: 0.999, maximum: 1.001 }) : i % 4 === 3 ? t('number', { minimum: -0.001, maximum: 0.001 }) : t('number'))),
+  description:
+    '4x4 transform, column-major, millimeters: a rotation and a translation, no scale, shear or mirror (the check tests the axes), bottom row 0 0 0 1, each within 0.001',
+  prefixItems: Array.from({ length: 16 }, (_, i) =>
+    i === 15
+      ? t('number', { minimum: 0.999, maximum: 1.001 })
+      : i % 4 === 3
+        ? t('number', { minimum: -0.001, maximum: 0.001 })
+        : t('number'),
+  ),
 });
 const STEP_NOTE = 'a string, or an object whose level word (note, caution or warning) is shown before the text';
 
@@ -128,8 +271,18 @@ const bomItem = obj({
   part: string,
   spec: opt(string),
   qty: t(['integer', 'string']),
-  image: opt(t('string', { description: 'relative to the assets URL; a click or Enter enlarges it in a dialog. Without imageAlt it is decorative: drawn with empty alt text, the part name beside it is the text alternative' })),
-  imageAlt: opt(t('string', { description: 'alt text of image, for an image that shows more than the part name says; shown below the enlarged image' })),
+  image: opt(
+    t('string', {
+      description:
+        'relative to the assets URL; a click or Enter enlarges it in a dialog. Without imageAlt it is decorative: drawn with empty alt text, the part name beside it is the text alternative',
+    }),
+  ),
+  imageAlt: opt(
+    t('string', {
+      description:
+        'alt text of image, for an image that shows more than the part name says; shown below the enlarged image',
+    }),
+  ),
   link: opt(string),
 });
 const bom = obj({
@@ -145,11 +298,14 @@ const textStep = obj({
   note: opt(ref('note', note, { description: `text shown with the step, below its text: ${STEP_NOTE}` })),
   parts: opt(arr(string, { description: 'ids of the bom items the step uses' })),
 });
-const textSteps = obj({
-  title: opt(t('string', { description: 'tab label in the combined guide; default: Steps' })),
-  note: opt(string),
-  items: arr(textStep),
-}, { description: 'text steps, one list with a tick each: the steps component' });
+const textSteps = obj(
+  {
+    title: opt(t('string', { description: 'tab label in the combined guide; default: Steps' })),
+    note: opt(string),
+    items: arr(textStep),
+  },
+  { description: 'text steps, one list with a tick each: the steps component' },
+);
 
 const connection = obj({
   no: string,
@@ -203,39 +359,61 @@ const area = obj({
   glands: opt(arr(prefixed(t('number'), string), { description: '[x, name] openings in the top wall' })),
 });
 const board = obj({
-  title: t('string', { minLength: 1, description: 'name of the board: step navigation label, connection list heading and accessible name' }),
+  title: t('string', {
+    minLength: 1,
+    description: 'name of the board: step navigation label, connection list heading and accessible name',
+  }),
   label: opt(t('string', { description: 'accessible name of the board; default: title' })),
   size: ref('point', point, { description: 'drawing width and height in board units' }),
   prefix: opt(t('string', { description: 'start of the tick keys; default: the board key' })),
   scope: opt(oneOfValues(['step', 'all'], { description: 'connections shown at first' })),
   single: opt(t('boolean', { description: 'offer the Selected connection scope' })),
   listAll: opt(t('boolean', { description: "list every connection, not only the step's" })),
-  listColor: opt(t('boolean', { description: 'show the color code in the connection list and the connection detail; default true' })),
+  listColor: opt(
+    t('boolean', { description: 'show the color code in the connection list and the connection detail; default true' }),
+  ),
   legend: opt(arr(oneOf(string, obj({ text: string, key: opt(oneOfValues(['diode'])) })))),
   colors: record(colorCode),
   kinds: opt(record(partKind)),
-  rules: opt(obj({ perTerminal: opt(t('integer', { minimum: 1 })), exempt: opt(obj({ kinds: opt(arr(string)), colors: opt(arr(string)) })) })),
+  rules: opt(
+    obj({
+      perTerminal: opt(t('integer', { minimum: 1 })),
+      exempt: opt(obj({ kinds: opt(arr(string)), colors: opt(arr(string)) })),
+    }),
+  ),
   areas: opt(record(area)),
   props: opt(arr(obj({ name: string, at: ref('point', point), size: ref('point', point) }))),
   parts: record(part),
   steps: arr(boardStep, { minItems: 1 }),
-  strings: opt(ref('strings', strings, { description: 'texts of this board over the strings of the guide, such as the words from, to and cable' })),
+  strings: opt(
+    ref('strings', strings, {
+      description: 'texts of this board over the strings of the guide, such as the words from, to and cable',
+    }),
+  ),
 });
 
 const assemblyPart = obj({
   id: t('string', { minLength: 1, description: 'unique among the parts' }),
   title: t('string', { minLength: 1 }),
   model: t('string', { description: 'key in models' }),
-  color: opt(matching('^#[0-9a-fA-F]{6}$', 'a color written #rrggbb', { description: 'surface color; default: a neutral gray' })),
+  color: opt(
+    matching('^#[0-9a-fA-F]{6}$', 'a color written #rrggbb', { description: 'surface color; default: a neutral gray' }),
+  ),
   step: t('string', { description: 'id of the step that moves the part into place' }),
   matrix: opt(ref('matrix', matrix, { description: 'placement of the model; default: as modeled' })),
-  explode: opt(tuple(t('number'), 3, { description: 'where the part starts, relative to its place, in millimeters; default: 0 0 60' })),
+  explode: opt(
+    tuple(t('number'), 3, {
+      description: 'where the part starts, relative to its place, in millimeters; default: 0 0 60',
+    }),
+  ),
 });
 const fastener = obj({
   model: t('string', { description: 'key in models' }),
   kind: opt(t('string', { description: "name in the step's fastener list, such as M4x12; default: the model key" })),
   host: t('string', { description: 'id of the part the fasteners go into' }),
-  order: opt(t('integer', { minimum: 0, description: 'fasteners with a lower order move first within the step; default: 0' })),
+  order: opt(
+    t('integer', { minimum: 0, description: 'fasteners with a lower order move first within the step; default: 0' }),
+  ),
   explode: opt(t('number', { description: "start distance along the fastener's Z axis, in millimeters; default: 30" })),
   instances: arr(ref('matrix', matrix), { minItems: 1, description: 'one placement per fastener' }),
 });
@@ -249,45 +427,80 @@ const assemblyView = obj({
   title: t('string', { minLength: 1 }),
   azimuth: t('number', { description: 'degrees about the Z axis, from the X axis' }),
   elevation: t('number', { minimum: -90, maximum: 90, description: 'degrees above the XY plane' }),
-  zoom: opt(t('number', { exclusiveMinimum: 0, description: 'larger is closer; default: 1, the whole assembly in view' })),
+  zoom: opt(
+    t('number', { exclusiveMinimum: 0, description: 'larger is closer; default: 1, the whole assembly in view' }),
+  ),
 });
 // a model or download path stays below the data file's folder: no .. segment, also not percent-encoded, no leading space and no control character
-const below = (extension: string) => String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.` + `${extension}$`;
-const MODEL = below('[sS][tT][lL]'), FILE = below('[0-9A-Za-z]+');
+const below = (extension: string) =>
+  String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.` + `${extension}$`;
+const MODEL = below('[sS][tT][lL]'),
+  FILE = below('[0-9A-Za-z]+');
 const download = obj({
   title: t('string', { minLength: 1, description: 'the link text, such as Housing (STEP)' }),
-  file: matching(FILE, 'a relative file path below the data folder', { description: 'relative to the data file, below its folder, with an extension, such as cad/housing.step' }),
+  file: matching(FILE, 'a relative file path below the data folder', {
+    description: 'relative to the data file, below its folder, with an extension, such as cad/housing.step',
+  }),
 });
-const assembly = obj({
-  note: opt(string),
-  models: record(matching(MODEL, 'a relative .stl path below the data folder'), { description: 'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character' }),
-  parts: arr(assemblyPart),
-  fasteners: opt(arr(fastener, { description: 'screws, nuts and the like: they move in the step of their host part, after it, along their own Z axis' })),
-  steps: arr(assemblyStep),
-  views: opt(arr(assemblyView, { description: 'camera presets; the first is the view at the start' })),
-  section: opt(oneOfValues(['x', 'y', 'z'], { description: 'axis of the section cut: a slider moves a plane along it and hides what lies beyond; without it there is no slider' })),
-  downloads: opt(arr(download, { description: 'CAD files to download, such as STEP or 3MF, linked below the step list' })),
-}, { description: 'the 3D assembly: parts move into place step by step, then their fasteners along their axes. Millimeters, Z up' });
+const assembly = obj(
+  {
+    note: opt(string),
+    models: record(matching(MODEL, 'a relative .stl path below the data folder'), {
+      description:
+        'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character',
+    }),
+    parts: arr(assemblyPart),
+    fasteners: opt(
+      arr(fastener, {
+        description:
+          'screws, nuts and the like: they move in the step of their host part, after it, along their own Z axis',
+      }),
+    ),
+    steps: arr(assemblyStep),
+    views: opt(arr(assemblyView, { description: 'camera presets; the first is the view at the start' })),
+    section: opt(
+      oneOfValues(['x', 'y', 'z'], {
+        description:
+          'axis of the section cut: a slider moves a plane along it and hides what lies beyond; without it there is no slider',
+      }),
+    ),
+    downloads: opt(
+      arr(download, { description: 'CAD files to download, such as STEP or 3MF, linked below the step list' }),
+    ),
+  },
+  {
+    description:
+      'the 3D assembly: parts move into place step by step, then their fasteners along their axes. Millimeters, Z up',
+  },
+);
 
 const guide = obj({
   $schema: opt(string),
-  formatVersion: oneOfValues([FORMAT_VERSION], { description: 'the version of the format; a reader refuses data of a version it does not read' }),
+  formatVersion: oneOfValues([FORMAT_VERSION], {
+    description: 'the version of the format; a reader refuses data of a version it does not read',
+  }),
   storage: t('string', { minLength: 1, description: 'localStorage key for the ticks' }),
   bom: opt(bom),
   steps: opt(textSteps),
   boards: opt(record(ref('board', board))),
   assembly: opt(assembly),
-  strings: opt(ref('strings', strings, { description: 'texts of the components in the language of the guide: each replaces the English text of its key' })),
+  strings: opt(
+    ref('strings', strings, {
+      description: 'texts of the components in the language of the guide: each replaces the English text of its key',
+    }),
+  ),
 });
 const defs: Readonly<Record<string, Schema>> = { matrix, strings, note, point, board };
-for (const [name, node] of refs) if (defs[name] !== node) throw new Error(`ref ${name} names another node than $defs.${name}`);
+for (const [name, node] of refs)
+  if (defs[name] !== node) throw new Error(`ref ${name} names another node than $defs.${name}`);
 
 /** The schema of format 1, as schema/buildguide.schema.json holds it. */
 export const schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: `https://landinhaus.github.io/buildguide/schema/${FORMAT_VERSION}/buildguide.schema.json`,
   title: 'BuildGuide guide data',
-  description: 'One object per guide: the data of the BOM component and of the board components. Cross references (terminals, colors, limits) are checked by buildguide-check.mjs.',
+  description:
+    'One object per guide: the data of the BOM component and of the board components. Cross references (terminals, colors, limits) are checked by buildguide-check.mjs.',
   ...guide,
   $defs: defs,
 };
@@ -328,21 +541,34 @@ function walk(node: Schema, value: unknown, path: string, found: string[]): void
   const where = path || 'guide';
   if (node.$ref) walk(defs[node.$ref.slice('#/$defs/'.length)] as Schema, value, path, found);
   const types = node.type === undefined ? [] : [node.type].flat();
-  if (types.length && !types.some((type) => IS[type](value))) { found.push(`${where}: needs ${types.join(' or ')}`); return; }
-  if (node.enum && !node.enum.includes(value)) { found.push(`${where}: ${show(value)} is not ${node.enum.map(show).join(' or ')}`); return; }
-  if (node.oneOf && node.oneOf.filter((choice) => !problemsOf(choice, value, path).length).length !== 1) found.push(`${where}: matches not exactly one of its forms`);
+  if (types.length && !types.some((type) => IS[type](value))) {
+    found.push(`${where}: needs ${types.join(' or ')}`);
+    return;
+  }
+  if (node.enum && !node.enum.includes(value)) {
+    found.push(`${where}: ${show(value)} is not ${node.enum.map(show).join(' or ')}`);
+    return;
+  }
+  if (node.oneOf && node.oneOf.filter((choice) => !problemsOf(choice, value, path).length).length !== 1)
+    found.push(`${where}: matches not exactly one of its forms`);
   if (typeof value === 'string') {
     if (node.minLength && !value) found.push(`${where}: empty`);
-    if (node.pattern && !new RegExp(node.pattern, 'u').test(value)) found.push(`${where}: is not ${PATTERN_TEXTS.get(node.pattern)}`);
+    if (node.pattern && !new RegExp(node.pattern, 'u').test(value))
+      found.push(`${where}: is not ${PATTERN_TEXTS.get(node.pattern)}`);
   }
   if (typeof value === 'number') {
-    if (node.minimum !== undefined && value < node.minimum) found.push(`${where}: ${value}, needs at least ${node.minimum}`);
-    if (node.maximum !== undefined && value > node.maximum) found.push(`${where}: ${value}, needs at most ${node.maximum}`);
-    if (node.exclusiveMinimum !== undefined && value <= node.exclusiveMinimum) found.push(`${where}: ${value}, needs more than ${node.exclusiveMinimum}`);
+    if (node.minimum !== undefined && value < node.minimum)
+      found.push(`${where}: ${value}, needs at least ${node.minimum}`);
+    if (node.maximum !== undefined && value > node.maximum)
+      found.push(`${where}: ${value}, needs at most ${node.maximum}`);
+    if (node.exclusiveMinimum !== undefined && value <= node.exclusiveMinimum)
+      found.push(`${where}: ${value}, needs more than ${node.exclusiveMinimum}`);
   }
   if (Array.isArray(value)) {
-    if (node.minItems !== undefined && value.length < node.minItems) found.push(`${where}: ${value.length} items, needs at least ${node.minItems}`);
-    if (node.maxItems !== undefined && value.length > node.maxItems) found.push(`${where}: ${value.length} items, needs at most ${node.maxItems}`);
+    if (node.minItems !== undefined && value.length < node.minItems)
+      found.push(`${where}: ${value.length} items, needs at least ${node.minItems}`);
+    if (node.maxItems !== undefined && value.length > node.maxItems)
+      found.push(`${where}: ${value.length} items, needs at most ${node.maxItems}`);
     for (const [i, item] of value.entries()) {
       const itemNode = node.prefixItems?.[i] ?? node.items;
       if (itemNode) walk(itemNode, item, at(path, i), found);
@@ -352,8 +578,12 @@ function walk(node: Schema, value: unknown, path: string, found: string[]): void
     const object = value as Record<string, unknown>;
     for (const key of node.required ?? []) if (!Object.hasOwn(object, key)) found.push(`${at(path, key)}: missing`);
     for (const [key, item] of Object.entries(object)) {
-      const property = node.propertyNames && !node.propertyNames.enum.includes(key) ? false
-        : node.properties && Object.hasOwn(node.properties, key) ? node.properties[key] : node.additionalProperties;
+      const property =
+        node.propertyNames && !node.propertyNames.enum.includes(key)
+          ? false
+          : node.properties && Object.hasOwn(node.properties, key)
+            ? node.properties[key]
+            : node.additionalProperties;
       if (property === false) found.push(`${at(path, key)}: unknown key`);
       else if (property) walk(property, item, at(path, key), found);
     }
@@ -369,7 +599,8 @@ export const schemaProblems = (data: unknown): string[] => problemsOf(schema, da
 
 /** The problem with the data's format version, naming both versions, or '' when this module reads it. */
 export function versionProblem(data: unknown): string {
-  const version = data !== null && typeof data === 'object' ? (data as { formatVersion?: unknown }).formatVersion : undefined;
+  const version =
+    data !== null && typeof data === 'object' ? (data as { formatVersion?: unknown }).formatVersion : undefined;
   if (version === FORMAT_VERSION) return '';
   return `formatVersion: ${version === undefined ? 'missing' : `${JSON.stringify(version)} is not readable`}, this check reads version ${FORMAT_VERSION}`;
 }
@@ -377,41 +608,68 @@ export function versionProblem(data: unknown): string {
 const repeated = <T,>(values: T[]): T[] => [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];
 const has = (object: object, name: string): boolean => Object.hasOwn(object, name);
 // a note object with a level the schema does not know (check() also runs on data no schema has seen)
-const badLevel = (note: Note | undefined): note is Exclude<Note, string> => !!note && typeof note === 'object' && !(LEVELS as readonly unknown[]).includes(note.level);
+const badLevel = (note: Note | undefined): note is Exclude<Note, string> =>
+  !!note && typeof note === 'object' && !(LEVELS as readonly unknown[]).includes(note.level);
 
 function checkBoard(key: string, board: Board): string[] {
   const found: string[] = [];
   if (!board.title) found.push(`${key}: title missing`);
-  const parts = board.parts || {}, colors = board.colors || {};
+  const parts = board.parts || {},
+    colors = board.colors || {};
   const steps = board.steps || [];
   const connections = steps.flatMap((s) => s.connections || []);
   for (const id of repeated(steps.map((s) => s.id))) found.push(`${key}: step ${id} used twice`);
   for (const s of steps) if (badLevel(s.note)) found.push(`${key}: step ${s.id} note level ${s.note.level} unknown`);
   for (const no of repeated(connections.map((c) => c.no))) found.push(`${key}: connection ${no} used twice`);
   for (const [id, part] of Object.entries(parts)) {
-    for (const pin of repeated(Object.values(part.ports || {}).flat())) found.push(`${key}: part ${id} repeats terminal ${pin}`);
+    for (const pin of repeated(Object.values(part.ports || {}).flat()))
+      found.push(`${key}: part ${id} repeats terminal ${pin}`);
   }
   // the board draws connection n as cell 'c' + n, next to the parts' own ids
-  for (const c of connections) if (has(parts, `c${c.no}`)) found.push(`${key}: part c${c.no} clashes with connection ${c.no}`);
+  for (const c of connections)
+    if (has(parts, `c${c.no}`)) found.push(`${key}: part c${c.no} clashes with connection ${c.no}`);
   const ends: Record<string, string[]> = {};
-  const exempt = board.rules?.exempt || {}, exemptKinds: (string | undefined)[] = exempt.kinds || [];
+  const exempt = board.rules?.exempt || {},
+    exemptKinds: (string | undefined)[] = exempt.kinds || [];
   for (const c of connections) {
     for (const end of [c.a, c.b]) {
       const at = String(end).indexOf(':');
-      if (at < 1) { found.push(`${key} ${c.no}: end ${end} is not PART:terminal`); continue; }
-      const id = end.slice(0, at), pin = end.slice(at + 1), part = has(parts, id) ? parts[id] : undefined;
-      if (!part) { found.push(`${key} ${c.no}: no part ${id}`); continue; }
-      if (!Object.values(part.ports || {}).flat().includes(pin)) { found.push(`${key} ${c.no}: ${id} has no terminal ${pin}`); continue; }
-      if (!exemptKinds.includes(part.kind) && !(exempt.colors || []).includes(c.color)) { const nos = ends[end] ?? []; nos.push(c.no); ends[end] = nos; }
+      if (at < 1) {
+        found.push(`${key} ${c.no}: end ${end} is not PART:terminal`);
+        continue;
+      }
+      const id = end.slice(0, at),
+        pin = end.slice(at + 1),
+        part = has(parts, id) ? parts[id] : undefined;
+      if (!part) {
+        found.push(`${key} ${c.no}: no part ${id}`);
+        continue;
+      }
+      if (
+        !Object.values(part.ports || {})
+          .flat()
+          .includes(pin)
+      ) {
+        found.push(`${key} ${c.no}: ${id} has no terminal ${pin}`);
+        continue;
+      }
+      if (!exemptKinds.includes(part.kind) && !(exempt.colors || []).includes(c.color)) {
+        const nos = ends[end] ?? [];
+        nos.push(c.no);
+        ends[end] = nos;
+      }
     }
     const color = has(colors, c.color) ? colors[c.color] : undefined;
     if (!color) found.push(`${key} ${c.no}: unknown color ${c.color}`);
-    else if (color.diode && String(c.a).split(':')[0] !== String(c.b).split(':')[0]) found.push(`${key} ${c.no}: diode ends on two parts`);
+    else if (color.diode && String(c.a).split(':')[0] !== String(c.b).split(':')[0])
+      found.push(`${key} ${c.no}: diode ends on two parts`);
   }
   const limit = board.rules?.perTerminal;
-  if (limit) for (const [end, nos] of Object.entries(ends)) {
-    if (nos.length > limit) found.push(`${key}: ${nos.length} connections on ${end} (${nos.join(', ')}), at most ${limit}`);
-  }
+  if (limit)
+    for (const [end, nos] of Object.entries(ends)) {
+      if (nos.length > limit)
+        found.push(`${key}: ${nos.length} connections on ${end} (${nos.join(', ')}), at most ${limit}`);
+    }
   return found;
 }
 const isMatrix = (m: unknown): boolean => Array.isArray(m) && m.length === 16 && m.every(Number.isFinite);
@@ -419,42 +677,73 @@ const isMatrix = (m: unknown): boolean => Array.isArray(m) && m.length === 16 &&
 // the tolerance lets hand-written decimals such as 0.7071 for 45 degrees pass
 const RIGID = 1e-3;
 function isRigid(m: number[]): boolean {
-  const at = (i: number) => m[i] as number, near = (v: number, to: number) => Math.abs(v - to) <= RIGID;
+  const at = (i: number) => m[i] as number,
+    near = (v: number, to: number) => Math.abs(v - to) <= RIGID;
   // the axes are the columns starting at 0 (x), 4 (y) and 8 (z)
   const dot = (a: number, b: number) => at(a) * at(b) + at(a + 1) * at(b + 1) + at(a + 2) * at(b + 2);
-  const det = at(0) * (at(5) * at(10) - at(6) * at(9)) - at(1) * (at(4) * at(10) - at(6) * at(8)) + at(2) * (at(4) * at(9) - at(5) * at(8));
-  return [dot(0, 0), dot(4, 4), dot(8, 8)].every((v) => near(v, 1)) && [dot(0, 4), dot(0, 8), dot(4, 8)].every((v) => near(v, 0)) && det > 0
-    && [3, 7, 11].every((i) => near(at(i), 0)) && near(at(15), 1);
+  const det =
+    at(0) * (at(5) * at(10) - at(6) * at(9)) -
+    at(1) * (at(4) * at(10) - at(6) * at(8)) +
+    at(2) * (at(4) * at(9) - at(5) * at(8));
+  return (
+    [dot(0, 0), dot(4, 4), dot(8, 8)].every((v) => near(v, 1)) &&
+    [dot(0, 4), dot(0, 8), dot(4, 8)].every((v) => near(v, 0)) &&
+    det > 0 &&
+    [3, 7, 11].every((i) => near(at(i), 0)) &&
+    near(at(15), 1)
+  );
 }
 // the problem of a placement matrix, or '' when it is one
-const badMatrix = (m: unknown): string => !isMatrix(m) ? 'needs 16 numbers' : isRigid(m as number[]) ? '' : 'is not a rotation and a translation (no scale, shear or mirror)';
+const badMatrix = (m: unknown): string =>
+  !isMatrix(m)
+    ? 'needs 16 numbers'
+    : isRigid(m as number[])
+      ? ''
+      : 'is not a rotation and a translation (no scale, shear or mirror)';
 // a model or download path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
 // no leading space and no control character, since URL strips leading spaces and C0 characters and removes tab, CR and LF anywhere (' ../x.stl' resolves to ../x.stl)
-const badPath = (path: unknown, extension = 'stl'): boolean => typeof path !== 'string' || path.startsWith(' ') || [...path].some((c) => c < ' ') || !new RegExp(String.raw`^[^/\\?#:][^\\?#:]*\.${extension}$`, 'i').test(path) || path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
+const badPath = (path: unknown, extension = 'stl'): boolean =>
+  typeof path !== 'string' ||
+  path.startsWith(' ') ||
+  [...path].some((c) => c < ' ') ||
+  !new RegExp(String.raw`^[^/\\?#:][^\\?#:]*\.${extension}$`, 'i').test(path) ||
+  path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
 
 function checkAssembly(a: Assembly): string[] {
   const found: string[] = [];
-  const steps = a.steps || [], parts = a.parts || [], models = a.models || {};
-  const stepIds = steps.map((s) => s.id), partIds = parts.map((p) => p.id);
+  const steps = a.steps || [],
+    parts = a.parts || [],
+    models = a.models || {};
+  const stepIds = steps.map((s) => s.id),
+    partIds = parts.map((p) => p.id);
   for (const id of repeated(stepIds)) found.push(`assembly: step ${id} used twice`);
   for (const id of repeated(partIds)) found.push(`assembly: part ${id} used twice`);
   for (const s of steps) {
     if (!s.title) found.push(`assembly.${s.id}: title missing`);
     if (badLevel(s.note)) found.push(`assembly.${s.id}: note level ${s.note.level} unknown`);
   }
-  for (const [key, path] of Object.entries(models)) if (badPath(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
-  for (const [i, d] of (a.downloads || []).entries()) if (badPath(d.file, '[0-9a-z]+')) found.push(`assembly: download ${i + 1} is not a relative file path`);
+  for (const [key, path] of Object.entries(models))
+    if (badPath(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
+  for (const [i, d] of (a.downloads || []).entries())
+    if (badPath(d.file, '[0-9a-z]+')) found.push(`assembly: download ${i + 1} is not a relative file path`);
   for (const p of parts) {
     if (!has(models, p.model)) found.push(`assembly.${p.id}: no model ${p.model}`);
     if (!stepIds.includes(p.step)) found.push(`assembly.${p.id}: no step ${p.step}`);
     const matrix = p.matrix === undefined ? '' : badMatrix(p.matrix);
     if (matrix) found.push(`assembly.${p.id}: matrix ${matrix}`);
-    if (p.explode !== undefined && !(Array.isArray(p.explode) && p.explode.length === 3 && p.explode.every(Number.isFinite))) found.push(`assembly.${p.id}: explode needs 3 numbers`);
+    if (
+      p.explode !== undefined &&
+      !(Array.isArray(p.explode) && p.explode.length === 3 && p.explode.every(Number.isFinite))
+    )
+      found.push(`assembly.${p.id}: explode needs 3 numbers`);
   }
   for (const [i, f] of (a.fasteners || []).entries()) {
     if (!has(models, f.model)) found.push(`assembly: fastener ${i + 1} has no model ${f.model}`);
     if (!partIds.includes(f.host)) found.push(`assembly: fastener ${i + 1} has no host part ${f.host}`);
-    for (const [j, m] of (f.instances || []).entries()) { const matrix = badMatrix(m); if (matrix) found.push(`assembly: fastener ${i + 1} instance ${j + 1} ${matrix}`); }
+    for (const [j, m] of (f.instances || []).entries()) {
+      const matrix = badMatrix(m);
+      if (matrix) found.push(`assembly: fastener ${i + 1} instance ${j + 1} ${matrix}`);
+    }
   }
   return found;
 }
@@ -472,7 +761,8 @@ export function check(data: Guide): string[] {
     if (!i.part) found.push(`bom.${i.id}: part missing`);
     if (i.qty === undefined || i.qty === '') found.push(`bom.${i.id}: qty missing`);
   }
-  const steps = data.steps?.items || [], bomIds = items.map((i) => i.id);
+  const steps = data.steps?.items || [],
+    bomIds = items.map((i) => i.id);
   for (const id of repeated(steps.map((s) => s.id))) found.push(`steps: id ${id} used twice`);
   for (const s of steps) {
     if (!s.title) found.push(`steps.${s.id}: title missing`);
@@ -499,7 +789,11 @@ export function check(data: Guide): string[] {
 // name too long). A reference with a scheme (https:) or a root path is no file of the data's folder and is not checked
 const missing = (reference: string, base: URL): boolean => {
   if (reference.startsWith('/') || /^[a-z][a-z\d+.-]*:/i.test(reference)) return false;
-  try { return !statSync(fileURLToPath(new URL(reference, base))).isFile(); } catch { return true; }
+  try {
+    return !statSync(fileURLToPath(new URL(reference, base))).isFile();
+  } catch {
+    return true;
+  }
 };
 
 /** The files a guide names that are not on disk, one line each: the assembly's models and downloads, relative to the data file
@@ -507,11 +801,14 @@ const missing = (reference: string, base: URL): boolean => {
 export function assetProblems(data: Guide, file: string, assets?: string): string[] {
   const found: string[] = [];
   const here = pathToFileURL(file);
-  for (const [key, path] of Object.entries(data.assembly?.models ?? {})) if (missing(path, here)) found.push(`assembly: model ${key} file ${path} not found`);
-  for (const [i, d] of (data.assembly?.downloads ?? []).entries()) if (missing(d.file, here)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
+  for (const [key, path] of Object.entries(data.assembly?.models ?? {}))
+    if (missing(path, here)) found.push(`assembly: model ${key} file ${path} not found`);
+  for (const [i, d] of (data.assembly?.downloads ?? []).entries())
+    if (missing(d.file, here)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
   if (assets !== undefined) {
     const folder = pathToFileURL(`${assets.replace(/\/*$/, '')}/`);
-    for (const item of data.bom?.items ?? []) if (item.image && missing(item.image, folder)) found.push(`bom.${item.id}: image ${item.image} not found`);
+    for (const item of data.bom?.items ?? [])
+      if (item.image && missing(item.image, folder)) found.push(`bom.${item.id}: image ${item.image} not found`);
   }
   return found;
 }
@@ -530,7 +827,9 @@ export interface VendorFile {
 export function vendorFiles(): VendorFile[] {
   const req = createRequire(import.meta.url);
   const rootOf = (pkg: string) => dirname(dirname(req.resolve(pkg)));
-  const joint = rootOf('@joint/core'), libavoid = rootOf('libavoid-js'), three = rootOf('three');
+  const joint = rootOf('@joint/core'),
+    libavoid = rootOf('libavoid-js'),
+    three = rootOf('three');
   return [
     { path: 'vendor/joint/joint.min.js', file: join(joint, 'dist', 'joint.min.js'), fetched: true },
     { path: 'vendor/joint/LICENSE', file: join(joint, 'LICENSE'), fetched: false },
@@ -544,19 +843,43 @@ export function vendorFiles(): VendorFile[] {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  const args = process.argv.slice(2), json = args.includes('--json'), at = args.indexOf('--assets'), assets = at < 0 ? undefined : args[at + 1];
+  const args = process.argv.slice(2),
+    json = args.includes('--json'),
+    at = args.indexOf('--assets'),
+    assets = at < 0 ? undefined : args[at + 1];
   const files = args.filter((arg, i) => arg !== '--json' && (at < 0 || (i !== at && i !== at + 1)));
   // --assets needs its folder
-  if (!files.length || files.some((file) => file.startsWith('--')) || (at >= 0 && (!assets || assets.startsWith('--')))) { process.stderr.write('Use: buildguide-check.mjs [--json] [--assets dir] guide.json [...]\n'); process.exit(2); }
+  if (
+    !files.length ||
+    files.some((file) => file.startsWith('--')) ||
+    (at >= 0 && (!assets || assets.startsWith('--')))
+  ) {
+    process.stderr.write('Use: buildguide-check.mjs [--json] [--assets dir] guide.json [...]\n');
+    process.exit(2);
+  }
   const results = files.map((file) => {
     let data: unknown;
-    try { data = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return { file, problems: [(error as Error).message] }; }
+    try {
+      data = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (error) {
+      return { file, problems: [(error as Error).message] };
+    }
     // the version first, then the schema; check() and the files on disk read data that matches the schema. A root that is no object keeps the schema's line
-    const version = IS.object(data) ? versionProblem(data) : '', schema = version ? [] : schemaProblems(data);
-    return { file, problems: version ? [version] : schema.length ? schema : [...check(data as Guide), ...assetProblems(data as Guide, file, assets)] };
+    const version = IS.object(data) ? versionProblem(data) : '',
+      schema = version ? [] : schemaProblems(data);
+    return {
+      file,
+      problems: version
+        ? [version]
+        : schema.length
+          ? schema
+          : [...check(data as Guide), ...assetProblems(data as Guide, file, assets)],
+    };
   });
   if (json) process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
-  else for (const { file, problems } of results) for (const problem of problems) process.stderr.write(`${basename(file)}: ${problem}\n`);
+  else
+    for (const { file, problems } of results)
+      for (const problem of problems) process.stderr.write(`${basename(file)}: ${problem}\n`);
   // exitCode, not exit(): a pipe on macOS takes stdout asynchronously
   process.exitCode = results.some((r) => r.problems.length) ? 1 : 0;
 }

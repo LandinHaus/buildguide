@@ -10,9 +10,27 @@
       "listColor": false,
       "colors": { "AIR": { "line": "#7694b2", "outline": "#3f5f7f" } },
       "parts": {
-        "AIR": { "name": "Air supply", "sub": "6 bar", "at": [30, 60], "size": [110, 70], "ports": { "right": ["out"] } },
-        "V1": { "name": "3/2 valve", "sub": "Y1", "at": [230, 60], "size": [110, 70], "ports": { "left": ["P"], "right": ["A"] } },
-        "CYL": { "name": "Cylinder", "sub": "16 x 50", "at": [430, 60], "size": [110, 70], "ports": { "left": ["cap"] } }
+        "AIR": {
+          "name": "Air supply",
+          "sub": "6 bar",
+          "at": [30, 60],
+          "size": [110, 70],
+          "ports": { "right": ["out"] }
+        },
+        "V1": {
+          "name": "3/2 valve",
+          "sub": "Y1",
+          "at": [230, 60],
+          "size": [110, 70],
+          "ports": { "left": ["P"], "right": ["A"] }
+        },
+        "CYL": {
+          "name": "Cylinder",
+          "sub": "16 x 50",
+          "at": [430, 60],
+          "size": [110, 70],
+          "ports": { "left": ["cap"] }
+        }
       },
       "steps": [
         {

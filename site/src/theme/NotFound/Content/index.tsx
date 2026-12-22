@@ -1,8 +1,8 @@
 // biome-ignore lint/correctness/noUndeclaredDependencies: Docusaurus alias, provided by @docusaurus/core
-import Link from '@docusaurus/Link'
+import Link from '@docusaurus/Link';
 // biome-ignore lint/correctness/noUndeclaredDependencies: Docusaurus alias for the theme's own component
-import Heading from '@theme/Heading'
-import type { ReactNode } from 'react'
+import Heading from '@theme/Heading';
+import type { ReactNode } from 'react';
 
 /** The 404 page: one sentence with the two ways in. */
 export default function NotFoundContent({ className }: { className?: string }): ReactNode {
@@ -14,5 +14,5 @@ export default function NotFoundContent({ className }: { className?: string }): 
         <Link to="/example/">live example</Link>.
       </p>
     </main>
-  )
+  );
 }

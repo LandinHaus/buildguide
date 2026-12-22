@@ -12,4 +12,5 @@ const tsc = join(dirname(require.resolve('typescript/package.json')), 'bin', 'ts
 execFileSync(process.execPath, [tsc, '-b'], { stdio: 'inherit' });
 copyFileSync('src/buildguide.css', 'lib/buildguide.css');
 // the on-demand scripts add nothing to the global declarations: tsc writes them an empty declaration file
-for (const file of readdirSync('lib')) if (file.endsWith('.d.ts') && statSync(`lib/${file}`).size === 0) rmSync(`lib/${file}`);
+for (const file of readdirSync('lib'))
+  if (file.endsWith('.d.ts') && statSync(`lib/${file}`).size === 0) rmSync(`lib/${file}`);

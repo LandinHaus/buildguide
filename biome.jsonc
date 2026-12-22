@@ -5,7 +5,17 @@
     "ignoreUnknown": true,
     // release-please writes the changelogs and the manifest; the schema file is the golden output of pnpm run schema,
     // prototype/compare.mjs writes comparison/
-    "includes": ["**", "!.agents", "!.claude", "!**/vendor", "!**/dist", "!**/CHANGELOG.md", "!packages/core/schema", "!.release-please-manifest.json", "!packages/core/prototype/comparison"]
+    "includes": [
+      "**",
+      "!.agents",
+      "!.claude",
+      "!**/vendor",
+      "!**/dist",
+      "!**/CHANGELOG.md",
+      "!packages/core/schema",
+      "!.release-please-manifest.json",
+      "!packages/core/prototype/comparison"
+    ]
   },
   // pnpm run format writes it
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
@@ -26,7 +36,9 @@
           "style": {
             "noRestrictedImports": {
               "level": "error",
-              "options": { "patterns": [{ "group": ["node:*", "node:*/**"], "message": "The browser library runs without Node." }] }
+              "options": {
+                "patterns": [{ "group": ["node:*", "node:*/**"], "message": "The browser library runs without Node." }]
+              }
             }
           }
         }

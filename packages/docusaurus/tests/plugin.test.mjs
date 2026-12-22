@@ -18,7 +18,15 @@ test('loads and checks the data', async () => {
 test('the pages carry the stylesheet link and the URLs, none of the data', () => {
   assert.deepEqual(site(example, { assets: '/media' }).injectHtmlTags().headTags, [
     { tagName: 'link', attributes: { rel: 'stylesheet', href: '/docs/assets/buildguide/buildguide.css' } },
-    { tagName: 'meta', attributes: { name: 'buildguide', 'data-core': '/docs/assets/buildguide/', 'data-assets': '/docs/media/', 'data-src': '/docs/assets/buildguide/guide.json' } },
+    {
+      tagName: 'meta',
+      attributes: {
+        name: 'buildguide',
+        'data-core': '/docs/assets/buildguide/',
+        'data-assets': '/docs/media/',
+        'data-src': '/docs/assets/buildguide/guide.json',
+      },
+    },
   ]);
 });
 
@@ -35,7 +43,14 @@ test('guide.json is the validated data, minified, written next to core', async (
 
 test('assets is a folder below baseUrl', () => {
   const url = (assets) => meta(assets === undefined ? {} : { assets })['data-assets'];
-  assert.deepEqual([undefined, '/', '', '/media', 'media/', 'a/b'].map(url), ['/docs/assets/', '/docs/', '/docs/', '/docs/media/', '/docs/media/', '/docs/a/b/']);
+  assert.deepEqual([undefined, '/', '', '/media', 'media/', 'a/b'].map(url), [
+    '/docs/assets/',
+    '/docs/',
+    '/docs/',
+    '/docs/media/',
+    '/docs/media/',
+    '/docs/a/b/',
+  ]);
 });
 
 test('assets with very many slashes is trimmed in linear time', () => {
@@ -95,9 +110,13 @@ test('a missing or newer format version fails the build with that line alone', a
   const guide = JSON.parse(readFileSync(example, 'utf8'));
   delete guide.formatVersion;
   let file = guideFile(guide);
-  await assert.rejects(site(file).loadContent(), { message: `${file}:\nformatVersion: missing, this check reads version 1` });
+  await assert.rejects(site(file).loadContent(), {
+    message: `${file}:\nformatVersion: missing, this check reads version 1`,
+  });
   file = guideFile({ ...guide, formatVersion: 2, added: 'in version 2' });
-  await assert.rejects(site(file).loadContent(), { message: `${file}:\nformatVersion: 2 is not readable, this check reads version 1` });
+  await assert.rejects(site(file).loadContent(), {
+    message: `${file}:\nformatVersion: 2 is not readable, this check reads version 1`,
+  });
   file = guideFile([guide]);
   await assert.rejects(site(file).loadContent(), { message: `${file}:\n: must be object` });
 });
@@ -105,7 +124,10 @@ test('a missing or newer format version fails the build with that line alone', a
 test('data of the wrong shape is a schema problem, not a TypeError', async () => {
   const guide = JSON.parse(readFileSync(example, 'utf8'));
   guide.boards.wiring.steps = { not: 'a list' };
-  await assert.rejects(site(guideFile(guide)).loadContent(), /^Error: .*guide\.json:\n\/boards\/wiring\/steps: must be array$/m);
+  await assert.rejects(
+    site(guideFile(guide)).loadContent(),
+    /^Error: .*guide\.json:\n\/boards\/wiring\/steps: must be array$/m,
+  );
 });
 
 test('a file that is not JSON fails the build with the file name', async () => {
@@ -128,9 +150,17 @@ test('guides: every guide is loaded, watched and written to guides/<id>.json, mi
   assert.deepEqual(plugin.getPathsToWatch(), [example, minimal, bom]);
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
   const data = plugins[0].patterns.find((p) => p.to === 'assets/buildguide/guide.json');
-  const guides = plugins[0].patterns.filter((p) => p.to.startsWith('assets/buildguide/guides/') && p.to.endsWith('.json'));
+  const guides = plugins[0].patterns.filter(
+    (p) => p.to.startsWith('assets/buildguide/guides/') && p.to.endsWith('.json'),
+  );
   assert.ok(data);
-  assert.deepEqual(guides.map((g) => [g.from, g.to]), [[minimal, 'assets/buildguide/guides/minimal.json'], [bom, 'assets/buildguide/guides/other_2.json']]);
+  assert.deepEqual(
+    guides.map((g) => [g.from, g.to]),
+    [
+      [minimal, 'assets/buildguide/guides/minimal.json'],
+      [bom, 'assets/buildguide/guides/other_2.json'],
+    ],
+  );
   assert.equal(guides[0].transform(), JSON.stringify(JSON.parse(readFileSync(minimal, 'utf8'))));
 });
 
@@ -143,20 +173,35 @@ test('the assembly models are copied next to guide.json, as they are next to the
   await plugin.loadContent();
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
   const at = new URL('../../core/example/models/', import.meta.url).pathname;
-  assert.deepEqual(plugins[0].patterns.filter((p) => p.to.endsWith('.stl')).map((p) => [p.from, p.to]), [
-    [`${at}base.stl`, 'assets/buildguide/models/base.stl'], [`${at}block.stl`, 'assets/buildguide/models/block.stl'],
-    [`${at}lid.stl`, 'assets/buildguide/models/lid.stl'], [`${at}bolt.stl`, 'assets/buildguide/models/bolt.stl'],
-  ]);
+  assert.deepEqual(
+    plugins[0].patterns.filter((p) => p.to.endsWith('.stl')).map((p) => [p.from, p.to]),
+    [
+      [`${at}base.stl`, 'assets/buildguide/models/base.stl'],
+      [`${at}block.stl`, 'assets/buildguide/models/block.stl'],
+      [`${at}lid.stl`, 'assets/buildguide/models/lid.stl'],
+      [`${at}bolt.stl`, 'assets/buildguide/models/bolt.stl'],
+    ],
+  );
 });
 
 test('the assembly downloads are copied next to guide.json like the models, a file that is also a model once', async () => {
   const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
-  const data = guideFile({ formatVersion: 1, storage: 'downloads', assembly: { ...assembly, downloads: [...assembly.downloads, { title: 'Housing (STEP)', file: 'cad/housing.step' }] } });
+  const data = guideFile({
+    formatVersion: 1,
+    storage: 'downloads',
+    assembly: {
+      ...assembly,
+      downloads: [...assembly.downloads, { title: 'Housing (STEP)', file: 'cad/housing.step' }],
+    },
+  });
   const plugin = site(data);
   await plugin.loadContent();
   const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
   const tos = plugins[0].patterns.map((p) => p.to);
-  assert.deepEqual(plugins[0].patterns.filter((p) => p.to.endsWith('.step')).map((p) => [p.from, p.to]), [[join(data, '../cad/housing.step'), 'assets/buildguide/cad/housing.step']]);
+  assert.deepEqual(
+    plugins[0].patterns.filter((p) => p.to.endsWith('.step')).map((p) => [p.from, p.to]),
+    [[join(data, '../cad/housing.step'), 'assets/buildguide/cad/housing.step']],
+  );
   assert.equal(tos.filter((to) => to === 'assets/buildguide/models/lid.stl').length, 1);
 });
 
@@ -179,11 +224,14 @@ test('guides: each named guide publishes its models in guides/<id>/, so the same
   ]);
 });
 
-test('guides: a model of the data that lands on a named guide\'s model fails the build with both files', async () => {
-  const data = assemblyGuide('data', { base: 'guides/a/models/base.stl' }), a = assemblyGuide('a');
+test("guides: a model of the data that lands on a named guide's model fails the build with both files", async () => {
+  const data = assemblyGuide('data', { base: 'guides/a/models/base.stl' }),
+    a = assemblyGuide('a');
   const plugin = site(data, { guides: { a } });
   await plugin.loadContent();
-  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), { message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths` });
+  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), {
+    message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths`,
+  });
 });
 
 test('without guides the build writes core, its resolved vendor packages, the schema and guide.json only', async () => {
@@ -208,39 +256,74 @@ test('without guides the build writes core, its resolved vendor packages, the sc
 
 test('guides: a problem in a named guide stops the build and names its file', async () => {
   const file = guideFile({ ...JSON.parse(readFileSync(minimal, 'utf8')), extra: 1 });
-  await assert.rejects(site(example, { guides: { bad: file } }).loadContent(), { message: `${file}:\n/extra: must NOT have additional properties` });
+  await assert.rejects(site(example, { guides: { bad: file } }).loadContent(), {
+    message: `${file}:\n/extra: must NOT have additional properties`,
+  });
   const broken = guideFile('{"storage": ');
-  await assert.rejects(site(example, { guides: { bad: broken } }).loadContent(), (error) => error.message.startsWith(`${broken}: `));
+  await assert.rejects(site(example, { guides: { bad: broken } }).loadContent(), (error) =>
+    error.message.startsWith(`${broken}: `),
+  );
 });
 
 test('guides: the cross-reference check runs on a named guide', async () => {
   const fixture = JSON.parse(readFileSync(new URL('../../core/tests/fixtures/board-ids.json', import.meta.url)));
   const file = guideFile(fixture.guide);
-  await assert.rejects(site(example, { guides: { bad: file } }).loadContent(), { message: `${file}:\n${fixture.problems.join('\n')}` });
+  await assert.rejects(site(example, { guides: { bad: file } }).loadContent(), {
+    message: `${file}:\n${fixture.problems.join('\n')}`,
+  });
 });
 
 test('guides: the same storage key as data, or as another guide, fails the build', async () => {
   const storage = JSON.parse(readFileSync(example, 'utf8')).storage;
-  await assert.rejects(site(example, { guides: { second: withStorage(storage) } }).loadContent(), { message: `data and guides.second have the same storage key "${storage}": each guide on a site needs its own` });
+  await assert.rejects(site(example, { guides: { second: withStorage(storage) } }).loadContent(), {
+    message: `data and guides.second have the same storage key "${storage}": each guide on a site needs its own`,
+  });
   const [a, b] = [withStorage('same'), withStorage('same')];
-  await assert.rejects(site(example, { guides: { a, b } }).loadContent(), /^Error: guides\.a and guides\.b have the same storage key "same"/);
+  await assert.rejects(
+    site(example, { guides: { a, b } }).loadContent(),
+    /^Error: guides\.a and guides\.b have the same storage key "same"/,
+  );
   await site(example, { guides: { a, b: withStorage('other') } }).loadContent();
 });
 
 test('guides: an id is a file name and a URL segment', () => {
-  for (const id of ['../x', 'a/b', 'a b', '', 'a.json']) assert.throws(() => site(example, { guides: { [id]: minimal } }), /guides id .* may only hold letters, digits, - and _/);
+  for (const id of ['../x', 'a/b', 'a b', '', 'a.json'])
+    assert.throws(
+      () => site(example, { guides: { [id]: minimal } }),
+      /guides id .* may only hold letters, digits, - and _/,
+    );
   site(example, { guides: { 'a-B_9': minimal } });
 });
 
 test('the theme component gets the noscript text and the failure text of each guide from its strings, and nothing else of them', async () => {
   const guide = JSON.parse(readFileSync(example, 'utf8'));
-  const german = { ...guide, strings: { noScript: 'Diese Anleitung braucht JavaScript.', unavailable: 'Anleitungsdaten nicht verfügbar.', print: 'Drucken' } };
-  const plugin = site(guideFile(german), { guides: { english: guideFile({ ...guide, storage: 'english' }), short: guideFile({ ...guide, storage: 'short', strings: { unavailable: 'Keine Daten.' } }) } });
+  const german = {
+    ...guide,
+    strings: {
+      noScript: 'Diese Anleitung braucht JavaScript.',
+      unavailable: 'Anleitungsdaten nicht verfügbar.',
+      print: 'Drucken',
+    },
+  };
+  const plugin = site(guideFile(german), {
+    guides: {
+      english: guideFile({ ...guide, storage: 'english' }),
+      short: guideFile({ ...guide, storage: 'short', strings: { unavailable: 'Keine Daten.' } }),
+    },
+  });
   await plugin.loadContent();
   let data;
-  await plugin.contentLoaded({ actions: { setGlobalData: (value) => { data = value; } } });
+  await plugin.contentLoaded({
+    actions: {
+      setGlobalData: (value) => {
+        data = value;
+      },
+    },
+  });
   // Docusaurus writes the global data as JSON: keys without a value drop out
   assert.deepEqual(JSON.parse(JSON.stringify(data)), {
-    noScript: 'Diese Anleitung braucht JavaScript.', unavailable: 'Anleitungsdaten nicht verfügbar.', guides: { english: {}, short: { unavailable: 'Keine Daten.' } },
+    noScript: 'Diese Anleitung braucht JavaScript.',
+    unavailable: 'Anleitungsdaten nicht verfügbar.',
+    guides: { english: {}, short: { unavailable: 'Keine Daten.' } },
   });
 });

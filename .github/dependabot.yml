@@ -14,14 +14,14 @@ updates:
       default-days: 3
     groups:
       workflows:
-        patterns: ['LandinHaus/workflows*']
+        patterns: ["LandinHaus/workflows*"]
         update-types: [minor, patch]
       actions:
-        patterns: ['*']
+        patterns: ["*"]
         update-types: [minor, patch]
       actions-security:
         applies-to: security-updates
-        patterns: ['*']
+        patterns: ["*"]
         update-types: [minor, patch]
   - package-ecosystem: npm
     commit-message: { prefix: chore, include: scope }
@@ -33,11 +33,11 @@ updates:
     groups:
       all:
         patterns:
-          - '*'
+          - "*"
         update-types: [minor, patch]
       npm-security:
         applies-to: security-updates
-        patterns: ['*']
+        patterns: ["*"]
         update-types: [minor, patch]
   - package-ecosystem: docker
     commit-message: { prefix: chore, include: scope }
@@ -49,5 +49,5 @@ updates:
     groups:
       all:
         patterns:
-          - '*'
+          - "*"
         update-types: [minor, patch]

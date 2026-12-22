@@ -29,14 +29,14 @@ devcontainer exec --docker-path podman --workspace-folder . pnpm run lint
 
 Every command of the table runs the same way, after `devcontainer exec`:
 
-| Command | Runs |
-|---|---|
-| `pnpm run lint` | Biome, no em dash or emoji, the same image in CI and the dev container, the strict flags in every tsconfig, strict TypeScript build of core and the Docusaurus plugin, tsc type check of the site |
-| `pnpm test` | Vitest unit tests of both packages and the site scripts, with coverage floors (each `vitest.config.mjs`) |
-| `pnpm run test:browser` | browser tests: docs site, core example, Docusaurus example |
-| `pnpm run format` | Biome formatter, rewrites the files |
-| `pnpm run docs` | docs site (Docusaurus) into `site/build/` |
-| `pnpm run dist` | release archives, then both npm packages packed and checked (`scripts/pack-check.mjs`) |
+| Command                 | Runs                                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run lint`         | Biome, no em dash or emoji, the same image in CI and the dev container, the strict flags in every tsconfig, strict TypeScript build of core and the Docusaurus plugin, tsc type check of the site |
+| `pnpm test`             | Vitest unit tests of both packages and the site scripts, with coverage floors (each `vitest.config.mjs`)                                                                                          |
+| `pnpm run test:browser` | browser tests: docs site, core example, Docusaurus example                                                                                                                                        |
+| `pnpm run format`       | Biome formatter, rewrites the files                                                                                                                                                               |
+| `pnpm run docs`         | docs site (Docusaurus) into `site/build/`                                                                                                                                                         |
+| `pnpm run dist`         | release archives, then both npm packages packed and checked (`scripts/pack-check.mjs`)                                                                                                            |
 
 Development runs on the Node.js of `.nvmrc`. The published packages state `engines.node` `>=22`, the oldest Node.js LTS line that is still maintained and that their users' tools support, and CI also runs their tests on it (job `test-oldest`). pnpm is pinned in `packageManager` of `package.json`, and `pnpm install` sets the workspace up. CI fails on a high or critical advisory (`pnpm audit --audit-level high`). An advisory without a fix is excepted in `auditConfig.ignoreGhsas` of `pnpm-workspace.yaml`. A fix younger than 3 days installs only when `minimumReleaseAgeExclude` there names its exact version.
 

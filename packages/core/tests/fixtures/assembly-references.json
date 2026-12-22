@@ -46,41 +46,15 @@
           "title": "Plate again",
           "model": "lid",
           "step": "b",
-          "matrix": [
-            1,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0
-          ],
-          "explode": [
-            0,
-            40
-          ]
+          "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+          "explode": [0, 40]
         }
       ],
       "fasteners": [
         {
           "model": "bolt",
           "host": "frame",
-          "instances": [
-            [
-              1,
-              0,
-              0,
-              1
-            ]
-          ]
+          "instances": [[1, 0, 0, 1]]
         }
       ],
       "steps": [

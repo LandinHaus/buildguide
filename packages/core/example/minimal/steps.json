@@ -9,8 +9,18 @@
   },
   "steps": {
     "items": [
-      { "id": "rails", "title": "Join the rails", "text": "Fix the four rails with the corner brackets.", "parts": ["frame", "bracket"] },
-      { "id": "check", "title": "Check the frame", "text": "Measure both diagonals. They must match within 1 mm.", "note": { "level": "note", "text": "Do not fully tighten the screws before this check." } }
+      {
+        "id": "rails",
+        "title": "Join the rails",
+        "text": "Fix the four rails with the corner brackets.",
+        "parts": ["frame", "bracket"]
+      },
+      {
+        "id": "check",
+        "title": "Check the frame",
+        "text": "Measure both diagonals. They must match within 1 mm.",
+        "note": { "level": "note", "text": "Do not fully tighten the screws before this check." }
+      }
     ]
   }
 }

@@ -6,7 +6,17 @@ module.exports = {
   trailingSlash: true,
   onBrokenLinks: 'warn',
   onBrokenAnchors: 'warn',
-  plugins: [[require.resolve('..'), { data: '../../core/example/guide.json', guides: { minimal: '../../core/example/minimal/all.json' } }]],
+  plugins: [
+    [
+      require.resolve('..'),
+      { data: '../../core/example/guide.json', guides: { minimal: '../../core/example/minimal/all.json' } },
+    ],
+  ],
   themeConfig: { navbar: { title: 'BuildGuide example' } },
-  presets: [['classic', { docs: { path: 'docs', routeBasePath: 'example' }, blog: false, theme: { customCss: './src/css/custom.css' } }]],
+  presets: [
+    [
+      'classic',
+      { docs: { path: 'docs', routeBasePath: 'example' }, blog: false, theme: { customCss: './src/css/custom.css' } },
+    ],
+  ],
 };

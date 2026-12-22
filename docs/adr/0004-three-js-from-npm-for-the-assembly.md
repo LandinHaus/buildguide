@@ -20,12 +20,12 @@ The assembly view as built draws with three.js: `WebGLRenderer`, `MeshStandardMa
 
 Gzip level 6 as in `size.test.mjs`, three 0.187.0:
 
-| File | Raw | Gzipped |
-|---|---|---|
-| `vendor/three/three.module.js` | 658900 | 130025 |
-| `vendor/three/three.core.js` | 1474799 | 291787 |
-| `buildguide-assembly.js` | 8070 | 2831 |
-| an assembly page, without the models | | 424643 |
+| File                                 | Raw     | Gzipped |
+| ------------------------------------ | ------- | ------- |
+| `vendor/three/three.module.js`       | 658900  | 130025  |
+| `vendor/three/three.core.js`         | 1474799 | 291787  |
+| `buildguide-assembly.js`             | 8070    | 2831    |
+| an assembly page, without the models |         | 424643  |
 
 The 142591 bytes that 0002 lists for three.js are a tree-shaken bundle of 0.186.1, which this decision does not build. The row that matches is 0002's whole namespace (131382 plus 288150 for 0.186.1). An assembly page downloads about 420 kB more than with 0002's own renderer (4187 bytes). For scale, a board page loads 350699 bytes for its renderer: `joint.min.js` 144326, `libavoid.wasm` 181568, `libavoid/index.js` 17285, `buildguide-board.js` 7520. A page without an assembly loads none of the three.js files.
 

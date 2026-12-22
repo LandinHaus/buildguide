@@ -13,5 +13,9 @@ export default defineConfig({
   outputDir,
   use: { viewport: { width: 1440, height: 1000 }, acceptDownloads: true },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
-  webServer: { command: site ? `node tests/serve.mjs 8080 ${JSON.stringify(site)}` : 'node tests/serve.mjs 8080', url: `http://127.0.0.1:8080${process.env.BUILDGUIDE_PREFIX ?? ''}/example/`, reuseExistingServer: false },
+  webServer: {
+    command: site ? `node tests/serve.mjs 8080 ${JSON.stringify(site)}` : 'node tests/serve.mjs 8080',
+    url: `http://127.0.0.1:8080${process.env.BUILDGUIDE_PREFIX ?? ''}/example/`,
+    reuseExistingServer: false,
+  },
 });

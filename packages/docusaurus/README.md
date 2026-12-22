@@ -13,6 +13,7 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
    ```sh
    npm install --save-exact @landinhaus/docusaurus-plugin-buildguide@4.0.0
    ```
+
    <!-- --8<-- [end:release] x-release-please-end -->
 
    Or install it from a release file: download `landinhaus-docusaurus-plugin-buildguide-<version>.tgz` from a [release](https://github.com/LandinHaus/buildguide/releases) and run `npm install ./landinhaus-docusaurus-plugin-buildguide-<version>.tgz`.
@@ -23,13 +24,14 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
    ```js
    plugins: [['@landinhaus/docusaurus-plugin-buildguide', { data: 'guide.json' }]],
    ```
+
    <!-- --8<-- [end:snippet] -->
 
-   | Option | Meaning | Default |
-   |---|---|---|
-   | `data` | guide data (JSON, core data format), relative to the site folder | required |
-   | `guides` | more guides on the same site, `id: path` (letters, digits, `-` and `_`), each in the core data format | none |
-   | `assets` | folder of BOM images below `baseUrl` | `assets/` |
+   | Option   | Meaning                                                                                               | Default   |
+   | -------- | ----------------------------------------------------------------------------------------------------- | --------- |
+   | `data`   | guide data (JSON, core data format), relative to the site folder                                      | required  |
+   | `guides` | more guides on the same site, `id: path` (letters, digits, `-` and `_`), each in the core data format | none      |
+   | `assets` | folder of BOM images below `baseUrl`                                                                  | `assets/` |
 
 3. Use the component in any page, as often as you like on one page. The page has its own title (Docusaurus prints it) and notices (admonitions):
 
@@ -48,11 +50,11 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
    <BuildGuide view="bom" />
    ```
 
-   | Prop | Meaning |
-   |---|---|
-   | `view` | `bom`, `steps`, `board`, `assembly` (the 3D assembly), or `guide` (the BOM, the steps, all boards and the assembly behind tabs) |
+   | Prop    | Meaning                                                                                                                              |
+   | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+   | `view`  | `bom`, `steps`, `board`, `assembly` (the 3D assembly), or `guide` (the BOM, the steps, all boards and the assembly behind tabs)      |
    | `board` | key in `boards`, for `board`; for `guide` a space separated list of `bom`, `steps`, `assembly` and board keys to show, in that order |
-   | `guide` | an id from `guides`; without it the component shows the guide of `data` |
+   | `guide` | an id from `guides`; without it the component shows the guide of `data`                                                              |
 
    One site can hold several guides: `<BuildGuide guide="second" view="board" board="wiring" />`. A page can use several guides.
 
@@ -64,9 +66,9 @@ The build also stops when two guides (`data` included) have the same `storage` k
 
 A wrong prop does not stop the build. The page shows it:
 
-| Prop | Shown in the page |
-|---|---|
-| an unknown view or board key | `Unknown guide component` |
+| Prop                          | Shown in the page                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| an unknown view or board key  | `Unknown guide component`                                                        |
 | an id that is not in `guides` | `Guide data unavailable.` (the file is not found; the build does not see the id) |
 
 ## What a page loads

@@ -9,8 +9,8 @@ import { vendorFiles } from '../lib/buildguide-check.mjs';
 test.skip(!!process.env.BUILDGUIDE_SITE, 'core files only');
 
 const LIB_DIR = fileURLToPath(new URL('../lib', import.meta.url));
-const minimal = name => new URL(`../example/minimal/${name}.json`, import.meta.url);
-const json = name => readFileSync(minimal(name), 'utf8');
+const minimal = (name) => new URL(`../example/minimal/${name}.json`, import.meta.url);
+const json = (name) => readFileSync(minimal(name), 'utf8');
 // a page in the test's output folder, core and its resolved vendor files linked next to it; inline data (json) needs no fetch
 const filePage = (body, data = '') => {
   const dir = test.info().outputPath('core');
@@ -23,19 +23,25 @@ const filePage = (body, data = '') => {
   }
   const base = `${pathToFileURL(dir).href}/`;
   const file = test.info().outputPath('index.html');
-  writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>file:</title><link rel="stylesheet" href="${base}buildguide.css"></head>
-<body>${body}${data && `<script type="application/json" id="guide-data">${data}</script>`}<script src="${base}buildguide.js" defer></script></body></html>`);
+  writeFileSync(
+    file,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>file:</title><link rel="stylesheet" href="${base}buildguide.css"></head>
+<body>${body}${data && `<script type="application/json" id="guide-data">${data}</script>`}<script src="${base}buildguide.js" defer></script></body></html>`,
+  );
   return pathToFileURL(file).href;
 };
 
 let pageErrors;
-test.beforeEach(({ page }) => { pageErrors = []; page.on('pageerror', e => pageErrors.push(String(e))); });
+test.beforeEach(({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+});
 test.afterEach(() => expect(pageErrors).toEqual([]));
 
 test('BOM and text steps work from a file: address with inline data, and a tick is saved', async ({ page }) => {
   const D = JSON.parse(json('steps'));
   const consoleErrors = [];
-  page.on('console', m => m.type() === 'error' && consoleErrors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
   await page.goto(filePage('<div data-buildguide="bom"></div><div data-buildguide="steps"></div>', json('steps')));
   expect(page.url()).toMatch(/^file:/);
   await expect(page.locator('.ag-bom [data-check]')).toHaveCount(D.bom.items.length);
@@ -57,8 +63,12 @@ test('a board from a file: address shows its connection list, without the router
   const D = JSON.parse(json('all'));
   await page.goto(filePage('<div data-buildguide="board" data-board="wiring"></div>', json('all')));
   await expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'error');
-  await expect(page.locator('[data-buildguide]')).toContainText('Router unavailable. Use the labeled connection list below.');
+  await expect(page.locator('[data-buildguide]')).toContainText(
+    'Router unavailable. Use the labeled connection list below.',
+  );
   const first = D.boards.wiring.steps[0].connections[0];
-  await expect(page.locator('.ag-connection-detail')).toContainText(`${D.boards.wiring.parts[first.a.split(':')[0]].name} · `);
+  await expect(page.locator('.ag-connection-detail')).toContainText(
+    `${D.boards.wiring.parts[first.a.split(':')[0]].name} · `,
+  );
   await expect(page.locator('[data-buildguide] [data-check]').first()).toBeVisible();
 });

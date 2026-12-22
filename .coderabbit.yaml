@@ -8,15 +8,15 @@ reviews:
   # release-please pull requests only carry the changelog and version files.
   auto_review:
     ignore_title_keywords:
-      - 'chore: release'
-      - 'chore(main): release'
+      - "chore: release"
+      - "chore(main): release"
   path_filters:
-    - '!**/vendor/**'
-    - '!**/pnpm-lock.yaml'
-    - '!.agents/**'
-    - '!.claude/**'
+    - "!**/vendor/**"
+    - "!**/pnpm-lock.yaml"
+    - "!.agents/**"
+    - "!.claude/**"
   path_instructions:
-    - path: '**'
+    - path: "**"
       instructions: >-
         Guide data comes from third-party site authors: flag any data value that reaches
         innerHTML, an attribute, a URL or a style without escaping or a scheme check.
