@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.0.0](https://github.com/LandinHaus/buildguide/compare/v4.0.0...v5.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* require Node.js 22 or later in the published packages ([#118](https://github.com/LandinHaus/buildguide/issues/118))
+
+### Features
+
+* require Node.js 22 or later in the published packages ([#118](https://github.com/LandinHaus/buildguide/issues/118)) ([1525164](https://github.com/LandinHaus/buildguide/commit/1525164434323f62b80311451ea89730675bc156))
+
 ## [4.0.0](https://github.com/LandinHaus/buildguide/compare/v3.1.0...v4.0.0) (2026-12-15)
 
 
