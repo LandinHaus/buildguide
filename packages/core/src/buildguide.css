@@ -511,7 +511,7 @@
   height: 5px;
   border: 1px solid var(--ag-swatch-line);
   border-radius: 3px;
-  background: var(--wire);
+  background: var(--wire, transparent);
 }
 /* BOM */
 .ag-guide .ag-bom-tools {
@@ -613,7 +613,8 @@
   border-radius: 8px;
 }
 .ag-guide.ag-zoom-dialog::backdrop {
-  background: #000b;
+  --backdrop: #000b;
+  background: var(--backdrop);
 }
 .ag-guide.ag-zoom-dialog > button {
   display: block;
@@ -1126,8 +1127,9 @@ body.ag-no-scroll {
 @media print {
   .ag-guide,
   .ag-tabbed > .ag-guide {
+    --paper: #fff;
     padding: 0;
-    background: #fff;
+    background: var(--paper);
   }
   .ag-guide .ag-tabs,
   .ag-guide .ag-steps,
@@ -1147,7 +1149,7 @@ body.ag-no-scroll {
   }
   .ag-guide .ag-board-canvas > div {
     width: 100%;
-    aspect-ratio: var(--ag-board-ratio);
+    aspect-ratio: var(--ag-board-ratio, auto);
     max-height: 240mm;
   } /* A4: the viewBox of buildguide-board.js */
   .ag-guide .ag-bom-table {

@@ -1,3 +1,13 @@
+// the luminance and the contrast of colors, each as red, green and blue from 0 to 1 (WCAG 2.2, relative luminance)
+export const luminance = (rgb) => {
+  const [r, g, b] = rgb.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
 // the pairs of --ag-* colors the stylesheet puts on each other, shared by the unit test of the defaults and the browser test of the host recipes
 // text pairs need 4.5, controls, focus rings and drawn parts 3 (WCAG 2.2 AA, 1.4.3 and 1.4.11)
 export const TEXT = [

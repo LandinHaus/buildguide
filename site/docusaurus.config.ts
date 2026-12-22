@@ -27,8 +27,9 @@ const { data, ...guides } = editionGuides(
   fileURLToPath(new URL('.', import.meta.url)),
 );
 
+const require = createRequire(import.meta.url);
 // the BuildGuide logos of @landinhaus/brand, served at the site root
-const logos = dirname(createRequire(import.meta.url).resolve('@landinhaus/brand/buildguide/buildguide-light.svg'));
+const logos = dirname(require.resolve('@landinhaus/brand/buildguide/buildguide-light.svg'));
 
 const config = async (): Promise<Config> => ({
   title: site.title,
@@ -58,9 +59,9 @@ const config = async (): Promise<Config> => ({
   ],
   plugins: [
     ['@docusaurus/plugin-content-docs', { routeBasePath: '/', sidebarPath: './sidebars.ts' } satisfies DocsOptions],
-    '@docusaurus/plugin-sitemap',
+    require.resolve('@docusaurus/plugin-sitemap'),
     // the plugin of this repository (packages/docusaurus): docs and plugin are released together
-    ['@landinhaus/docusaurus-plugin-buildguide', { data, guides }],
+    [require.resolve('@landinhaus/docusaurus-plugin-buildguide'), { data, guides }],
     // the search index of the built site (scripts/search.mts), in its own process: the config loader cannot
     // require the ESM-only pagefind package
     ({ siteDir }) => ({

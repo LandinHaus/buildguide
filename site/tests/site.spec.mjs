@@ -1,28 +1,14 @@
 // Browser checks of the docs site: the board on the home page, every page on a phone and a tablet, the navigation menu
 // by keyboard and every page against WCAG 2.2 AA in light, dark and print at 390 and 1440 px. The components themselves
 // are tested by packages/core/tests against the core and Docusaurus examples.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { D, HOME, MINIMAL, ORIGIN, watchPages } from '../../packages/core/tests/page.mjs';
 
-const ORIGIN = 'http://127.0.0.1:8080';
 const BASE = `${ORIGIN}/buildguide/`;
-const guide = (file) =>
-  JSON.parse(readFileSync(new URL(`../../packages/core/example/${file}`, import.meta.url), 'utf8'));
-const HOME = guide('minimal/wiring.json');
 
-let problems;
-test.beforeEach(async ({ page }) => {
-  problems = { errors: [], missing: [], external: [] };
-  page.on('pageerror', (e) => problems.errors.push(String(e)));
-  page.on('response', (r) => r.status() >= 400 && problems.missing.push(r.url()));
-  page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(ORIGIN) && problems.external.push(r.url()));
-  // nothing outside the test server may load: the route only aborts, the listener above reports
-  await page.route('**/*', (r) =>
-    r.request().url().startsWith(ORIGIN) || !/^https?:/.test(r.request().url()) ? r.continue() : r.abort(),
-  );
-});
-test.afterEach(() => expect(problems).toEqual({ errors: [], missing: [], external: [] }));
+watchPages(test);
 
 // the components mount after the page has loaded core and the guide data; a board and a 3D assembly draw after that
 const settled = async (page) => {
@@ -48,7 +34,7 @@ test('home: the board ticks a connection of its own guide, kept over a reload, w
   await settled(page);
   await box.check();
   expect(JSON.parse(await stored(HOME.storage))).toEqual({ [`wiring-${c.no}:${c.a}:${c.b}`]: true });
-  for (const other of [guide('guide.json'), guide('minimal/all.json')]) expect(await stored(other.storage)).toBeNull();
+  for (const other of [D, MINIMAL]) expect(await stored(other.storage)).toBeNull();
   await page.reload();
   await settled(page);
   await expect(box).toBeChecked();

@@ -3,22 +3,10 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { DE } from './german-strings.mjs';
+import { BASE, CORE, D, servePicture, watchPages } from './page.mjs';
 
-const D = JSON.parse(readFileSync(new URL('../example/guide.json', import.meta.url)));
-const PREFIX = process.env.BUILDGUIDE_PREFIX ?? '';
-const ORIGIN = 'http://127.0.0.1:8080',
-  BASE = `${ORIGIN}${PREFIX}/example/`;
-const CORE = process.env.BUILDGUIDE_SITE ? `${PREFIX}/assets/buildguide/` : '/lib/';
-const GIF = Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64');
-
-let problems;
-test.beforeEach(async ({ page }) => {
-  problems = { errors: [], missing: [] };
-  page.on('pageerror', (e) => problems.errors.push(String(e)));
-  page.on('response', (r) => r.status() >= 400 && problems.missing.push(r.url()));
-  await page.route(`${BASE}assets/part.gif`, (r) => r.fulfill({ contentType: 'image/gif', body: GIF }));
-});
-test.afterEach(() => expect(problems).toEqual({ errors: [], missing: [] }));
+watchPages(test);
+test.beforeEach(({ page }) => servePicture(page));
 
 const inlinePage = (page, path, data, components, lang = '') =>
   page.route(BASE + path, (r) =>

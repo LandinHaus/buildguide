@@ -1,10 +1,8 @@
 // Browser checks of the board gestures: pinch, wheel and swipe with touch emulation at 360, 390 and 820 px.
 // A board zooms and pans, and the page keeps scrolling. Expectations come from example/guide.json.
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { BASE, D, drawnPixels } from './page.mjs';
 
-const D = JSON.parse(readFileSync(new URL('../example/guide.json', import.meta.url)));
-const BASE = `http://127.0.0.1:8080${process.env.BUILDGUIDE_PREFIX ?? ''}/example/`;
 const boards = Object.keys(D.boards);
 const ready = (page) => expect(page.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'true');
 
@@ -45,6 +43,32 @@ const swipe = (page, box, dy) => {
   const c = center(box);
   return touch(page, [line(c, { x: c.x, y: c.y + dy })]);
 };
+// the first board in a window of the given size, zoomed in two steps
+const openZoomed = async (page, size) => {
+  await page.setViewportSize(size);
+  await page.goto(`${BASE}${boards[0]}/`);
+  await ready(page);
+  await page.locator('[data-action=zoom-in]').click();
+  await page.locator('[data-action=zoom-in]').click();
+  return page.locator('.ag-board-canvas');
+};
+// the board of the page, scrolled into view and fitted
+const fitted = async (page) => {
+  const canvas = page.locator('.ag-board-canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  await page.locator('[data-action=zoom-fit]').click();
+  return canvas;
+};
+// a plain wheel over the board scrolls the page and not the board
+const expectPageScroll = async (page, canvas) => {
+  const c = center(await canvas.boundingBox());
+  await page.mouse.move(c.x, c.y);
+  const y = await page.evaluate(() => scrollY),
+    top = await canvas.evaluate((el) => el.scrollTop);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+  expect(await canvas.evaluate((el) => el.scrollTop)).toBe(top);
+};
 const widthOf = (page) =>
   page.locator('.ag-board-canvas .joint-paper').evaluate((el) => el.getBoundingClientRect().width);
 // the page scrolled and the browser's own pinch zoom did not happen
@@ -58,9 +82,7 @@ for (const width of [360, 390, 820]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${BASE}${key}/`);
       await ready(page);
-      const canvas = page.locator('.ag-board-canvas');
-      await canvas.scrollIntoViewIfNeeded();
-      await page.locator('[data-action=zoom-fit]').click();
+      const canvas = await fitted(page);
       const fit = await widthOf(page);
 
       // a one-finger swipe over a board that shows the whole drawing scrolls the page and moves nothing in the board
@@ -99,9 +121,7 @@ test('pinch keeps the board point under the fingers', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 });
   await page.goto(`${BASE}${boards[0]}/`);
   await ready(page);
-  const canvas = page.locator('.ag-board-canvas');
-  await canvas.scrollIntoViewIfNeeded();
-  await page.locator('[data-action=zoom-fit]').click();
+  const canvas = await fitted(page);
   const box = await canvas.boundingBox(),
     paper = page.locator('.ag-board-canvas .joint-paper');
   const before = await paper.boundingBox();
@@ -120,9 +140,7 @@ test('pinch: the center may drift while the fingers spread, the second finger ma
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${BASE}${boards[0]}/`);
   await ready(page);
-  const canvas = page.locator('.ag-board-canvas');
-  await canvas.scrollIntoViewIfNeeded();
-  await page.locator('[data-action=zoom-fit]').click();
+  const canvas = await fitted(page);
   const fit = await widthOf(page),
     c = center(await canvas.boundingBox()),
     y = await page.evaluate(() => scrollY);
@@ -165,12 +183,7 @@ test('tap: a tap on a connection selects it once', async ({ page }) => {
 });
 
 test('mouse: dragging a zoomed board pans it and selects no text', async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 700 });
-  await page.goto(`${BASE}${boards[0]}/`);
-  await ready(page);
-  const canvas = page.locator('.ag-board-canvas');
-  await page.locator('[data-action=zoom-in]').click();
-  await page.locator('[data-action=zoom-in]').click();
+  const canvas = await openZoomed(page, { width: 1000, height: 700 });
   await canvas.scrollIntoViewIfNeeded();
   await page.evaluate(() => {
     document.querySelector('.ag-board-canvas').scrollLeft = 200;
@@ -188,22 +201,11 @@ test('mouse: dragging a zoomed board pans it and selects no text', async ({ page
 test('wheel: a plain wheel scrolls the page also over a zoomed board, ctrl or cmd with the wheel zooms the board', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1000, height: 600 });
-  await page.goto(`${BASE}${boards[0]}/`);
-  await ready(page);
-  const canvas = page.locator('.ag-board-canvas');
-  await page.locator('[data-action=zoom-in]').click();
-  await page.locator('[data-action=zoom-in]').click();
+  const canvas = await openZoomed(page, { width: 1000, height: 600 });
   await page.evaluate(() => scrollTo(0, 0));
   await canvas.scrollIntoViewIfNeeded();
   expect(await canvas.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  const box = await canvas.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const y = await page.evaluate(() => scrollY),
-    top = await canvas.evaluate((el) => el.scrollTop);
-  await page.mouse.wheel(0, 120);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
-  expect(await canvas.evaluate((el) => el.scrollTop)).toBe(top);
+  await expectPageScroll(page, canvas);
 
   const size = await widthOf(page),
     scrollY0 = await page.evaluate(() => scrollY);
@@ -225,12 +227,7 @@ test('wheel: a plain wheel scrolls the page also over a zoomed board, ctrl or cm
 });
 
 test('wheel: at the edge of the nearest scrolling ancestor the next one takes over', async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 600 });
-  await page.goto(`${BASE}${boards[0]}/`);
-  await ready(page);
-  const canvas = page.locator('.ag-board-canvas');
-  await page.locator('[data-action=zoom-in]').click();
-  await page.locator('[data-action=zoom-in]').click();
+  const canvas = await openZoomed(page, { width: 1000, height: 600 });
   // an outer scroller around the component, scrolled to its end, and a page below it that can scroll
   await canvas.scrollIntoViewIfNeeded();
   await page.evaluate(() => {
@@ -246,16 +243,10 @@ test('wheel: at the edge of the nearest scrolling ancestor the next one takes ov
     outer.scrollTop = outer.scrollHeight;
   });
   await page.evaluate(() => scrollTo(0, document.querySelector('#outer').getBoundingClientRect().top + scrollY));
-  const box = await canvas.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const outer = page.locator('#outer'),
-    outerTop = await outer.evaluate((el) => el.scrollTop),
-    y = await page.evaluate(() => scrollY),
-    top = await canvas.evaluate((el) => el.scrollTop);
-  await page.mouse.wheel(0, 120);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
+    outerTop = await outer.evaluate((el) => el.scrollTop);
+  await expectPageScroll(page, canvas);
   expect(await outer.evaluate((el) => el.scrollTop)).toBe(outerTop);
-  expect(await canvas.evaluate((el) => el.scrollTop)).toBe(top);
 });
 
 test('phone fullscreen: pinch works, the page behind stays where it was', async ({ page }) => {
@@ -291,18 +282,9 @@ test('assembly at 390 px: a pinch zooms the 3D view and not the page, a swipe st
   await expect(page.locator('.ag-asm-canvas')).toHaveAttribute('data-ready', 'true');
   await canvas.scrollIntoViewIfNeeded();
   // the pixels the model covers: a zoom by 2 about doubles each side, a turn changes them little
-  const area = () =>
-    canvas.evaluate(async (c) => {
-      const img = new Image();
-      img.src = c.toDataURL();
-      await img.decode();
-      const x = new OffscreenCanvas(img.width, img.height).getContext('2d');
-      x.drawImage(img, 0, 0);
-      return x.getImageData(0, 0, img.width, img.height).data.filter((v, i) => i % 4 === 3 && v > 0).length;
-    });
-  const before = await area();
+  const before = await drawnPixels(canvas);
   await pinch(page, await canvas.boundingBox(), 2);
-  expect(await area()).toBeGreaterThan(before * 2);
+  expect(await drawnPixels(canvas)).toBeGreaterThan(before * 2);
   expect(await pageZoom(page)).toBe(1);
   await page.evaluate(() => scrollTo(0, 0));
   await page.addStyleTag({ content: 'body { padding-bottom: 150vh }' });

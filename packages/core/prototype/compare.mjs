@@ -4,22 +4,37 @@
 // It also runs the browser tests, unchanged, against the prototype (set SKIP_SPECS=1 to leave that out).
 import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { vendorFiles } from '../lib/buildguide-check.mjs';
+import {
+  OUTLINE,
+  SLACK,
+  badgeOn,
+  badgesMeet,
+  bendsUnder,
+  beside,
+  crosses,
+  drawn,
+  horizontal,
+  legs,
+  pairs,
+  partsUnder,
+  shareTerminal,
+  vertical,
+} from '../tests/board-geometry.mjs';
 
 const CORE = resolve(import.meta.dirname, '..');
 const OUT = `${CORE}/prototype/comparison`;
 const WORK = `${CORE}/test-results/compare`; // inside the package: the static server serves only folders of the repository
-const gz = (file) => gzipSync(readFileSync(`${CORE}/${file}`)).length;
-// the third-party scripts and the wasm module are the files in the folders under lib/ (pnpm run build)
-const thirdParty = readdirSync(`${CORE}/lib`, { recursive: true }).filter(
-  (f) => /[\\/]/.test(f) && /\.(js|wasm)$/.test(f),
-);
+const gz = (file) => gzipSync(readFileSync(file)).length;
+// the third-party scripts and the wasm module of a board, from the pinned packages
+const thirdParty = vendorFiles().filter((v) => v.fetched && !v.path.startsWith('vendor/three/'));
 const SIZES = {
-  shipped: ['buildguide-board.js', ...thirdParty].map((f) => gz(`lib/${f}`)).reduce((a, b) => a + b, 0),
-  prototype: gz('prototype/board-svg.js'),
+  shipped: thirdParty.reduce((sum, v) => sum + gz(v.file), gz(`${CORE}/lib/buildguide-board.js`)),
+  prototype: gz(`${CORE}/prototype/board-svg.js`),
 };
 
 // a copy of the package per renderer and guide: the prototype takes the place of the shipped board script, the third-party script is left empty
@@ -29,177 +44,71 @@ function copy(name, renderer, guide) {
   mkdirSync(dir, { recursive: true });
   for (const part of ['lib', 'example', 'tests', 'package.json', 'playwright.config.mjs'])
     cpSync(`${CORE}/${part}`, `${dir}/${part}`, { recursive: true });
+  for (const v of vendorFiles()) cpSync(v.file, `${dir}/lib/${v.path}`);
   if (renderer === 'prototype') {
     cpSync(`${CORE}/prototype/board-svg.js`, `${dir}/lib/buildguide-board.js`);
-    for (const f of thirdParty.filter((f) => f.endsWith('.min.js'))) writeFileSync(`${dir}/lib/${f}`, '');
+    writeFileSync(`${dir}/lib/vendor/joint/joint.min.js`, '');
   }
   if (guide === 'dense') cpSync(`${CORE}/prototype/dense-guide.json`, `${dir}/example/guide.json`);
   return dir;
 }
 
-// the geometry of the board on the page, as tests/board-layout.spec.mjs reads it
-const drawn = (page) =>
-  page.evaluate(() => {
-    const at = (el) => el.transform.baseVal.consolidate()?.matrix ?? new DOMMatrix();
-    const box = (el, g) => {
-      const b = el.getBBox(),
-        m = at(g);
-      return { x: b.x + m.e, y: b.y + m.f, w: b.width, h: b.height };
-    };
-    const polyline = (d) => {
-      const cmds = [...d.matchAll(/([MLC])([^MLC]*)/g)].map((m) => ({
-        c: m[1],
-        n: m[2].trim().split(/\s+/).map(Number),
-      }));
-      const pts = [];
-      let cur;
-      cmds.forEach(({ c, n }, i) => {
-        if (c === 'C') {
-          const [x1, y1, x2, y2, x, y] = n;
-          const a =
-            Math.hypot(x1 - cur[0], y1 - cur[1]) > 1e-6 ? [x1 - cur[0], y1 - cur[1]] : [x2 - cur[0], y2 - cur[1]];
-          const b = Math.hypot(x - x2, y - y2) > 1e-6 ? [x - x2, y - y2] : [x - x1, y - y1];
-          const det = a[0] * b[1] - a[1] * b[0];
-          if (Math.abs(det) > 1e-6) {
-            const t = ((x2 - cur[0]) * b[1] - (y2 - cur[1]) * b[0]) / det;
-            pts.push([cur[0] + a[0] * t, cur[1] + a[1] * t]);
-          }
-          cur = [x, y];
-        } else {
-          cur = n;
-          if (cmds[i + 1]?.c !== 'C') pts.push(cur);
-        }
-        if (c === 'C' && i === cmds.length - 1) pts.push(cur);
-      });
-      const same = (p, q, k) => Math.abs(p[k] - q[k]) < 0.01;
-      return pts.filter(
-        (p, i) =>
-          !i ||
-          i === pts.length - 1 ||
-          !((same(p, pts[i - 1], 0) && same(p, pts[i + 1], 0)) || (same(p, pts[i - 1], 1) && same(p, pts[i + 1], 1))),
-      );
-    };
-    const parts = {},
-      captions = [],
-      connections = {},
-      badges = [];
-    for (const g of document.querySelectorAll('.ag-board-canvas g[data-type="buildguide.Part"]')) {
-      parts[g.getAttribute('model-id')] = {
-        body: box(g.querySelector('[joint-selector=body]'), g),
-        labels: ['title', 'sub']
-          .map((s) => g.querySelector(`[joint-selector=${s}]`))
-          .filter((t) => t.textContent.trim())
-          .map((t) => box(t, g)),
-      };
-    }
-    for (const g of document.querySelectorAll('.ag-board-canvas g[data-type="buildguide.Caption"]'))
-      captions.push(box(g.querySelector('text'), g));
-    for (const g of document.querySelectorAll('.ag-board-canvas [data-connection]'))
-      connections[g.dataset.connection] = polyline(g.querySelector('[joint-selector=line]').getAttribute('d'));
-    for (const g of document.querySelectorAll('.ag-board-canvas .joint-labels-layer g.label'))
-      badges.push({
-        no: g.parentNode.getAttribute('model-id').slice(1),
-        pill: !!g.querySelector('[joint-selector=pill]'),
-        ...box(g, g),
-      });
-    return { parts, captions, connections, badges };
-  });
+const count = (list, is) => list.filter(is).length;
+const total = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 
-const inside = (r, g = 0) => ({ x0: r.x + g, y0: r.y + g, x1: r.x + r.w - g, y1: r.y + r.h - g });
-const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-const seg = (p, q) => ({
-  x0: Math.min(p[0], q[0]),
-  y0: Math.min(p[1], q[1]),
-  x1: Math.max(p[0], q[0]),
-  y1: Math.max(p[1], q[1]),
-});
-const segments = (pts) => pts.slice(1).map((q, i) => [pts[i], q]);
-const horizontal = ([p, q]) => Math.abs(p[1] - q[1]) < 1,
-  vertical = ([p, q]) => Math.abs(p[0] - q[0]) < 1;
-const SLACK = 1.5,
-  OUTLINE = 3;
+// what a reader sees of one connection
+function measureRoute(c, g, [w, h]) {
+  const pts = g.connections[c.no],
+    route = legs(c, pts),
+    labels = [...Object.values(g.parts).flatMap((p) => p.labels), ...g.captions];
+  return {
+    notOrthogonal: count(route, ({ p, q }) => !horizontal([p, q]) && !vertical([p, q])),
+    throughPart: total(route, (leg) => partsUnder(leg, c, g.parts).length),
+    acrossLabel: total(route, (leg) => count(labels, (box) => crosses(leg, box))),
+    outside: count(pts, ([x, y]) => x < -1 || y < -1 || x > w + 1 || y > h + 1),
+    bends: pts.length - 2,
+    length: total(route, ({ p, q }) => Math.hypot(q[0] - p[0], q[1] - p[1])),
+  };
+}
+
+// a horizontal and a vertical leg that meet strictly inside both
+function cross(x, y) {
+  const [h, v] = horizontal([x.p, x.q]) ? [x, y] : [y, x];
+  if (!horizontal([h.p, h.q]) || !vertical([v.p, v.q])) return false;
+  const within = (at, a, b) => at > Math.min(a, b) + 1 && at < Math.max(a, b) - 1;
+  return within(v.p[0], h.p[0], h.q[0]) && within(h.p[1], v.p[1], v.q[1]);
+}
 
 // the checks of the browser tests as counts, plus what a reader sees: bends, crossings, length
 function measure(guide, key, g, shown) {
-  const found = {
-    notOrthogonal: 0,
-    throughPart: 0,
-    acrossLabel: 0,
-    tooClose: 0,
-    badgeOverlap: 0,
-    badgeOnPart: 0,
-    badgeOnBend: 0,
-    noRoute: 0,
-    outside: 0,
-    bends: 0,
-    crossings: 0,
-    length: 0,
-  };
   const board = guide.boards[key],
     width = (c) => (board.colors[c.color].width || 4) + OUTLINE;
-  const labels = [...Object.entries(g.parts).flatMap(([, p]) => p.labels), ...g.captions];
-  const legs = new Map();
-  for (const c of shown) {
-    const pts = g.connections[c.no],
-      own = [c.a, c.b].map((e) => e.slice(0, e.indexOf(':')));
-    if (!pts || pts.length < 2) {
-      found.noRoute++;
-      continue;
-    }
-    found.bends += pts.length - 2;
-    found.outside += pts.filter(([x, y]) => x < -1 || y < -1 || x > board.size[0] + 1 || y > board.size[1] + 1).length;
-    legs.set(
-      c,
-      segments(pts).map(([p, q], i, all) => ({ p, q, ends: [i === 0 && c.a, i === all.length - 1 && c.b] })),
-    );
-    segments(pts).forEach(([p, q], i, all) => {
-      found.length += Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (!horizontal([p, q]) && !vertical([p, q])) found.notOrthogonal++;
-      for (const [id, part] of Object.entries(g.parts))
-        if (!(own.includes(id) && (i === 0 || i === all.length - 1)) && hits(seg(p, q), inside(part.body, SLACK)))
-          found.throughPart++;
-      for (const l of labels) if (hits(seg(p, q), inside(l, SLACK))) found.acrossLabel++;
-    });
-  }
-  const list = [...legs.keys()];
-  for (const [i, c] of list.entries())
-    for (const d of list.slice(i + 1)) {
-      const near = Math.max(width(c), width(d));
-      for (const x of legs.get(c))
-        for (const y of legs.get(d)) {
-          const shared = x.ends.some((e) => e && y.ends.includes(e));
-          if ((horizontal([x.p, x.q]) && vertical([y.p, y.q])) || (vertical([x.p, x.q]) && horizontal([y.p, y.q]))) {
-            const [h, v] = horizontal([x.p, x.q]) ? [x, y] : [y, x],
-              hx = [h.p[0], h.q[0]].sort((a, b) => a - b),
-              vy = [v.p[1], v.q[1]].sort((a, b) => a - b);
-            if (v.p[0] > hx[0] + 1 && v.p[0] < hx[1] - 1 && h.p[1] > vy[0] + 1 && h.p[1] < vy[1] - 1) found.crossings++;
-            continue;
-          }
-          if (shared) continue;
-          const [a, z] =
-            horizontal([x.p, x.q]) && horizontal([y.p, y.q])
-              ? [1, 0]
-              : vertical([x.p, x.q]) && vertical([y.p, y.q])
-                ? [0, 1]
-                : [];
-          if (a === undefined) continue;
-          const along =
-            Math.min(Math.max(x.p[z], x.q[z]), Math.max(y.p[z], y.q[z])) -
-            Math.max(Math.min(x.p[z], x.q[z]), Math.min(y.p[z], y.q[z]));
-          if (along > SLACK && Math.abs(x.p[a] - y.p[a]) < near - 0.5) found.tooClose++;
-        }
-    }
-  const badges = g.badges.map((x) => ({ ...x, ...inside(x) }));
-  for (const [i, x] of badges.entries()) {
-    for (const y of badges.slice(i + 1)) if (x.no !== y.no && hits(x, y)) found.badgeOverlap++;
-    for (const part of Object.values(g.parts))
-      for (const r of [part.body, ...part.labels]) if (hits(x, inside(r, SLACK))) found.badgeOnPart++;
-    if (x.pill)
-      for (const pts of Object.values(g.connections))
-        for (const p of pts.slice(1, -1)) if (hits(x, { x0: p[0], y0: p[1], x1: p[0], y1: p[1] })) found.badgeOnBend++;
-  }
-  found.length = Math.round(found.length);
-  return found;
+  const drawnOnes = shown.filter((c) => g.connections[c.no]?.length >= 2),
+    routes = drawnOnes.map((c) => measureRoute(c, g, board.size));
+  const legPairs = pairs(drawnOnes).flatMap(([c, d]) =>
+    legs(c, g.connections[c.no]).flatMap((x) =>
+      legs(d, g.connections[d.no]).map((y) => ({ x, y, near: Math.max(width(c), width(d)) })),
+    ),
+  );
+  const boxes = Object.values(g.parts).flatMap((part) => [part.body, ...part.labels]);
+  const sum = (field) => total(routes, (r) => r[field]);
+  return {
+    notOrthogonal: sum('notOrthogonal'),
+    throughPart: sum('throughPart'),
+    acrossLabel: sum('acrossLabel'),
+    tooClose: count(legPairs, ({ x, y, near }) => {
+      const pair = shareTerminal(x, y) ? undefined : beside(x, y);
+      return pair && pair.along > SLACK && pair.apart < near - 0.5;
+    }),
+    badgeOverlap: count(pairs(g.badges), ([x, y]) => badgesMeet(x, y)),
+    badgeOnPart: total(g.badges, (badge) => count(boxes, (box) => badgeOn(badge, box))),
+    badgeOnBend: total(g.badges, (badge) => bendsUnder(badge, g.connections).length),
+    noRoute: shown.length - drawnOnes.length,
+    outside: sum('outside'),
+    bends: sum('bends'),
+    crossings: count(legPairs, ({ x, y }) => cross(x, y)),
+    length: Math.round(sum('length')),
+  };
 }
 
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];

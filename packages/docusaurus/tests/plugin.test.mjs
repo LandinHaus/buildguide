@@ -10,6 +10,14 @@ const site = (data, options = {}) => buildguide({ siteDir: '/', baseUrl: '/docs/
 
 const meta = (options) => site(example, options).injectHtmlTags().headTags[1].attributes;
 
+// what the build copies: the patterns the plugin gives webpack's copy plugin, once its content is loaded
+const copied = (plugin) =>
+  plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }).plugins[0].patterns;
+const patternsOf = async (plugin) => {
+  await plugin.loadContent();
+  return copied(plugin);
+};
+
 test('loads and checks the data', async () => {
   const guide = await site(example).loadContent();
   assert.deepEqual(guide, JSON.parse(readFileSync(example, 'utf8')));
@@ -33,8 +41,8 @@ test('the pages carry the stylesheet link and the URLs, none of the data', () =>
 test('guide.json is the validated data, minified, written next to core', async () => {
   const plugin = site(example);
   const guide = await plugin.loadContent();
-  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const data = plugins[0].patterns.find((p) => p.to === 'assets/buildguide/guide.json');
+  const patterns = copied(plugin);
+  const data = patterns.find((p) => p.to === 'assets/buildguide/guide.json');
   assert.ok(data);
   assert.equal(data.from, example);
   assert.equal(data.transform(), JSON.stringify(guide));
@@ -148,11 +156,9 @@ test('guides: every guide is loaded, watched and written to guides/<id>.json, mi
   const guide = await plugin.loadContent();
   assert.deepEqual(guide, JSON.parse(readFileSync(example, 'utf8')));
   assert.deepEqual(plugin.getPathsToWatch(), [example, minimal, bom]);
-  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const data = plugins[0].patterns.find((p) => p.to === 'assets/buildguide/guide.json');
-  const guides = plugins[0].patterns.filter(
-    (p) => p.to.startsWith('assets/buildguide/guides/') && p.to.endsWith('.json'),
-  );
+  const patterns = copied(plugin);
+  const data = patterns.find((p) => p.to === 'assets/buildguide/guide.json');
+  const guides = patterns.filter((p) => p.to.startsWith('assets/buildguide/guides/') && p.to.endsWith('.json'));
   assert.ok(data);
   assert.deepEqual(
     guides.map((g) => [g.from, g.to]),
@@ -170,11 +176,10 @@ test('guides: the head tags are the same, a component builds the URL of a guide 
 
 test('the assembly models are copied next to guide.json, as they are next to the data file', async () => {
   const plugin = site(example);
-  await plugin.loadContent();
-  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
+  const patterns = await patternsOf(plugin);
   const at = new URL('../../core/example/models/', import.meta.url).pathname;
   assert.deepEqual(
-    plugins[0].patterns.filter((p) => p.to.endsWith('.stl')).map((p) => [p.from, p.to]),
+    patterns.filter((p) => p.to.endsWith('.stl')).map((p) => [p.from, p.to]),
     [
       [`${at}base.stl`, 'assets/buildguide/models/base.stl'],
       [`${at}block.stl`, 'assets/buildguide/models/block.stl'],
@@ -195,11 +200,10 @@ test('the assembly downloads are copied next to guide.json like the models, a fi
     },
   });
   const plugin = site(data);
-  await plugin.loadContent();
-  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const tos = plugins[0].patterns.map((p) => p.to);
+  const patterns = await patternsOf(plugin);
+  const tos = patterns.map((p) => p.to);
   assert.deepEqual(
-    plugins[0].patterns.filter((p) => p.to.endsWith('.step')).map((p) => [p.from, p.to]),
+    patterns.filter((p) => p.to.endsWith('.step')).map((p) => [p.from, p.to]),
     [[join(data, '../cad/housing.step'), 'assets/buildguide/cad/housing.step']],
   );
   assert.equal(tos.filter((to) => to === 'assets/buildguide/models/lid.stl').length, 1);
@@ -214,9 +218,8 @@ const assemblyGuide = (storage, models) => {
 test('guides: each named guide publishes its models in guides/<id>/, so the same model path in two folders gives two files', async () => {
   const [a, b] = [assemblyGuide('a'), assemblyGuide('b')];
   const plugin = site(example, { guides: { a, b } });
-  await plugin.loadContent();
-  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const base = plugins[0].patterns.filter((p) => p.to.endsWith('/models/base.stl')).map((p) => [p.from, p.to]);
+  const patterns = await patternsOf(plugin);
+  const base = patterns.filter((p) => p.to.endsWith('/models/base.stl')).map((p) => [p.from, p.to]);
   assert.deepEqual(base, [
     [new URL('../../core/example/models/base.stl', import.meta.url).pathname, 'assets/buildguide/models/base.stl'],
     [join(a, '../models/base.stl'), 'assets/buildguide/guides/a/models/base.stl'],
@@ -228,17 +231,15 @@ test("guides: a model of the data that lands on a named guide's model fails the 
   const data = assemblyGuide('data', { base: 'guides/a/models/base.stl' }),
     a = assemblyGuide('a');
   const plugin = site(data, { guides: { a } });
-  await plugin.loadContent();
-  assert.throws(() => plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } }), {
+  await assert.rejects(patternsOf(plugin), {
     message: `buildguide: ${data} and ${a} both publish a model or download as assets/buildguide/guides/a/models/base.stl: rename one of the paths`,
   });
 });
 
 test('without guides the build writes core, its resolved vendor packages, the schema and guide.json only', async () => {
   const plugin = site(bom);
-  await plugin.loadContent();
-  const { plugins } = plugin.configureWebpack({}, false, { currentBundler: { name: 'webpack' } });
-  const tos = plugins[0].patterns.map((p) => p.to);
+  const patterns = await patternsOf(plugin);
+  const tos = patterns.map((p) => p.to);
   assert.deepEqual(tos, [
     'assets/buildguide',
     'assets/buildguide/vendor/joint/joint.min.js',

@@ -3,16 +3,22 @@
 import { test, expect } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
-import { TEXT, GRAPHICS } from './contrast-pairs.mjs';
+import { TEXT, GRAPHICS, contrast as contrastOf, luminance } from './contrast-pairs.mjs';
+import {
+  BASE,
+  CORE,
+  D,
+  MINIMAL,
+  ORIGIN,
+  PREFIX,
+  connectionsOf,
+  drawnPixels,
+  servePicture,
+  violationsIn,
+  violationsOf,
+  watchPages,
+} from './page.mjs';
 
-const D = JSON.parse(readFileSync(new URL('../example/guide.json', import.meta.url)));
-const MINIMAL = JSON.parse(readFileSync(new URL('../example/minimal/all.json', import.meta.url)));
-// BUILDGUIDE_PREFIX: the path the tested site lives under, e.g. /docs
-const PREFIX = process.env.BUILDGUIDE_PREFIX ?? '';
-const ORIGIN = 'http://127.0.0.1:8080',
-  BASE = `${ORIGIN}${PREFIX}/example/`;
-// the core files: lib/ (the emitted output) here, assets/buildguide/ in a site built with a plugin
-const CORE = process.env.BUILDGUIDE_SITE ? `${PREFIX}/assets/buildguide/` : '/lib/';
 const boards = Object.entries(D.boards);
 const label = (b, c, side) =>
   c['l' + side] ?? `${b.parts[c[side].split(':')[0]].name} · ${c[side].slice(c[side].indexOf(':') + 1)}`;
@@ -25,18 +31,9 @@ const boardOf = (page, key) =>
 const bomOf = (page) => page.locator('.ag-guide').filter({ has: page.locator('.ag-bom') });
 const stepsOf = (page) => page.locator('.ag-guide').filter({ has: page.locator('.ag-text-steps') });
 
-let problems;
-test.beforeEach(async ({ page }) => {
-  problems = { errors: [], missing: [], external: [] };
-  page.on('pageerror', (e) => problems.errors.push(String(e)));
-  page.on('response', (r) => r.status() >= 400 && problems.missing.push(r.url()));
-  page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(ORIGIN) && problems.external.push(r.url()));
-  // nothing outside the test server may load: the route only aborts, the listener above reports
-  await page.route('**/*', (r) =>
-    r.request().url().startsWith(ORIGIN) || !/^https?:/.test(r.request().url()) ? r.continue() : r.abort(),
-  );
-});
-test.afterEach(() => expect(problems).toEqual({ errors: [], missing: [], external: [] }));
+watchPages(test);
+
+const expectChecked = (component, n, m) => expect(component.locator('.ag-progress')).toHaveText(`${n} / ${m} checked`);
 
 // sets the hash and resolves once the page's hashchange handlers have run (the test's own handler is registered last)
 const setHash = (page, hash) =>
@@ -51,7 +48,7 @@ const setHash = (page, hash) =>
 const ready = (scope) => expect(scope.locator('.ag-board-canvas')).toHaveAttribute('data-ready', 'true');
 
 for (const [key, b] of boards) {
-  const all = b.steps.flatMap((s) => s.connections);
+  const all = connectionsOf(b);
   test(`${key}: every connection matches the data`, async ({ page }) => {
     for (const s of b.steps)
       for (const c of s.connections) {
@@ -100,19 +97,9 @@ for (const key of PAGES) {
           await page.goto(url(key));
           await settled(page);
           const found = [];
-          // one component at a time, scrolled to the top of the viewport: the sticky navigation of a board covers the part of the page below it
           for (const guide of await page.locator('.ag-guide').all()) {
             if (ticked) await tickAll(guide);
-            await guide.evaluate((el) => {
-              el.scrollIntoView({ block: 'start' });
-              el.setAttribute('data-axe', '');
-            });
-            const { violations } = await new AxeBuilder({ page })
-              .include('[data-axe]')
-              .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-              .analyze();
-            found.push(...violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`));
-            await guide.evaluate((el) => el.removeAttribute('data-axe'));
+            found.push(...(await violationsOf(page, guide)));
           }
           expect(found).toEqual([]);
         });
@@ -121,19 +108,12 @@ for (const key of PAGES) {
 
 // computed colors of a done row, measured: text 4.5:1 on the row (3:1 for the check mark), nothing translucent. In forced colors the system picks the colors.
 // a host's color-mix() computes to color(srgb r g b) with channels from 0 to 1, rgb() has 0 to 255
-const luminance = (rgb) =>
-  rgb
+const channels = (color) =>
+  color
     .match(/[\d.]+/g)
     .slice(0, 3)
-    .map((v) => {
-      v /= rgb.startsWith('color(') ? 1 : 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    })
-    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
+    .map((v) => v / (color.startsWith('color(') ? 1 : 255));
+const contrast = (a, b) => contrastOf(channels(a), channels(b));
 for (const [name, media] of [
   ['light', { colorScheme: 'light' }],
   ['dark', { colorScheme: 'dark' }],
@@ -355,7 +335,7 @@ test('components carry no h1 and no page chrome', async ({ page }) => {
 
 test('wiring: scopes, ticks per exact connection, the last connection ends the board', async ({ page }) => {
   const b = D.boards.wiring,
-    all = b.steps.flatMap((s) => s.connections),
+    all = connectionsOf(b),
     first = b.steps[0];
   await page.goto(`${url('wiring')}#${at('wiring', first, first.connections[0])}`);
   await ready(page);
@@ -685,7 +665,7 @@ test('board: in dark the wires keep their data colors and the connection detail 
     const m = await look();
     expect(m.dark, `expanded ${expanded}`).toBe(true);
     expect(m.filters).toEqual(['none']);
-    expect(luminance(rgb(m.band))).toBeGreaterThan(luminance(rgb(m.body)));
+    expect(luminance(channels(rgb(m.band)))).toBeGreaterThan(luminance(channels(rgb(m.body))));
     expect(contrast(rgb(m.band), rgb(m.body))).toBeGreaterThanOrEqual(3);
     expect(contrast(m.frame, m.panel), `${m.frame} on ${m.panel}`).toBeGreaterThanOrEqual(3);
     for (const x of s.connections)
@@ -819,17 +799,20 @@ for (const os of ['light', 'dark']) {
   });
 }
 
+const expectLightPaper = async (page) =>
+  expect(
+    await page
+      .locator('.ag-guide')
+      .evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).colorScheme]),
+  ).toEqual(['rgb(255, 255, 255)', 'light']);
+
 test('color scheme: data-ag-scheme="dark" prints light', async ({ page }) => {
   await page.goto(url('wiring'));
   await ready(page);
   await signal(page, 'dark');
   await setScheme(page, 'component', 'dark');
   await page.emulateMedia({ media: 'print' });
-  expect(
-    await page
-      .locator('.ag-guide')
-      .evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).colorScheme]),
-  ).toEqual(['rgb(255, 255, 255)', 'light']);
+  await expectLightPaper(page);
 });
 
 test('color scheme: a component prints light on a dark host', async ({ page }) => {
@@ -838,11 +821,7 @@ test('color scheme: a component prints light on a dark host', async ({ page }) =
   await ready(page);
   await signal(page, 'dark');
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
-  expect(
-    await page
-      .locator('.ag-guide')
-      .evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).colorScheme]),
-  ).toEqual(['rgb(255, 255, 255)', 'light']);
+  await expectLightPaper(page);
 });
 
 test('color scheme: a host sets a token itself in both schemes', async ({ page }) => {
@@ -955,21 +934,8 @@ const tickTwoGuides = async (page) => {
     for (const scheme of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: scheme });
-      for (const guide of [minimal, main]) {
-        await guide.evaluate((el) => {
-          el.scrollIntoView({ block: 'start' });
-          el.setAttribute('data-axe', '');
-        });
-        const { violations } = await new AxeBuilder({ page })
-          .include('[data-axe]')
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
-        expect(
-          violations.map((v) => v.id),
-          `${width} px, ${scheme}`,
-        ).toEqual([]);
-        await guide.evaluate((el) => el.removeAttribute('data-axe'));
-      }
+      for (const guide of [minimal, main])
+        expect(await violationsOf(page, guide), `${width} px, ${scheme}`).toEqual([]);
     }
 };
 
@@ -1022,6 +988,15 @@ for (const [key, b] of boards)
   tickKeys[key] = b.steps.flatMap((s) => s.connections.map((c) => `${b.prefix || key}-${c.no}:${c.a}:${c.b}`));
 const WHAT = { bom: 'parts', steps: 'steps' };
 const componentOf = (page, key) => (key === 'bom' ? bomOf(page) : key === 'steps' ? stepsOf(page) : boardOf(page, key));
+// the first visit finds everything but the last item stored as ticked, a reload what the page has stored since
+const tickAllButLast = (page, keys) =>
+  page.addInitScript(
+    ([storage, ticked]) => {
+      if (localStorage.getItem(storage) === null)
+        localStorage.setItem(storage, JSON.stringify(Object.fromEntries(ticked.map((k) => [k, true]))));
+    },
+    [D.storage, keys.slice(0, -1)],
+  );
 // the page of a component, opened on its last item
 const openLast = async (page, key) => {
   const b = D.boards[key],
@@ -1036,14 +1011,7 @@ for (const key of Object.keys(tickKeys)) {
       last = keys.at(-1),
       what = WHAT[key] ?? 'connections',
       n = keys.length;
-    // everything but the last item is stored as ticked
-    await page.addInitScript(
-      ([storage, ticked]) => {
-        if (localStorage.getItem(storage) === null)
-          localStorage.setItem(storage, JSON.stringify(Object.fromEntries(ticked.map((k) => [k, true]))));
-      },
-      [D.storage, keys.slice(0, -1)],
-    );
+    await tickAllButLast(page, keys);
     await openLast(page, key);
     const component = componentOf(page, key),
       bar = component.locator('progress'),
@@ -1082,13 +1050,7 @@ for (const key of Object.keys(tickKeys)) {
   test(`${key}: an item unticked within the announcement delay leaves no stale all-done text`, async ({ page }) => {
     const keys = tickKeys[key],
       last = keys.at(-1);
-    await page.addInitScript(
-      ([storage, ticked]) => {
-        if (localStorage.getItem(storage) === null)
-          localStorage.setItem(storage, JSON.stringify(Object.fromEntries(ticked.map((k) => [k, true]))));
-      },
-      [D.storage, keys.slice(0, -1)],
-    );
+    await tickAllButLast(page, keys);
     await openLast(page, key);
     // both clicks run before the delayed announcement; each render replaces the box, so it is found again
     await componentOf(page, key).evaluate((root, k) => {
@@ -1154,7 +1116,7 @@ for (const [name, media, scheme] of [
 
 test('tubing: all connections listed, keyboard selection', async ({ page }) => {
   const b = D.boards.tubing,
-    all = b.steps.flatMap((s) => s.connections);
+    all = connectionsOf(b);
   await page.goto(url('tubing'));
   await ready(page);
   await expect(page.locator('.ag-wire-row')).toHaveCount(all.length);
@@ -1490,21 +1452,14 @@ test('one page with a BOM and two boards: own hash, ticks, focus, no duplicate i
   await wiring.locator('.ag-verify input').check();
   await tubing.locator('.ag-verify input').check();
   await bom.locator('tbody input[type=checkbox]').nth(1).check();
-  await expect(bom.locator('.ag-progress')).toHaveText(`2 / ${D.bom.items.length} checked`);
-  await expect(wiring.locator('.ag-progress')).toHaveText(
-    `1 / ${w.steps.flatMap((s) => s.connections).length} checked`,
-  );
-  await expect(tubing.locator('.ag-progress')).toHaveText(
-    `1 / ${t.steps.flatMap((s) => s.connections).length} checked`,
-  );
+  const counted = async () => {
+    await expectChecked(bom, 2, D.bom.items.length);
+    await expectChecked(wiring, 1, connectionsOf(w).length);
+    await expectChecked(tubing, 1, connectionsOf(t).length);
+  };
+  await counted();
   await page.reload();
-  await expect(bom.locator('.ag-progress')).toHaveText(`2 / ${D.bom.items.length} checked`);
-  await expect(wiring.locator('.ag-progress')).toHaveText(
-    `1 / ${w.steps.flatMap((s) => s.connections).length} checked`,
-  );
-  await expect(tubing.locator('.ag-progress')).toHaveText(
-    `1 / ${t.steps.flatMap((s) => s.connections).length} checked`,
-  );
+  await counted();
   // focus stays in the component that was used
   await ready(wiring);
   await ready(tubing);
@@ -1537,11 +1492,16 @@ test('progress tools: nine buttons on the all page, three per component', async 
   await expect(page.locator('.ag-status')).toHaveText(Array(3).fill('Progress saved in this browser.'));
 });
 
-test('progress export: downloads <storage>.json with formatVersion 1 and the saved object', async ({ page }) => {
+// the all page with a part and a connection ticked
+const openTicked = async (page) => {
   await page.goto(url('all'));
   await ready(boardOf(page, 'wiring'));
   await bomOf(page).locator('tbody input[type=checkbox]').first().check();
   await boardOf(page, 'wiring').locator('.ag-verify input').check();
+};
+
+test('progress export: downloads <storage>.json with formatVersion 1 and the saved object', async ({ page }) => {
+  await openTicked(page);
   const download = page.waitForEvent('download');
   await boardOf(page, 'tubing').locator('[data-action=export-progress]').click();
   const file = await download;
@@ -1575,9 +1535,7 @@ test('progress import: a valid file replaces the progress of every component', a
   };
   await importFile(boardOf(page, 'tubing'), imported);
   await expect(bomOf(page).locator('.ag-progress')).toHaveText(`2 / ${D.bom.items.length} checked`);
-  await expect(boardOf(page, 'wiring').locator('.ag-progress')).toHaveText(
-    `1 / ${w.steps.flatMap((s) => s.connections).length} checked`,
-  );
+  await expect(boardOf(page, 'wiring').locator('.ag-progress')).toHaveText(`1 / ${connectionsOf(w).length} checked`);
   expect(await progressOf(page)).toEqual(imported);
   await page.reload();
   await expect(bomOf(page).locator('.ag-progress')).toHaveText(`2 / ${D.bom.items.length} checked`);
@@ -1607,10 +1565,7 @@ test('progress import: anything but an object of true and false is refused', asy
 });
 
 test('progress reset: asks first, Cancel keeps the progress, OK removes it everywhere', async ({ page }) => {
-  await page.goto(url('all'));
-  await ready(boardOf(page, 'wiring'));
-  await bomOf(page).locator('tbody input[type=checkbox]').first().check();
-  await boardOf(page, 'wiring').locator('.ag-verify input').check();
+  await openTicked(page);
   const before = await progressOf(page),
     dialogs = [];
   page.once('dialog', (d) => {
@@ -1625,39 +1580,26 @@ test('progress reset: asks first, Cancel keeps the progress, OK removes it every
   await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
   await expect(bomOf(page).locator('.ag-progress')).toHaveText(`0 / ${D.bom.items.length} checked`);
   await expect(boardOf(page, 'wiring').locator('.ag-progress')).toHaveText(
-    `0 / ${D.boards.wiring.steps.flatMap((s) => s.connections).length} checked`,
+    `0 / ${connectionsOf(D.boards.wiring).length} checked`,
   );
   expect(await page.evaluate((key) => localStorage.getItem(key), D.storage)).toBeNull();
 });
 
-test('progress tools: a failed load of buildguide-progress.js is reported, and the next click loads it', async ({
-  page,
-}) => {
-  await page.route('**/buildguide-progress.js', (r) => r.abort(), { times: 1 });
-  await page.goto(url('bom'));
-  await bomOf(page).locator('tbody input[type=checkbox]').first().check();
-  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
-  await expect(page.locator('.ag-message')).toHaveText('Progress tools did not load. Try again.');
-  await expect(page.locator('.ag-progress')).toHaveText(`1 / ${D.bom.items.length} checked`);
-  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
-  await expect(page.locator('.ag-message')).toContainText('Progress reset.');
-  await expect(page.locator('.ag-progress')).toHaveText(`0 / ${D.bom.items.length} checked`);
-});
-
-test('progress tools: a buildguide-progress.js that sets no function is reported, and the next click loads it again', async ({
-  page,
-}) => {
-  await page.route('**/buildguide-progress.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }), {
-    times: 1,
+for (const [what, answer] of [
+  ['a failed load of buildguide-progress.js', (r) => r.abort()],
+  ['a buildguide-progress.js that sets no function', (r) => r.fulfill({ contentType: 'text/javascript', body: '' })],
+])
+  test(`progress tools: ${what} is reported, and the next click loads it`, async ({ page }) => {
+    await page.route('**/buildguide-progress.js', answer, { times: 1 });
+    await page.goto(url('bom'));
+    await bomOf(page).locator('tbody input[type=checkbox]').first().check();
+    await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
+    await expect(page.locator('.ag-message')).toHaveText('Progress tools did not load. Try again.');
+    await expectChecked(page, 1, D.bom.items.length);
+    await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
+    await expect(page.locator('.ag-message')).toContainText('Progress reset.');
+    await expectChecked(page, 0, D.bom.items.length);
   });
-  await page.goto(url('bom'));
-  await bomOf(page).locator('tbody input[type=checkbox]').first().check();
-  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
-  await expect(page.locator('.ag-message')).toHaveText('Progress tools did not load. Try again.');
-  await confirmed(bomOf(page).locator('[data-action=reset-progress]'));
-  await expect(page.locator('.ag-message')).toContainText('Progress reset.');
-  await expect(page.locator('.ag-progress')).toHaveText(`0 / ${D.bom.items.length} checked`);
-});
 
 // undo after reset and import: the status line offers it until the next tick or 10 s
 const blockStorage = (page) =>
@@ -1675,26 +1617,31 @@ const blockStorage = (page) =>
     });
   }, D.storage);
 const undoOf = (scope) => scope.locator('.ag-message [data-action=undo-progress]');
+// the all page with two parts and a connection ticked; then the tubing board resets the progress or imports one with another part
+const replaceProgress = async (page, how, blocked) => {
+  if (blocked) await blockStorage(page);
+  await page.goto(url('all'));
+  const bom = bomOf(page),
+    wiring = boardOf(page, 'wiring'),
+    tubing = boardOf(page, 'tubing');
+  await ready(wiring);
+  await ready(tubing);
+  await bom.locator('tbody input[type=checkbox]').nth(0).check();
+  await bom.locator('tbody input[type=checkbox]').nth(1).check();
+  await wiring.locator('.ag-verify input').check();
+  if (how === 'reset') await confirmed(tubing.locator('[data-action=reset-progress]'));
+  else await importFile(tubing, { [bomKey(5)]: true });
+  return { bom, wiring, tubing };
+};
 
 for (const how of ['reset', 'import'])
   for (const blocked of [false, true]) {
     test(`progress ${how}${blocked ? ' with storage blocked' : ''}: Undo brings back the previous ticks in every component`, async ({
       page,
     }) => {
-      if (blocked) await blockStorage(page);
-      await page.goto(url('all'));
-      const bom = bomOf(page),
-        wiring = boardOf(page, 'wiring'),
-        tubing = boardOf(page, 'tubing');
-      await ready(wiring);
-      await ready(tubing);
-      const wires = D.boards.wiring.steps.flatMap((s) => s.connections).length,
+      const { bom, wiring, tubing } = await replaceProgress(page, how, blocked);
+      const wires = connectionsOf(D.boards.wiring).length,
         parts = D.bom.items.length;
-      await bom.locator('tbody input[type=checkbox]').nth(0).check();
-      await bom.locator('tbody input[type=checkbox]').nth(1).check();
-      await wiring.locator('.ag-verify input').check();
-      if (how === 'reset') await confirmed(tubing.locator('[data-action=reset-progress]'));
-      else await importFile(tubing, { [bomKey(5)]: true });
       // the status line carries the message and Undo; the other components offer nothing
       await expect(undoOf(tubing)).toBeVisible();
       await expect(tubing.locator('.ag-message')).toContainText(
@@ -1790,34 +1737,17 @@ for (const how of ['reset', 'import'])
     test(`progress ${how}${blocked ? ' with storage blocked' : ''}: a tick in another component does not bring the old ticks back`, async ({
       page,
     }) => {
-      if (blocked) await blockStorage(page);
-      await page.goto(url('all'));
-      const bom = bomOf(page),
-        wiring = boardOf(page, 'wiring'),
-        tubing = boardOf(page, 'tubing');
-      await ready(wiring);
-      await ready(tubing);
-      await bom.locator('tbody input[type=checkbox]').nth(0).check();
-      await bom.locator('tbody input[type=checkbox]').nth(1).check();
-      await wiring.locator('.ag-verify input').check();
-      if (how === 'reset') await confirmed(tubing.locator('[data-action=reset-progress]'));
-      else await importFile(tubing, { [bomKey(5)]: true });
+      const { bom, wiring, tubing } = await replaceProgress(page, how, blocked);
       const left = how === 'reset' ? 0 : 1;
-      await expect(bom.locator('.ag-progress')).toHaveText(`${left} / ${D.bom.items.length} checked`);
-      await expect(wiring.locator('.ag-progress')).toHaveText(
-        `0 / ${D.boards.wiring.steps.flatMap((s) => s.connections).length} checked`,
-      );
+      await expectChecked(bom, left, D.bom.items.length);
+      await expectChecked(wiring, 0, connectionsOf(D.boards.wiring).length);
       // a tick in a second component writes its own copy: it must not bring back what was reset or replaced
       await tubing.locator('.ag-verify input').check();
-      await expect(tubing.locator('.ag-progress')).toHaveText(
-        `1 / ${D.boards.tubing.steps.flatMap((s) => s.connections).length} checked`,
-      );
-      await expect(bom.locator('.ag-progress')).toHaveText(`${left} / ${D.bom.items.length} checked`);
-      await expect(wiring.locator('.ag-progress')).toHaveText(
-        `0 / ${D.boards.wiring.steps.flatMap((s) => s.connections).length} checked`,
-      );
+      await expectChecked(tubing, 1, connectionsOf(D.boards.tubing).length);
+      await expectChecked(bom, left, D.bom.items.length);
+      await expectChecked(wiring, 0, connectionsOf(D.boards.wiring).length);
       await wiring.locator('.ag-verify input').check();
-      await expect(bom.locator('.ag-progress')).toHaveText(`${left} / ${D.bom.items.length} checked`);
+      await expectChecked(bom, left, D.bom.items.length);
       if (!blocked) expect(Object.keys(await progressOf(page))).toHaveLength(left + 2);
     });
   }
@@ -2122,9 +2052,7 @@ test('storage blocked: ticks last for the visit, each component says so', async 
   // a second tick keeps the first one in memory
   await page.locator('[data-action=next-wire]').click();
   await page.locator('.ag-verify input').check();
-  await expect(page.locator('.ag-progress')).toHaveText(
-    `2 / ${D.boards.wiring.steps.flatMap((s) => s.connections).length} checked`,
-  );
+  await expect(page.locator('.ag-progress')).toHaveText(`2 / ${connectionsOf(D.boards.wiring).length} checked`);
   await page.locator('[data-action=prev-wire]').click();
   await expect(page.locator('.ag-verify input')).toBeChecked();
 });
@@ -2167,17 +2095,23 @@ test('data of another format version is refused whole, data without one is read 
   await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(D.bom.items.length);
 });
 
+// the first load of the zoom file takes a while
+const slowZoom = (page) =>
+  page.route(
+    '**/buildguide-zoom.js',
+    async (r) => {
+      await new Promise((done) => setTimeout(done, 300));
+      await r.continue();
+    },
+    { times: 1 },
+  );
+
 test('BOM images are decorative by default: empty alt, the part name sits in the same cell and names the zoom button', async ({
   page,
 }) => {
   const data = structuredClone(D);
   data.bom.items[0].image = 'part.gif';
-  await page.route(`${BASE}assets/part.gif`, (r) =>
-    r.fulfill({
-      contentType: 'image/gif',
-      body: Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64'),
-    }),
-  );
+  await servePicture(page);
   await inlinePage(page, 'bom-image/', data, '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'bom-image/');
   const cell = page.locator('.ag-part-cell').filter({ has: page.locator('img') });
@@ -2194,12 +2128,7 @@ test('BOM image zoom: a dialog with the image and its imageAlt, Escape and Close
     item = data.bom.items[0],
     alt = 'Top view: the screw terminals sit on the left edge';
   Object.assign(item, { image: 'part.gif', imageAlt: alt });
-  await page.route(`${BASE}assets/part.gif`, (r) =>
-    r.fulfill({
-      contentType: 'image/gif',
-      body: Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64'),
-    }),
-  );
+  await servePicture(page);
   await inlinePage(page, 'bom-zoom/', data, '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'bom-zoom/');
   const opener = page.getByRole('button', { name: `Enlarge image: ${alt}` }),
@@ -2233,21 +2162,9 @@ test('BOM image zoom: the dialog takes the tokens and scheme of the component, o
   const data = structuredClone(D),
     item = data.bom.items[0];
   item.image = 'part.gif';
-  await page.route(`${BASE}assets/part.gif`, (r) =>
-    r.fulfill({
-      contentType: 'image/gif',
-      body: Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64'),
-    }),
-  );
+  await servePicture(page);
   // a slow first load: two clicks before it arrives open one dialog
-  await page.route(
-    '**/buildguide-zoom.js',
-    async (r) => {
-      await new Promise((done) => setTimeout(done, 300));
-      await r.continue();
-    },
-    { times: 1 },
-  );
+  await slowZoom(page);
   await inlinePage(
     page,
     'bom-zoom-look/',
@@ -2287,20 +2204,8 @@ test('BOM image zoom: each image opens its own item by id, and a row hidden whil
   // the two progress keys are the same (bom-cap:usb:adapter), the ids differ
   Object.assign(a, { id: 'cap:usb', part: 'adapter', image: 'part.gif' });
   Object.assign(b, { id: 'cap', part: 'usb:adapter', image: 'part.gif', imageAlt: 'the second item' });
-  await page.route(`${BASE}assets/part.gif`, (r) =>
-    r.fulfill({
-      contentType: 'image/gif',
-      body: Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64'),
-    }),
-  );
-  await page.route(
-    '**/buildguide-zoom.js',
-    async (r) => {
-      await new Promise((done) => setTimeout(done, 300));
-      await r.continue();
-    },
-    { times: 1 },
-  );
+  await servePicture(page);
+  await slowZoom(page);
   await inlinePage(page, 'bom-zoom-ids/', data, '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'bom-zoom-ids/');
   // the first activation: the search hides the row before the file arrives
@@ -2319,12 +2224,7 @@ test('BOM image zoom: a failed load of buildguide-zoom.js is reported, and the n
 }) => {
   const data = structuredClone(D);
   data.bom.items[0].image = 'part.gif';
-  await page.route(`${BASE}assets/part.gif`, (r) =>
-    r.fulfill({
-      contentType: 'image/gif',
-      body: Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64'),
-    }),
-  );
+  await servePicture(page);
   await page.route('**/buildguide-zoom.js', (r) => r.abort(), { times: 1 });
   await inlinePage(page, 'bom-zoom-fail/', data, '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'bom-zoom-fail/');
@@ -2357,7 +2257,7 @@ test('minimal examples: a BOM, steps, a wiring board and a tubing board each mou
     await inlinePage(page, `minimal-${name}/`, data, `<div data-buildguide="board" data-board="${name}"></div>`);
     await page.goto(`${BASE}minimal-${name}/`);
     await ready(page);
-    const all = data.boards[name].steps.flatMap((s) => s.connections);
+    const all = connectionsOf(data.boards[name]);
     await expect(page.locator('.ag-wire-row')).toHaveCount(all.length);
     await expect(page.locator('.ag-steps [data-step]')).toHaveCount(data.boards[name].steps.length);
   }
@@ -2401,7 +2301,7 @@ const connectionCells = (b, c, done = 'No') => [
   done,
 ];
 for (const [key, b] of boards) {
-  const all = b.steps.flatMap((s) => s.connections);
+  const all = connectionsOf(b);
   test(`${key}: print shows every connection grouped by step, the screen does not`, async ({ page }) => {
     await page.goto(url(key));
     await ready(page);
@@ -2663,6 +2563,15 @@ const trackListeners = (page) =>
     };
   });
 
+// stop, run in the page, unmounts what is in #host: the listeners go, and the markup
+const expectCleanStop = async (page, stop) => {
+  expect(await page.evaluate(() => window.__live.length)).toBeGreaterThan(0);
+  await page.evaluate(stop);
+  expect(await page.evaluate(() => window.__live.length)).toBe(0);
+  await expect(page.locator('.ag-guide')).toHaveCount(0);
+  expect(await page.evaluate(() => document.getElementById('host').textContent)).toBe('');
+};
+
 test('unmounting removes every listener and the markup, mounting again works', async ({ page }) => {
   await trackListeners(page);
   await inlinePage(page, 'remount/', D, '<div id="host"></div>');
@@ -2688,13 +2597,9 @@ test('unmounting removes every listener and the markup, mounting again works', a
     }, D);
     await expect(page.locator('.ag-guide')).toHaveCount(3);
     await ready(page.locator('.ag-guide').nth(1));
-    expect(await page.evaluate(() => window.__live.length)).toBeGreaterThan(0);
-    await page.evaluate(() => {
+    await expectCleanStop(page, () => {
       for (const stop of window.__stops) stop();
     });
-    expect(await page.evaluate(() => window.__live.length)).toBe(0);
-    await expect(page.locator('.ag-guide')).toHaveCount(0);
-    expect(await page.evaluate(() => document.getElementById('host').textContent)).toBe('');
   }
   // a hash change after unmounting renders nothing
   await setHash(page, 'wiring=B');
@@ -2717,13 +2622,16 @@ test('mounting again on the same root after an unmount: one render per hash chan
         board: 'wiring',
       });
     }, D);
+  // unmounted while expanded, an instance takes its body class with it
+  const stopExpanded = async () => {
+    await host.locator('[data-action=fullscreen]').click();
+    await expect(body).toHaveClass(/ag-no-scroll/);
+    await page.evaluate(() => window.__stop());
+    await expect(body).not.toHaveClass(/ag-no-scroll/);
+  };
   await mount();
   await ready(host);
-  // unmounted while expanded: the first instance takes its body class with it
-  await host.locator('[data-action=fullscreen]').click();
-  await expect(body).toHaveClass(/ag-no-scroll/);
-  await page.evaluate(() => window.__stop());
-  await expect(body).not.toHaveClass(/ag-no-scroll/);
+  await stopExpanded();
   await mount();
   await ready(host);
   await expect(body).not.toHaveClass(/ag-no-scroll/);
@@ -2737,10 +2645,7 @@ test('mounting again on the same root after an unmount: one render per hash chan
   await setHash(page, `wiring=${hashOf(second, second.connections[0])}`);
   await expect(host.locator('.ag-steps [data-step="1"]')).toHaveAttribute('aria-current', 'step');
   expect(await page.evaluate(() => window.__renders.filter((r) => r.addedNodes.length).length)).toBe(1);
-  await host.locator('[data-action=fullscreen]').click();
-  await expect(body).toHaveClass(/ag-no-scroll/);
-  await page.evaluate(() => window.__stop());
-  await expect(body).not.toHaveClass(/ag-no-scroll/);
+  await stopExpanded();
 });
 
 // the text steps: the list, the shared storage, escaping, keyboard and print
@@ -2914,7 +2819,7 @@ for (const [key, b] of boards) {
     expect((await paper.boundingBox()).width).toBe(width);
     // the connections of the first step are drawn, not squeezed into a hidden box
     await expect(canvas.locator('[data-connection]')).toHaveCount(
-      (b.scope || 'step') === 'all' ? b.steps.flatMap((s) => s.connections).length : b.steps[0].connections.length,
+      (b.scope || 'step') === 'all' ? connectionsOf(b).length : b.steps[0].connections.length,
     );
   });
 }
@@ -3070,7 +2975,7 @@ test('guide: a hash set from outside opens one tab, and back to a board pair wit
 
 test('guide: ticks of the BOM and the boards survive switching tabs and reloading', async ({ page }) => {
   const w = D.boards.wiring,
-    all = w.steps.flatMap((s) => s.connections);
+    all = connectionsOf(w);
   await page.goto(url('guide'));
   await panelOf(page).locator('tbody input[type=checkbox]').first().check();
   await tabOf(page, w.title).click();
@@ -3105,15 +3010,17 @@ test('guide: each tab counts its ticks as done/total, and the count follows a ti
   context,
 }) => {
   const w = D.boards.wiring,
-    connections = w.steps.flatMap((s) => s.connections).length;
+    connections = connectionsOf(w).length;
   const countOf = (name) => tabOf(page, name).locator('.ag-tab-count');
+  const expectNoTicks = () =>
+    expect(page.locator('.ag-tab-count')).toHaveText([
+      `0/${D.bom.items.length}`,
+      `0/${D.steps.items.length}`,
+      ...boards.map(([, b]) => `0/${connectionsOf(b).length}`),
+      `0/${A.steps.length}`,
+    ]);
   await page.goto(url('guide'));
-  await expect(page.locator('.ag-tab-count')).toHaveText([
-    `0/${D.bom.items.length}`,
-    `0/${D.steps.items.length}`,
-    ...boards.map(([, b]) => `0/${b.steps.flatMap((s) => s.connections).length}`),
-    `0/${A.steps.length}`,
-  ]);
+  await expectNoTicks();
   await panelOf(page).locator('tbody input[type=checkbox]').first().check();
   await expect(countOf(TABS[0])).toHaveText(`1/${D.bom.items.length}`);
   // the panel is named by the title alone
@@ -3130,12 +3037,7 @@ test('guide: each tab counts its ticks as done/total, and the count follows a ti
   await expect(countOf(TABS.at(-1))).toHaveText(`1/${A.steps.length}`);
   await other.close();
   await confirmed(panelOf(page).locator('[data-action=reset-progress]'));
-  await expect(page.locator('.ag-tab-count')).toHaveText([
-    `0/${D.bom.items.length}`,
-    `0/${D.steps.items.length}`,
-    ...boards.map(([, b]) => `0/${b.steps.flatMap((s) => s.connections).length}`),
-    `0/${A.steps.length}`,
-  ]);
+  await expectNoTicks();
 });
 
 test('guide: with the storage blocked the counts show the ticks of this visit', async ({ page }) => {
@@ -3232,12 +3134,8 @@ test('guide: unmounting removes the tabs, the panel and every listener, mounting
     await expect(page.getByRole('tab')).toHaveCount(subset ? 2 : TABS.length);
     await tabOf(page, D.boards.wiring.title).click();
     await ready(panelOf(page));
-    expect(await page.evaluate(() => window.__live.length)).toBeGreaterThan(0);
-    await page.evaluate(() => window.__stop());
-    expect(await page.evaluate(() => window.__live.length)).toBe(0);
+    await expectCleanStop(page, () => window.__stop());
     await expect(page.getByRole('tab')).toHaveCount(0);
-    await expect(page.locator('.ag-guide')).toHaveCount(0);
-    expect(await page.evaluate(() => document.getElementById('host').textContent)).toBe('');
   }
   await setHash(page, 'tubing=B&guide=wiring');
   await expect(page.locator('.ag-guide')).toHaveCount(0);
@@ -3514,11 +3412,7 @@ for (const width of [390, 1440])
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(url('assembly'));
       await drawn(asmOf(page));
-      const { violations } = await new AxeBuilder({ page })
-        .include('.ag-guide')
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+      expect(await violationsIn(page, '.ag-guide')).toEqual([]);
     });
   }
 
@@ -3621,16 +3515,7 @@ test('assembly: the view keeps its picture for printing', async ({ page }) => {
   await drawn(asmOf(page));
   // a drawing buffer that is not kept reads back empty outside the frame that drew it
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  const opaque = await asmOf(page)
-    .locator('canvas')
-    .evaluate(async (c) => {
-      const img = new Image();
-      img.src = c.toDataURL();
-      await img.decode();
-      const x = new OffscreenCanvas(img.width, img.height).getContext('2d');
-      x.drawImage(img, 0, 0);
-      return x.getImageData(0, 0, img.width, img.height).data.filter((v, i) => i % 4 === 3 && v > 0).length;
-    });
+  const opaque = await drawnPixels(asmOf(page).locator('canvas'));
   expect(opaque).toBeGreaterThan(1000);
   await page.emulateMedia({ media: 'print' });
   await expect(asmOf(page).locator('canvas')).toBeVisible();

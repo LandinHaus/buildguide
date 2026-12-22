@@ -29,12 +29,6 @@ jobs:
         if [ -n "${SITE_NEXT:-}" ]; then
           export BUILDGUIDE_EDITION=next DOCS_BASE_URL=/buildguide/next/
         fi
-        if [ -f pnpm-lock.yaml ]; then
-          npm install --global "$(node -p 'require("./package.json").packageManager')"
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm --filter buildguide-site run build
-        else
-          # a release from before pnpm; this branch goes with the first release after it
-          npm ci --ignore-scripts
-          npm run build -w site
-        fi
+        npm install --global "$(node -p 'require("./package.json").packageManager')"
+        pnpm install --frozen-lockfile --ignore-scripts
+        pnpm --filter buildguide-site run build
