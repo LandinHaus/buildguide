@@ -31,7 +31,7 @@ Every command of the table runs the same way, after `devcontainer exec`:
 
 | Command | Runs |
 |---|---|
-| `npm run lint` | Biome, no em dash or emoji, the same image in CI and the dev container, strict TypeScript build of core and the Docusaurus plugin, tsc type check of the site |
+| `npm run lint` | Biome, no em dash or emoji, the same image in CI and the dev container, the strict flags in every tsconfig, strict TypeScript build of core and the Docusaurus plugin, tsc type check of the site |
 | `npm test` | unit tests of every component and the site scripts, with coverage floors (core: `packages/core/package.json`) |
 | `npm run test:browser` | browser tests: docs site, core example, Docusaurus example |
 | `npm run docs` | docs site (Docusaurus) into `site/build/` |
