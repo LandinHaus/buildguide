@@ -1,5 +1,8 @@
 name: CI
 on:
+  # CodeQL only: the merge queue has tested the merged tree.
+  push:
+    branches: [main]
   pull_request:
   # merge queue: every required check runs here and reports under the same name
   merge_group:
@@ -8,7 +11,7 @@ on:
     - cron: '21 3 * * 3'
 permissions: {}
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   # Dependabot does not track these images: bump them by hand
@@ -16,11 +19,13 @@ env:
 jobs:
   # light for a release pull request that changes only versions and changelogs: `test` skips;
   # skipped on every other pull request and event, which run everything.
-  # `browsers` runs in the merge queue and on the push to main, not on a pull request
+  # `browsers` runs in the merge queue and weekly, not on a pull request
   release-pr:
+    if: ${{ github.event_name != 'push' }}
     permissions: { contents: read }
     uses: LandinHaus/workflows/.github/workflows/release-pr.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
   gates:
+    if: ${{ github.event_name != 'push' }}
     permissions: { contents: read, pull-requests: read }
     uses: LandinHaus/workflows/.github/workflows/gates.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
     with:
@@ -30,6 +35,7 @@ jobs:
         pkg:npm/caniuse-lite, pkg:npm/path-is-inside, pkg:npm/unicode-match-property-value-ecmascript,
         pkg:npm/uri-js, pkg:npm/%40landinhaus/brand, pkg:npm/%40rangefoundry/brand
   codeql:
+    if: ${{ github.event_name != 'merge_group' }}
     permissions: { security-events: write, contents: read, actions: read }
     uses: LandinHaus/workflows/.github/workflows/codeql.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
     with:
@@ -38,7 +44,7 @@ jobs:
       queries: security-and-quality
   test:
     needs: release-pr
-    if: ${{ !cancelled() && needs.release-pr.outputs.light != 'true' }}
+    if: ${{ github.event_name != 'push' && !cancelled() && needs.release-pr.outputs.light != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -62,9 +68,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: node scripts/audit.mjs
-  # the browser tests and the distribution archives: the queue (and main) run them, a pull request does not
+  # the browser tests and the distribution archives: the queue and the weekly run run them, a pull request does not
   browsers:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -98,6 +104,7 @@ jobs:
       - run: npm run dist
   # REUSE and the release guards; workflow lint, zizmor and dependency review are jobs of `gates`
   repo-guards:
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -116,7 +123,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: .github/scripts/release-guard.sh
   check:
-    if: always()
+    if: ${{ always() && github.event_name != 'push' }}
     needs: [release-pr, gates, test, browsers, repo-guards]
     runs-on: ubuntu-latest
     timeout-minutes: 5
