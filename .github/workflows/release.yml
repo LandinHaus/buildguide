@@ -172,27 +172,33 @@ jobs:
           done
 
   # Publishes the draft release once core and docusaurus attached their files: an immutable release accepts files only
-  # while it is a draft. A release published with GITHUB_TOKEN starts no `release: published` run, so the job starts
-  # pages.yml itself (workflow_dispatch is the event GITHUB_TOKEN may start).
+  # while it is a draft. The release App publishes it: GitHub refuses GITHUB_TOKEN once main has changed a workflow
+  # file after the release commit. A release the App publishes starts pages.yml (`release: published`).
   publish-release:
     needs: [release-please, core, docusaurus]
     if: >-
       ${{ !cancelled() && needs.release-please.outputs.released == 'true' && needs.core.result == 'success'
       && needs.docusaurus.result == 'success' }}
     runs-on: ubuntu-latest
+    # The App's private key is a secret of this environment, which only main may deploy to.
+    environment: release
     timeout-minutes: 5
-    permissions:
-      actions: write
-      contents: write
+    permissions: {}
     steps:
-      - name: Publish the draft release and rebuild the site
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          # GitHub refuses to publish a release once main has changed a workflow file after its commit, without this.
+          permission-workflows: write
+      - name: Publish the draft release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag }}
-        run: |
-          gh release edit "$TAG" --draft=false --latest
-          gh workflow run pages.yml --ref main
+        run: gh release edit "$TAG" --draft=false --latest
 
   # Names the release "<repository> v<version>" and rewrites its notes as one flat list (LandinHaus/handbook decision
   # 0020), after publish-release published it. A job of its own, so a failed rename reruns alone and holds back nothing
