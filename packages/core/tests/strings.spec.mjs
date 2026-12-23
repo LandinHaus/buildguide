@@ -253,26 +253,20 @@ test("a key the language file lacks keeps its English text, and a language file 
   await expect(bom.locator('[data-action=print]')).toHaveText('Drucken');
 });
 
-// each component with texts from the mount options
-const mountWithStrings = (page, guide) =>
-  page.evaluate((data) => {
-    // a key without a text (undefined here, null in the data) keeps the English one
-    const strings = {
-      print: 'Print (mount)',
-      from: 'From (mount)',
-      fit: 'Fit (mount)',
-      bom: 'Parts (mount)',
-      saved: 'Saved (mount)',
-      exportCsv: undefined,
-    };
-    for (const [id, options] of [
-      ['bom', { view: 'bom' }],
-      ['wiring', { view: 'board', board: 'wiring' }],
-      ['tubing', { view: 'board', board: 'tubing' }],
-      ['guide', { view: 'guide' }],
-    ])
-      window.BuildGuide.mount(document.getElementById(id), data, { ...options, strings });
-  }, guide);
+// each component in the element of its name, with the texts of the mount options
+const mountAll = (page, guide, texts) =>
+  page.evaluate(
+    ([data, strings]) => {
+      for (const [id, options] of [
+        ['bom', { view: 'bom' }],
+        ['wiring', { view: 'board', board: 'wiring' }],
+        ['tubing', { view: 'board', board: 'tubing' }],
+        ['guide', { view: 'guide' }],
+      ])
+        window.BuildGuide.mount(document.getElementById(id), data, { ...options, strings });
+    },
+    [guide, texts],
+  );
 
 test('strings of the mount options, the guide and a board replace the English texts in that order, as text, with their placeholders filled', async ({
   page,
@@ -291,7 +285,16 @@ test('strings of the mount options, the guide and a board replace the English te
   });
   await page.goto(BASE + 'order/');
   await page.waitForFunction(() => window.BuildGuide);
-  await mountWithStrings(page, data);
+  // a key without a text (undefined here, null in the data) keeps the English one
+  const strings = {
+    print: 'Print (mount)',
+    from: 'From (mount)',
+    fit: 'Fit (mount)',
+    bom: 'Parts (mount)',
+    saved: 'Saved (mount)',
+    exportCsv: undefined,
+  };
+  await mountAll(page, data, strings);
   const bom = page.locator('#bom'),
     wiring = page.locator('#wiring'),
     tubing = page.locator('#tubing'),
