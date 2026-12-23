@@ -3291,6 +3291,23 @@ test('assembly: mounts the 3D view, requests each model once and steps through',
   await expect(asm.locator('canvas')).toHaveAttribute('aria-label', new RegExp(`step 3: ${A.steps[2].title}`));
 });
 
+test('assembly: the step buttons work after a message', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url('assembly'));
+  const asm = asmOf(page),
+    count = asm.locator('.ag-asm-count'),
+    press = (action) => asm.locator(`[data-action=${action}]`).click();
+  await drawn(asm);
+  for (const s of A.steps) await asm.locator(`[data-check="asm-${s.id}"]`).check();
+  await expect(asm.locator('.ag-message')).toHaveText('All steps checked');
+  await press('asm-next');
+  await expect(count).toHaveText(`Step 2 of ${A.steps.length}`);
+  await press('asm-prev');
+  await expect(count).toHaveText(`Step 1 of ${A.steps.length}`);
+  await press('asm-all');
+  await expect(count).toHaveText(`Step ${A.steps.length} of ${A.steps.length}`);
+});
+
 test('assembly: arrow keys turn the view and Home brings the first view back', async ({ page }) => {
   await page.goto(url('assembly'));
   const canvas = asmOf(page).locator('canvas');
