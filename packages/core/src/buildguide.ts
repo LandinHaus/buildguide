@@ -994,14 +994,6 @@ interface Window {
       const [, kind, i] = (b.dataset.role as string).split('-');
       b.onclick = () => (kind === 'view' ? c.stage?.view(Number(i)) : showStep(c, Number(kind)));
     }
-    const on = (action: string, run: () => void) => {
-      const b = root.querySelector<HTMLElement>(`[data-action="${action}"]`);
-      if (b) b.onclick = run;
-    };
-    on('asm-prev', () => showStep(c, state.step - 1));
-    on('asm-next', () => showStep(c, state.step + 1));
-    on('asm-play', () => showStep(c, state.step));
-    on('asm-all', () => playAll(c));
   }
 
   // progress files hold one object of true/false values
@@ -1160,6 +1152,10 @@ interface Window {
     },
     'next-wire': (c) => moveWire(c, 1),
     'prev-wire': (c) => moveWire(c, -1),
+    'asm-prev': (c) => showStep(c, c.state.step - 1),
+    'asm-next': (c) => showStep(c, c.state.step + 1),
+    'asm-play': (c) => showStep(c, c.state.step),
+    'asm-all': (c) => void playAll(c),
     export: (c) => void exporter(c, 'csv'),
     print: () => window.print(),
     'export-progress': (c) => void tools(c, 'export'),
