@@ -893,9 +893,9 @@
       const { overflowY } = getComputedStyle(e),
         body = e === document.body;
       if (body && overflowY === 'hidden') return false; // the page behind a fullscreen board stays locked
-      const to = body ? (document.scrollingElement as Element) : e,
-        room = dy < 0 ? to.scrollTop > 0 : to.scrollTop + to.clientHeight + 1 < to.scrollHeight;
-      if (room && (body || /auto|scroll/.test(overflowY))) {
+      if (!body && !/auto|scroll/.test(overflowY)) continue;
+      const to = body ? (document.scrollingElement as Element) : e;
+      if (dy < 0 ? to.scrollTop > 0 : to.scrollTop + to.clientHeight + 1 < to.scrollHeight) {
         to.scrollBy(0, dy);
         return true;
       }

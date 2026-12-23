@@ -157,14 +157,17 @@
       size: nx * ny,
       node: (p) => iy.get(q3(p.y)) * nx + ix.get(q3(p.x)),
       at: (n) => ({ x: xs[n % nx], y: ys[Math.trunc(n / nx)] }),
-      // the node one step from `n` in direction `d`, -1 when there is none or the edge is shut
-      next(n, d) {
+      // the nodes one step from `n` over an open edge, each with its direction
+      around(n) {
         const i = n % nx,
-          j = Math.trunc(n / nx),
-          i2 = i + STEP[d][0],
-          j2 = j + STEP[d][1];
-        if (i2 < 0 || j2 < 0 || i2 >= nx || j2 >= ny) return -1;
-        return (d < 2 ? shutV(i, Math.min(j, j2)) : shutH(Math.min(i, i2), j)) ? -1 : j2 * nx + i2;
+          j = Math.trunc(n / nx);
+        return STEP.flatMap(([dx, dy], d) => {
+          const i2 = i + dx,
+            j2 = j + dy;
+          if (i2 < 0 || j2 < 0 || i2 >= nx || j2 >= ny) return [];
+          const shut = dx ? shutH(Math.min(i, i2), j) : shutV(i, Math.min(j, j2));
+          return shut ? [] : [[d, j2 * nx + i2]];
+        });
       },
     };
   }
@@ -193,68 +196,62 @@
   }
   const apart = (p, q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
 
-  // A* over (node, heading) from the stub of terminal `pa` to that of `pb`: the states of the best way, null when there is none
-  function search(grid, used, wire, o) {
+  // what a way of `wire` costs: its length, each bend, each crossing of a routed wire and each edge another wire uses
+  function costs(grid, used, wire, { bend, cross, share }) {
     const start = grid.node(wire.stubs[0]),
       goal = grid.node(wire.stubs[1]),
       want = wire.ends[1].dir ^ 1,
-      aim = grid.at(goal),
-      h = (n) => apart(grid.at(n), aim);
-    const dist = new Float64Array(grid.size * 4).fill(Infinity),
-      prev = new Int32Array(grid.size * 4).fill(-1),
-      open = heap();
-    // the cost of one step: its length, a bend or a crossing, and an edge another wire uses
-    const step = (n, n2, d, hd) => {
-      const len = apart(grid.at(n), grid.at(n2));
-      let c = dist[n * 4 + hd] + len;
-      if (d !== hd) c += o.bend;
-      else if (n !== start && used.crossed(n, d)) c += o.cross;
-      return used.shared(n, d) ? c + (o.share + len / 2) : c;
+      aim = grid.at(goal);
+    return {
+      start,
+      goal,
+      // at least this much from node `n` to the goal
+      ahead: (n) => apart(grid.at(n), aim),
+      // into the terminal after arriving with heading `hd`
+      arrival: (hd) => (hd === want ? 0 : bend),
+      // up to node `n2`, one step in direction `d` from node `n`, which was reached with heading `hd` for `spent`
+      step(spent, n, n2, [hd, d]) {
+        const len = apart(grid.at(n), grid.at(n2));
+        let c = spent + len;
+        if (d !== hd) c += bend;
+        else if (n !== start && used.crossed(n, d)) c += cross;
+        return used.shared(n, d) ? c + (share + len / 2) : c;
+      },
     };
-    const expand = (s) => {
-      const n = s >> 2,
-        hd = s & 3;
-      for (let d = 0; d < 4; d++) {
-        const n2 = d === (hd ^ 1) ? -1 : grid.next(n, d);
-        if (n2 < 0) continue;
-        const c = step(n, n2, d, hd),
-          s2 = n2 * 4 + d;
-        if (c >= dist[s2]) continue;
-        dist[s2] = c;
-        prev[s2] = s;
-        open.push(c + h(n2), s2);
-      }
-    };
-    const s0 = start * 4 + wire.ends[0].dir;
-    dist[s0] = 0;
-    open.push(h(start), s0);
-    const last = nearest(open, dist, { goal, want, h, bend: o.bend, expand });
-    if (last < 0) return null;
-    const states = [];
-    for (let s = last; s >= 0; s = prev[s]) states.unshift(s);
-    return states;
   }
-  // works the queue off until no state in it can be better than the best arrival, -1 when nothing arrives
-  function nearest(open, dist, { goal, want, h, bend, expand }) {
+  // A* over states of (node, heading), node * 4 + heading, from the stub of the first terminal to that of the second:
+  // the states of the best way, null when there is none
+  function search(grid, used, wire, o) {
+    const { start, goal, ahead, arrival, step } = costs(grid, used, wire, o),
+      dist = new Float64Array(grid.size * 4).fill(Infinity),
+      prev = new Int32Array(grid.size * 4),
+      open = heap();
+    const reach = (s, from, c) => {
+      if (c >= dist[s]) return;
+      dist[s] = c;
+      prev[s] = from;
+      open.push(c + ahead(s >> 2), s);
+    };
+    reach(start * 4 + wire.ends[0].dir, -1, 0);
     let best = Infinity,
       last = -1;
     while (open.size) {
       const [f, s] = open.pop(),
         n = s >> 2,
-        g = dist[s];
+        hd = s & 3;
       if (f >= best) break;
-      if (f > g + h(n) + 1e-9) continue; // a state that was improved after it was queued
-      if (n !== goal) {
-        expand(s);
+      if (f > dist[s] + ahead(n) + 1e-9) continue; // a state that was improved after it was queued
+      if (n === goal) {
+        const total = dist[s] + arrival(hd);
+        if (total < best) [best, last] = [total, s];
         continue;
       }
-      const total = g + ((s & 3) === want ? 0 : bend);
-      if (total < best) {
-        best = total;
-        last = s;
-      }
+      for (const [d, n2] of grid.around(n)) if (d !== (hd ^ 1)) reach(n2 * 4 + d, s, step(dist[s], n, n2, [hd, d]));
     }
-    return last;
+    if (last < 0) return null;
+    const states = [];
+    for (let s = last; s >= 0; s = prev[s]) states.unshift(s);
+    return states;
   }
 
   // the order in which wires are routed: by the distance of their terminals, or as given
@@ -767,13 +764,9 @@
       },
       s.wires,
     );
+    const d = rounded(pts, 8);
     const path = (selector, stroke, width) =>
-      sel(
-        'path',
-        selector,
-        { d: rounded(pts, 8), fill: 'none', 'stroke-linejoin': 'round', stroke, 'stroke-width': width },
-        g,
-      );
+      sel('path', selector, { d, fill: 'none', 'stroke-linejoin': 'round', stroke, 'stroke-width': width }, g);
     path('wrapper', 'transparent', 12);
     const outline = path('outline', color.edge, color.edgeWidth);
     path('line', color.line, color.width);
@@ -1016,9 +1009,9 @@
       const { overflowY } = getComputedStyle(e),
         body = e === document.body;
       if (body && overflowY === 'hidden') return false; // the page behind a fullscreen board stays locked
-      const to = body ? document.scrollingElement : e,
-        room = dy < 0 ? to.scrollTop > 0 : to.scrollTop + to.clientHeight + 1 < to.scrollHeight;
-      if (room && (body || /auto|scroll/.test(overflowY))) {
+      if (!body && !/auto|scroll/.test(overflowY)) continue;
+      const to = body ? document.scrollingElement : e;
+      if (dy < 0 ? to.scrollTop > 0 : to.scrollTop + to.clientHeight + 1 < to.scrollHeight) {
         to.scrollBy(0, dy);
         return true;
       }
