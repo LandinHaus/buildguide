@@ -1,6 +1,6 @@
 # TypeScript source, emitted as classic scripts
 
-Status: accepted. Supersedes decision 3 and the TypeScript section of [0001](0001-on-demand-modules-and-types.md).
+Status: accepted.
 
 ## Decision
 

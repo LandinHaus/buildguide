@@ -7,6 +7,7 @@ catalog:
   "@axe-core/playwright": 4.14.1
   "@docusaurus/core": 3.10.2
   "@docusaurus/types": 3.10.2
+  "@landinhaus/workflows": github:LandinHaus/workflows#v0.18.1
   "@playwright/test": 1.66.1
   "@types/node": 26.6.12
   "@types/react": 19.3.4

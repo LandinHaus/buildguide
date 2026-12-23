@@ -15,6 +15,9 @@ catalogs:
     '@docusaurus/types':
       specifier: 3.10.2
       version: 3.10.2
+    '@landinhaus/workflows':
+      specifier: github:LandinHaus/workflows#v0.18.1
+      version: https://codeload.github.com/LandinHaus/workflows/tar.gz/7177cfafba346833486a95762640ec6e5b0d9eeb
     '@playwright/test':
       specifier: 1.66.1
       version: 1.66.1
@@ -78,6 +81,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.11
         version: 2.6.11
+      '@landinhaus/workflows':
+        specifier: 'catalog:'
+        version: https://codeload.github.com/LandinHaus/workflows/tar.gz/7177cfafba346833486a95762640ec6e5b0d9eeb
       jscpd:
         specifier: 'catalog:'
         version: 5.4.4
@@ -1742,6 +1748,11 @@ packages:
 
   '@landinhaus/brand@1.1.0':
     resolution: {integrity: sha512-xHXYqch+Blz8yhJAxF/kHVNVmgOqvW7mbyIGZhJOHQ97qJvFfXzHOez8K9mY1//8p73Y9aa1GBD1Pz10+0t9lg==}
+
+  '@landinhaus/workflows@https://codeload.github.com/LandinHaus/workflows/tar.gz/7177cfafba346833486a95762640ec6e5b0d9eeb':
+    resolution: {gitHosted: true, integrity: sha512-uS2cIi3EMYqyvOyWOhwzV6DMKSvLL9k/jZgHWqSk0t3aCt6WszOFPr4Npmsay70chBQeJk4HbmTrxC+FTFi5Mg==, tarball: https://codeload.github.com/LandinHaus/workflows/tar.gz/7177cfafba346833486a95762640ec6e5b0d9eeb}
+    version: 0.18.1
+    hasBin: true
 
   '@leichtgewicht/ip-codec@2.0.5':
     resolution: {integrity: sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==}
@@ -9436,6 +9447,8 @@ snapshots:
   '@keyv/serialize@1.1.1': {}
 
   '@landinhaus/brand@1.1.0': {}
+
+  '@landinhaus/workflows@https://codeload.github.com/LandinHaus/workflows/tar.gz/7177cfafba346833486a95762640ec6e5b0d9eeb': {}
 
   '@leichtgewicht/ip-codec@2.0.5': {}
 

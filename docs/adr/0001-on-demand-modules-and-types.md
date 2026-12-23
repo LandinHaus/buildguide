@@ -1,12 +1,11 @@
-# On-demand modules for core, and types as a check only
+# On-demand modules for core
 
-Status: decisions 1 and 2 are implemented (spike #129): the progress, export, tabs, zoom and language files in `packages/core/src/` load on demand as classic scripts. Decision 3 and the TypeScript section are superseded by [0003](0003-typescript-source-emitted-as-classic-scripts.md).
+Status: accepted. The progress, export, tabs, zoom and language files in `packages/core/src/` load on demand as classic scripts.
 
 ## Decision
 
 1. Split `buildguide.js` into classic scripts that load on demand, one file per feature, next to it in `packages/core/src/` (`buildguide-<name>.js`). Core loads them with the loader that already loads the board renderer. The budget of `buildguide.js` stays at 12700 bytes gzipped; each new file gets its own budget in `size.test.mjs`. That test finds shipped files with a name pattern that only knows `buildguide.js`, `buildguide-board.js`, `buildguide.css` and the third-party folder, so the pattern and the `BUDGET` keys change together: a budget alone fails the "every shipped file has a budget" test, a file alone is not measured.
 2. No ES modules. Classic scripts keep working from `file:`, with the plugins' script tags and with `document.currentScript`.
-3. No TypeScript source and no build step. Add JSDoc-compatible type checking with `tsc --checkJs --noEmit` as a check only, non-strict first, with the declarations in a `.d.ts` file instead of inline comments (inline JSDoc counts against the gzip budget).
 
 ## State at the time of writing
 
@@ -43,7 +42,6 @@ What follows from the numbers:
 
 - Progress and tabs free about 1.9 kB and cover #75 (+100), #76 (+104) and #77 (+300) with room left. Without any split, #75 (+100) or #76 (+104, and about 300 of the 530 CSS bytes) alone fits the 483 bytes of headroom today; the three together (+504 with #77) do not.
 - Moving only the BOM CSV does not pay. The export module pays once #75 puts the board CSV and the print list into it.
-- Inline JSDoc is expensive under this budget: 130 synthetic one-line `@param` comments add about 485 gzipped bytes to `buildguide.js`.
 
 ## ES modules or classic scripts
 
@@ -58,28 +56,11 @@ Request cost: each module is one more request after `buildguide.js`. A board pag
 
 Contract for a module: a classic script that adds one function to `window.BuildGuideModules` under its name. Core passes what it needs in a context object. Mutable state (`saved`, `persistent`, `undo`) goes through accessors, which is the main cost of the split (included in the Core column).
 
-## TypeScript
-
-No source in TypeScript:
-
-- Browsers do not run it, so it needs a build step, against the project rule of plain browser JavaScript and CSS with no build step. The example pages, the dist script and `copy-core.mjs` all take `src/` as it is.
-- The published `buildguide-check` command runs from `node_modules`, where Node refuses to run TypeScript files ([Node.js, TypeScript](https://nodejs.org/api/typescript.html)).
-
-JSDoc with `tsc --checkJs` as a check only keeps the rule. Measured with TypeScript 7.0.2 over `buildguide.js` and `buildguide-board.js` (`--allowJs --checkJs --noEmit --lib es2023,dom,dom.iterable`):
-
-| Setting                                            | Errors                                                                                                                                                                                    |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the flags above (defaults of TypeScript 7, strict) | 273, of which 187 are untyped parameters (TS7006)                                                                                                                                         |
-| the flags above plus `--strict false`              | 16: globals the code adds (`window.BuildGuide`, `BuildGuideBoard`, `document$`, `joint`), `dataset` and `src` on elements typed as `Element`, one `fetch` overload; none is a logic fault |
-
-Effect on the published packages: none. No emit, no change to the files that ship. Costs: a `typescript` dev dependency (3.6 MB installed), a `tsconfig.json`, an `npm run typecheck` step in `npm run lint` and the `check` job, and the 16 fixes. Put the globals and the guide data types in a `.d.ts` file outside `src/`; annotate inline only at module boundaries. The check is `tsc -p packages/core` (the `npm run typecheck` script): `packages/core/tsconfig.json` lists `buildguide.js`, `buildguide-board.js` and the `.d.ts` in `files`, so the declarations are part of every run. Going strict later needs about 190 parameter types and costs bytes (see above), so it is not part of this decision.
-
 ## Follow-up work
 
 1. Loader and the `progress` module (first user of the loader; the size test, the file list in `docs/hooks/reference.py` and the offline page learn about extra files).
 2. #75 as an `export` module on top of 1 (CSV and print list; the print list must exist for Ctrl+P, which cannot wait for a load, so the module loads when a board mounts).
 3. Tabs as a module.
-4. Type check with `tsc --checkJs`, non-strict.
-5. #76 (`zoom` module and its CSS) and #77 (English table in core, one file per language) follow 1; their own issues stay.
+4. #76 (`zoom` module and its CSS) and #77 (English table in core, one file per language) follow 1; their own issues stay.
 
 Unmeasured: behavior of any prototype in a browser, the context object for the board interface, the CSS of the zoom dialog, the requests of a cold `file:` page.

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "format": "biome format --write .",
-    "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && pnpm run typecheck && oxlint && stylelint --ignore-path .gitignore \"**/*.css\" && jscpd . && pnpm run knip",
+    "lint": "biome check . && node scripts/text-check.mjs && tsconfig-standard && pnpm run typecheck && oxlint && stylelint --ignore-path .gitignore \"**/*.css\" && jscpd . && pnpm run knip",
     "knip": "knip --max-issues 0 && knip --production --strict --include unlisted --workspace packages/core --workspace packages/docusaurus --max-issues 0",
     "typecheck": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run compile && pnpm --filter buildguide-site run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 --no-bail run test",
@@ -18,6 +18,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
     "@biomejs/biome": "2.6.11",
+    "@landinhaus/workflows": "catalog:",
     "jscpd": "catalog:",
     "knip": "catalog:",
     "oxlint": "catalog:",
