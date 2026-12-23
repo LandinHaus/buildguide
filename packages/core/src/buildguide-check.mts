@@ -637,8 +637,9 @@ function colorProblem(colors: Board['colors'], c: Connection): string {
 }
 // the board's rules leave a connection out of the count per terminal: by the part's kind or the connection's color
 function isExempt(rules: Board['rules'], part: Part, c: Connection): boolean {
-  const { kinds, colors } = rules?.exempt || {};
-  return !!(kinds as (string | undefined)[] | undefined)?.includes(part.kind) || !!colors?.includes(c.color);
+  const exempt = rules?.exempt || {},
+    kinds: (string | undefined)[] = exempt.kinds || [];
+  return kinds.includes(part.kind) || (exempt.colors || []).includes(c.color);
 }
 // the terminals with more connections than the board's rule allows, by the numbers of their connections
 function crowdedTerminals(key: string, ends: Record<string, string[]>, limit?: number): string[] {
@@ -851,12 +852,12 @@ const missing = (reference: string, base: URL): boolean => {
   }
 };
 
-function missingModels(assembly: Assembly, folder: URL): string[] {
+function missingAssemblyFiles(assembly: Assembly, dataFile: URL): string[] {
   const found: string[] = [];
   for (const [key, path] of Object.entries(assembly.models ?? {}))
-    if (missing(path, folder)) found.push(`assembly: model ${key} file ${path} not found`);
+    if (missing(path, dataFile)) found.push(`assembly: model ${key} file ${path} not found`);
   for (const [i, d] of (assembly.downloads ?? []).entries())
-    if (missing(d.file, folder)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
+    if (missing(d.file, dataFile)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
   return found;
 }
 function missingImages(items: BomItem[], folder: URL): string[] {
@@ -868,7 +869,7 @@ function missingImages(items: BomItem[], folder: URL): string[] {
 /** The files a guide names that are not on disk, one line each: the assembly's models and downloads, relative to the data file
  *  `file`, and with `assets` (the folder the page's assets URL points at) the BOM images. An empty list when all are there. */
 export function assetProblems(data: Guide, file: string, assets?: string): string[] {
-  const found = data.assembly ? missingModels(data.assembly, pathToFileURL(file)) : [];
+  const found = data.assembly ? missingAssemblyFiles(data.assembly, pathToFileURL(file)) : [];
   if (assets !== undefined)
     found.push(...missingImages(data.bom?.items ?? [], pathToFileURL(`${assets.replace(/\/*$/, '')}/`)));
   return found;
