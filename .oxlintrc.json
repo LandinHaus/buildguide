@@ -23,6 +23,12 @@
     "react/button-has-type": "error",
     "react/jsx-no-target-blank": "error",
     "promise/always-return": ["error", { "ignoreLastCallback": true }],
+    // the simplicity limits of LandinHaus/handbook decision 0012: split by meaning, never a disabled rule or a higher limit
+    "complexity": ["error", 10],
+    "max-depth": ["error", 3],
+    "max-lines-per-function": ["error", { "max": 50, "skipBlankLines": true, "skipComments": true }],
+    "max-params": ["error", 4],
+    "no-nested-ternary": "error",
     // off: the code asserts the types of DOM nodes and parsed JSON it has checked itself
     "typescript/no-unsafe-type-assertion": "off",
     // off: helpers stay next to their one use
@@ -45,26 +51,6 @@
     "react/react-in-jsx-scope": "off"
   },
   "overrides": [
-    // the simplicity limits of LandinHaus/handbook decision 0012. the rest of the browser library does not pass them yet;
-    // the last of it moves the limits to the rules above
-    {
-      "files": [
-        "packages/core/prototype/**",
-        "packages/core/src/buildguide-board.ts",
-        "packages/core/src/buildguide-check.mts",
-        "packages/core/tests/**",
-        "packages/docusaurus/**",
-        "scripts/**",
-        "site/**"
-      ],
-      "rules": {
-        "complexity": ["error", 10],
-        "max-depth": ["error", 3],
-        "max-lines-per-function": ["error", { "max": 50, "skipBlankLines": true, "skipComments": true }],
-        "max-params": ["error", 4],
-        "no-nested-ternary": "error"
-      }
-    },
     // off in plain JavaScript: the values from fixtures and the page have no types to check
     {
       "files": ["**/*.mjs", "packages/core/prototype/**"],
