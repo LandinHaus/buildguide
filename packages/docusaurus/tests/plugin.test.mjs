@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import buildguide from '../lib/index.js';
@@ -17,6 +17,22 @@ const patternsOf = async (plugin) => {
   await plugin.loadContent();
   return copied(plugin);
 };
+
+test('every package the published declarations import is installed with the plugin', () => {
+  const root = new URL('../', import.meta.url),
+    { dependencies, peerDependencies } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const imported = readdirSync(new URL('lib/', root), { recursive: true })
+    .filter((f) => f.endsWith('.d.ts'))
+    .flatMap((f) => [
+      ...readFileSync(new URL(`lib/${f}`, root), 'utf8').matchAll(/(?:from |import\()'((?:@[^/']+\/)?[^./'][^/']*)/g),
+    ])
+    .map(([, name]) => name);
+  assert.ok(imported.includes('@docusaurus/types'));
+  assert.deepEqual(
+    imported.filter((name) => !(name in { ...dependencies, ...peerDependencies })),
+    [],
+  );
+});
 
 test('loads and checks the data', async () => {
   const guide = await site(example).loadContent();
