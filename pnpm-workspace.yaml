@@ -38,7 +38,7 @@ overrides:
   css-what: 8.1.0
   # domutils below 4.1 has high advisories; its users still ask for 2 and 3. Goes once Docusaurus needs a fixed one
   domutils: 4.1.2
-  postcss-selector-parser: 7.1.7
+  postcss-selector-parser: 7.1.8
   serialize-javascript: 7.1.4
   "sockjs>uuid": 11.1.1
   tinypool: 2.2.0
