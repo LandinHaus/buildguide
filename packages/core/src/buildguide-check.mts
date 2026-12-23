@@ -255,13 +255,10 @@ const matrix = arr(t('number'), {
   maxItems: 16,
   description:
     '4x4 transform, column-major, millimeters: a rotation and a translation, no scale, shear or mirror (the check tests the axes), bottom row 0 0 0 1, each within 0.001',
-  prefixItems: Array.from({ length: 16 }, (_, i) =>
-    i === 15
-      ? t('number', { minimum: 0.999, maximum: 1.001 })
-      : i % 4 === 3
-        ? t('number', { minimum: -0.001, maximum: 0.001 })
-        : t('number'),
-  ),
+  prefixItems: Array.from({ length: 16 }, (_, i) => {
+    if (i === 15) return t('number', { minimum: 0.999, maximum: 1.001 });
+    return i % 4 === 3 ? t('number', { minimum: -0.001, maximum: 0.001 }) : t('number');
+  }),
 });
 const STEP_NOTE = 'a string, or an object whose level word (note, caution or warning) is shown before the text';
 
@@ -536,58 +533,65 @@ export type Guide = Infer<typeof guide>;
 
 const show = (value: unknown): string => JSON.stringify(value);
 const at = (path: string, key: string | number): string => (path ? `${path}.${key}` : String(key));
+// what a value that is not of the node's type or not one of its values needs; '' for one that is
+function mismatch(node: Schema, value: unknown): string {
+  const types = node.type === undefined ? [] : [node.type].flat();
+  if (types.length && !types.some((type) => IS[type](value))) return `needs ${types.join(' or ')}`;
+  if (node.enum && !node.enum.includes(value)) return `${show(value)} is not ${node.enum.map(show).join(' or ')}`;
+  return '';
+}
+function stringProblems(node: Schema, value: string): string[] {
+  const found: string[] = [];
+  if (node.minLength && !value) found.push('empty');
+  if (node.pattern && !new RegExp(node.pattern, 'u').test(value))
+    found.push(`is not ${PATTERN_TEXTS.get(node.pattern)}`);
+  return found;
+}
+function numberProblems({ minimum, maximum, exclusiveMinimum }: Schema, value: number): string[] {
+  const found: string[] = [];
+  if (minimum !== undefined && value < minimum) found.push(`${value}, needs at least ${minimum}`);
+  if (maximum !== undefined && value > maximum) found.push(`${value}, needs at most ${maximum}`);
+  if (exclusiveMinimum !== undefined && value <= exclusiveMinimum)
+    found.push(`${value}, needs more than ${exclusiveMinimum}`);
+  return found;
+}
+function walkItems(node: Schema, items: unknown[], path: string, found: string[]): void {
+  const count = `${path || 'guide'}: ${items.length} items, needs at`;
+  if (node.minItems !== undefined && items.length < node.minItems) found.push(`${count} least ${node.minItems}`);
+  if (node.maxItems !== undefined && items.length > node.maxItems) found.push(`${count} most ${node.maxItems}`);
+  for (const [i, item] of items.entries()) {
+    const itemNode = node.prefixItems?.[i] ?? node.items;
+    if (itemNode) walk(itemNode, item, at(path, i), found);
+  }
+}
+// the node a key's value is read against; false for a key the object does not take
+function nodeOfKey(node: Schema, key: string): Schema | false | undefined {
+  if (node.propertyNames && !node.propertyNames.enum.includes(key)) return false;
+  return node.properties && Object.hasOwn(node.properties, key) ? node.properties[key] : node.additionalProperties;
+}
+function walkKeys(node: Schema, object: Record<string, unknown>, path: string, found: string[]): void {
+  for (const key of node.required ?? []) if (!Object.hasOwn(object, key)) found.push(`${at(path, key)}: missing`);
+  for (const [key, item] of Object.entries(object)) {
+    const property = nodeOfKey(node, key);
+    if (property === false) found.push(`${at(path, key)}: unknown key`);
+    else if (property) walk(property, item, at(path, key), found);
+  }
+}
 // adds the problems of value against node to found, in the order of the keywords; each keyword applies to values of its own type
 function walk(node: Schema, value: unknown, path: string, found: string[]): void {
-  const where = path || 'guide';
   if (node.$ref) walk(defs[node.$ref.slice('#/$defs/'.length)] as Schema, value, path, found);
-  const types = node.type === undefined ? [] : [node.type].flat();
-  if (types.length && !types.some((type) => IS[type](value))) {
-    found.push(`${where}: needs ${types.join(' or ')}`);
-    return;
-  }
-  if (node.enum && !node.enum.includes(value)) {
-    found.push(`${where}: ${show(value)} is not ${node.enum.map(show).join(' or ')}`);
+  const add = (problem: string) => found.push(`${path || 'guide'}: ${problem}`);
+  const wrong = mismatch(node, value);
+  if (wrong) {
+    add(wrong);
     return;
   }
   if (node.oneOf && node.oneOf.filter((choice) => !problemsOf(choice, value, path).length).length !== 1)
-    found.push(`${where}: matches not exactly one of its forms`);
-  if (typeof value === 'string') {
-    if (node.minLength && !value) found.push(`${where}: empty`);
-    if (node.pattern && !new RegExp(node.pattern, 'u').test(value))
-      found.push(`${where}: is not ${PATTERN_TEXTS.get(node.pattern)}`);
-  }
-  if (typeof value === 'number') {
-    if (node.minimum !== undefined && value < node.minimum)
-      found.push(`${where}: ${value}, needs at least ${node.minimum}`);
-    if (node.maximum !== undefined && value > node.maximum)
-      found.push(`${where}: ${value}, needs at most ${node.maximum}`);
-    if (node.exclusiveMinimum !== undefined && value <= node.exclusiveMinimum)
-      found.push(`${where}: ${value}, needs more than ${node.exclusiveMinimum}`);
-  }
-  if (Array.isArray(value)) {
-    if (node.minItems !== undefined && value.length < node.minItems)
-      found.push(`${where}: ${value.length} items, needs at least ${node.minItems}`);
-    if (node.maxItems !== undefined && value.length > node.maxItems)
-      found.push(`${where}: ${value.length} items, needs at most ${node.maxItems}`);
-    for (const [i, item] of value.entries()) {
-      const itemNode = node.prefixItems?.[i] ?? node.items;
-      if (itemNode) walk(itemNode, item, at(path, i), found);
-    }
-  }
-  if (IS.object(value)) {
-    const object = value as Record<string, unknown>;
-    for (const key of node.required ?? []) if (!Object.hasOwn(object, key)) found.push(`${at(path, key)}: missing`);
-    for (const [key, item] of Object.entries(object)) {
-      const property =
-        node.propertyNames && !node.propertyNames.enum.includes(key)
-          ? false
-          : node.properties && Object.hasOwn(node.properties, key)
-            ? node.properties[key]
-            : node.additionalProperties;
-      if (property === false) found.push(`${at(path, key)}: unknown key`);
-      else if (property) walk(property, item, at(path, key), found);
-    }
-  }
+    add('matches not exactly one of its forms');
+  if (typeof value === 'string') stringProblems(node, value).forEach(add);
+  if (typeof value === 'number') numberProblems(node, value).forEach(add);
+  if (Array.isArray(value)) walkItems(node, value, path, found);
+  if (IS.object(value)) walkKeys(node, value as Record<string, unknown>, path, found);
 }
 function problemsOf(node: Schema, value: unknown, path: string): string[] {
   const found: string[] = [];
@@ -606,71 +610,85 @@ export function versionProblem(data: unknown): string {
 }
 
 const repeated = <T,>(values: T[]): T[] => [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];
+// one line per id that `where` holds more than once
+const twice = (where: string, ids: string[]): string[] => repeated(ids).map((id) => `${where} ${id} used twice`);
 const has = (object: object, name: string): boolean => Object.hasOwn(object, name);
 // a note object with a level the schema does not know (check() also runs on data no schema has seen)
 const badLevel = (note: Note | undefined): note is Exclude<Note, string> =>
   !!note && typeof note === 'object' && !(LEVELS as readonly unknown[]).includes(note.level);
+const noteProblems = (where: string, note: Note | undefined): string[] =>
+  badLevel(note) ? [`${where} note level ${note.level} unknown`] : [];
 
-function checkBoard(key: string, board: Board): string[] {
+// the part of a connection's end, or the problem of the end
+function partAt(parts: Board['parts'], end: string): Part | string {
+  const at = String(end).indexOf(':');
+  if (at < 1) return `end ${end} is not PART:terminal`;
+  const id = end.slice(0, at),
+    pin = end.slice(at + 1),
+    part = has(parts, id) ? parts[id] : undefined;
+  if (!part) return `no part ${id}`;
+  const pins = Object.values(part.ports || {}).flat();
+  return pins.includes(pin) ? part : `${id} has no terminal ${pin}`;
+}
+function colorProblem(colors: Board['colors'], c: Connection): string {
+  const color = has(colors, c.color) ? colors[c.color] : undefined;
+  if (!color) return `unknown color ${c.color}`;
+  return color.diode && String(c.a).split(':')[0] !== String(c.b).split(':')[0] ? 'diode ends on two parts' : '';
+}
+// the board's rules leave a connection out of the count per terminal: by the part's kind or the connection's color
+function isExempt(rules: Board['rules'], part: Part, c: Connection): boolean {
+  const exempt = rules?.exempt || {},
+    kinds: (string | undefined)[] = exempt.kinds || [];
+  return kinds.includes(part.kind) || (exempt.colors || []).includes(c.color);
+}
+// the terminals with more connections than the board's rule allows, by the numbers of their connections
+function crowdedTerminals(key: string, ends: Record<string, string[]>, limit?: number): string[] {
+  if (!limit) return [];
+  return Object.entries(ends)
+    .filter(([, nos]) => nos.length > limit)
+    .map(([end, nos]) => `${key}: ${nos.length} connections on ${end} (${nos.join(', ')}), at most ${limit}`);
+}
+// the ends and the color of each connection, then the terminals with more connections than the board's rule allows
+function checkConnections(key: string, board: Board, connections: Connection[]): string[] {
   const found: string[] = [];
-  if (!board.title) found.push(`${key}: title missing`);
   const parts = board.parts || {},
     colors = board.colors || {};
-  const steps = board.steps || [];
-  const connections = steps.flatMap((s) => s.connections || []);
-  for (const id of repeated(steps.map((s) => s.id))) found.push(`${key}: step ${id} used twice`);
-  for (const s of steps) if (badLevel(s.note)) found.push(`${key}: step ${s.id} note level ${s.note.level} unknown`);
-  for (const no of repeated(connections.map((c) => c.no))) found.push(`${key}: connection ${no} used twice`);
-  for (const [id, part] of Object.entries(parts)) {
-    for (const pin of repeated(Object.values(part.ports || {}).flat()))
-      found.push(`${key}: part ${id} repeats terminal ${pin}`);
-  }
-  // the board draws connection n as cell 'c' + n, next to the parts' own ids
-  for (const c of connections)
-    if (has(parts, `c${c.no}`)) found.push(`${key}: part c${c.no} clashes with connection ${c.no}`);
   const ends: Record<string, string[]> = {};
-  const exempt = board.rules?.exempt || {},
-    exemptKinds: (string | undefined)[] = exempt.kinds || [];
   for (const c of connections) {
     for (const end of [c.a, c.b]) {
-      const at = String(end).indexOf(':');
-      if (at < 1) {
-        found.push(`${key} ${c.no}: end ${end} is not PART:terminal`);
-        continue;
-      }
-      const id = end.slice(0, at),
-        pin = end.slice(at + 1),
-        part = has(parts, id) ? parts[id] : undefined;
-      if (!part) {
-        found.push(`${key} ${c.no}: no part ${id}`);
-        continue;
-      }
-      if (
-        !Object.values(part.ports || {})
-          .flat()
-          .includes(pin)
-      ) {
-        found.push(`${key} ${c.no}: ${id} has no terminal ${pin}`);
-        continue;
-      }
-      if (!exemptKinds.includes(part.kind) && !(exempt.colors || []).includes(c.color)) {
-        const nos = ends[end] ?? [];
-        nos.push(c.no);
-        ends[end] = nos;
-      }
+      const part = partAt(parts, end);
+      if (typeof part === 'string') found.push(`${key} ${c.no}: ${part}`);
+      else if (!isExempt(board.rules, part, c)) (ends[end] ??= []).push(c.no);
     }
-    const color = has(colors, c.color) ? colors[c.color] : undefined;
-    if (!color) found.push(`${key} ${c.no}: unknown color ${c.color}`);
-    else if (color.diode && String(c.a).split(':')[0] !== String(c.b).split(':')[0])
-      found.push(`${key} ${c.no}: diode ends on two parts`);
+    const color = colorProblem(colors, c);
+    if (color) found.push(`${key} ${c.no}: ${color}`);
   }
-  const limit = board.rules?.perTerminal;
-  if (limit)
-    for (const [end, nos] of Object.entries(ends)) {
-      if (nos.length > limit)
-        found.push(`${key}: ${nos.length} connections on ${end} (${nos.join(', ')}), at most ${limit}`);
-    }
-  return found;
+  return [...found, ...crowdedTerminals(key, ends, board.rules?.perTerminal)];
+}
+function checkBoard(key: string, board: Board): string[] {
+  const parts = board.parts || {},
+    steps = board.steps || [],
+    connections = steps.flatMap((s) => s.connections || []);
+  return [
+    ...(board.title ? [] : [`${key}: title missing`]),
+    ...twice(
+      `${key}: step`,
+      steps.map((s) => s.id),
+    ),
+    ...steps.flatMap((s) => noteProblems(`${key}: step ${s.id}`, s.note)),
+    ...twice(
+      `${key}: connection`,
+      connections.map((c) => c.no),
+    ),
+    ...Object.entries(parts).flatMap(([id, part]) =>
+      repeated(Object.values(part.ports || {}).flat()).map((pin) => `${key}: part ${id} repeats terminal ${pin}`),
+    ),
+    // the board draws connection n as cell 'c' + n, next to the parts' own ids
+    ...connections
+      .filter((c) => has(parts, `c${c.no}`))
+      .map((c) => `${key}: part c${c.no} clashes with connection ${c.no}`),
+    ...checkConnections(key, board, connections),
+  ];
 }
 const isMatrix = (m: unknown): boolean => Array.isArray(m) && m.length === 16 && m.every(Number.isFinite);
 // a placement moves and turns a model, nothing else: orthonormal axes without a mirror and the bottom row 0 0 0 1 (column-major);
@@ -694,12 +712,10 @@ function isRigid(m: number[]): boolean {
   );
 }
 // the problem of a placement matrix, or '' when it is one
-const badMatrix = (m: unknown): string =>
-  !isMatrix(m)
-    ? 'needs 16 numbers'
-    : isRigid(m as number[])
-      ? ''
-      : 'is not a rotation and a translation (no scale, shear or mirror)';
+const badMatrix = (m: unknown): string => {
+  if (!isMatrix(m)) return 'needs 16 numbers';
+  return isRigid(m as number[]) ? '' : 'is not a rotation and a translation (no scale, shear or mirror)';
+};
 // a model or download path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
 // no leading space and no control character, since URL strips leading spaces and C0 characters and removes tab, CR and LF anywhere (' ../x.stl' resolves to ../x.stl)
 const badPath = (path: unknown, extension = 'stl'): boolean =>
@@ -710,42 +726,97 @@ const badPath = (path: unknown, extension = 'stl'): boolean =>
   !new RegExp(String.raw`^[^/\\?#:][^\\?#:]*\.${extension}$`, 'i').test(path) ||
   path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
 
-function checkAssembly(a: Assembly): string[] {
+function assemblyPartProblems(p: AssemblyPart, models: Assembly['models'], stepIds: string[]): string[] {
   const found: string[] = [];
+  if (!has(models, p.model)) found.push(`no model ${p.model}`);
+  if (!stepIds.includes(p.step)) found.push(`no step ${p.step}`);
+  const matrix = p.matrix === undefined ? '' : badMatrix(p.matrix);
+  if (matrix) found.push(`matrix ${matrix}`);
+  const explode: unknown = p.explode;
+  if (explode !== undefined && !(Array.isArray(explode) && explode.length === 3 && explode.every(Number.isFinite)))
+    found.push('explode needs 3 numbers');
+  return found.map((problem) => `assembly.${p.id}: ${problem}`);
+}
+function fastenerProblems(f: Fastener, models: Assembly['models'], partIds: string[]): string[] {
+  const found: string[] = [];
+  if (!has(models, f.model)) found.push(`has no model ${f.model}`);
+  if (!partIds.includes(f.host)) found.push(`has no host part ${f.host}`);
+  for (const [i, m] of (f.instances || []).entries()) {
+    const matrix = badMatrix(m);
+    if (matrix) found.push(`instance ${i + 1} ${matrix}`);
+  }
+  return found;
+}
+function checkAssembly(a: Assembly): string[] {
   const steps = a.steps || [],
     parts = a.parts || [],
     models = a.models || {};
   const stepIds = steps.map((s) => s.id),
     partIds = parts.map((p) => p.id);
-  for (const id of repeated(stepIds)) found.push(`assembly: step ${id} used twice`);
-  for (const id of repeated(partIds)) found.push(`assembly: part ${id} used twice`);
+  return [
+    ...twice('assembly: step', stepIds),
+    ...twice('assembly: part', partIds),
+    ...steps.flatMap((s) => [
+      ...(s.title ? [] : [`assembly.${s.id}: title missing`]),
+      ...noteProblems(`assembly.${s.id}:`, s.note),
+    ]),
+    ...Object.entries(models)
+      .filter(([, path]) => badPath(path))
+      .map(([key]) => `assembly: model ${key} is not a relative .stl path`),
+    ...(a.downloads || []).flatMap((d, i) =>
+      badPath(d.file, '[0-9a-z]+') ? [`assembly: download ${i + 1} is not a relative file path`] : [],
+    ),
+    ...parts.flatMap((p) => assemblyPartProblems(p, models, stepIds)),
+    ...(a.fasteners || []).flatMap((f, i) =>
+      fastenerProblems(f, models, partIds).map((problem) => `assembly: fastener ${i + 1} ${problem}`),
+    ),
+  ];
+}
+
+function checkBom(items: BomItem[]): string[] {
+  const found = twice(
+    'bom: id',
+    items.map((i) => i.id),
+  );
+  for (const i of items) {
+    if (!i.part) found.push(`bom.${i.id}: part missing`);
+    if (i.qty === undefined || i.qty === '') found.push(`bom.${i.id}: qty missing`);
+  }
+  return found;
+}
+function checkTextSteps(steps: TextStep[], bomIds: string[]): string[] {
+  const found = twice(
+    'steps: id',
+    steps.map((s) => s.id),
+  );
   for (const s of steps) {
-    if (!s.title) found.push(`assembly.${s.id}: title missing`);
-    if (badLevel(s.note)) found.push(`assembly.${s.id}: note level ${s.note.level} unknown`);
+    if (!s.title) found.push(`steps.${s.id}: title missing`);
+    found.push(...noteProblems(`steps.${s.id}:`, s.note));
+    for (const id of s.parts || []) if (!bomIds.includes(id)) found.push(`steps.${s.id}: no bom item ${id}`);
   }
-  for (const [key, path] of Object.entries(models))
-    if (badPath(path)) found.push(`assembly: model ${key} is not a relative .stl path`);
-  for (const [i, d] of (a.downloads || []).entries())
-    if (badPath(d.file, '[0-9a-z]+')) found.push(`assembly: download ${i + 1} is not a relative file path`);
-  for (const p of parts) {
-    if (!has(models, p.model)) found.push(`assembly.${p.id}: no model ${p.model}`);
-    if (!stepIds.includes(p.step)) found.push(`assembly.${p.id}: no step ${p.step}`);
-    const matrix = p.matrix === undefined ? '' : badMatrix(p.matrix);
-    if (matrix) found.push(`assembly.${p.id}: matrix ${matrix}`);
-    if (
-      p.explode !== undefined &&
-      !(Array.isArray(p.explode) && p.explode.length === 3 && p.explode.every(Number.isFinite))
-    )
-      found.push(`assembly.${p.id}: explode needs 3 numbers`);
-  }
-  for (const [i, f] of (a.fasteners || []).entries()) {
-    if (!has(models, f.model)) found.push(`assembly: fastener ${i + 1} has no model ${f.model}`);
-    if (!partIds.includes(f.host)) found.push(`assembly: fastener ${i + 1} has no host part ${f.host}`);
-    for (const [j, m] of (f.instances || []).entries()) {
-      const matrix = badMatrix(m);
-      if (matrix) found.push(`assembly: fastener ${i + 1} instance ${j + 1} ${matrix}`);
-    }
-  }
+  return found;
+}
+// tick keys start with the prefix: boards, the BOM, the text steps and the assembly must not share one
+const TAKEN = { bom: 'the BOM', step: 'the steps', asm: 'the assembly' };
+function checkPrefixes(boards: [key: string, board: Board][]): string[] {
+  const prefixes = boards.map(([key, board]) => [key, board.prefix || key] as const);
+  return [
+    ...twice(
+      'boards: prefix',
+      prefixes.map(([, prefix]) => prefix),
+    ),
+    ...Object.entries(TAKEN).flatMap(([taken, owner]) =>
+      prefixes.filter(([, prefix]) => prefix === taken).map(([key]) => `${key}: prefix ${taken} is taken by ${owner}`),
+    ),
+  ];
+}
+function checkBoardKeys(boards: [key: string, board: Board][], data: Guide): string[] {
+  const keys = boards.map(([key]) => key);
+  const found: string[] = [];
+  // the combined guide's tab 'steps' is the text steps, not a board
+  if (data.steps && keys.includes('steps')) found.push('boards: key steps is taken by the steps');
+  // the hash pair assembly=<step> is the assembly's, with or without an assembly in this data, so the key stays free for it
+  if (keys.includes('assembly')) found.push('boards: key assembly is reserved for the assembly');
   return found;
 }
 
@@ -754,36 +825,20 @@ export function check(data: Guide): string[] {
   // data of another version is refused whole: its keys may mean something else
   const version = versionProblem(data);
   if (version) return [version];
-  const found: string[] = [];
-  if (!data.storage) found.push('storage: missing');
-  const items = data.bom?.items || [];
-  for (const id of repeated(items.map((i) => i.id))) found.push(`bom: id ${id} used twice`);
-  for (const i of items) {
-    if (!i.part) found.push(`bom.${i.id}: part missing`);
-    if (i.qty === undefined || i.qty === '') found.push(`bom.${i.id}: qty missing`);
-  }
-  const steps = data.steps?.items || [],
-    bomIds = items.map((i) => i.id);
-  for (const id of repeated(steps.map((s) => s.id))) found.push(`steps: id ${id} used twice`);
-  for (const s of steps) {
-    if (!s.title) found.push(`steps.${s.id}: title missing`);
-    if (badLevel(s.note)) found.push(`steps.${s.id}: note level ${s.note.level} unknown`);
-    for (const id of s.parts || []) if (!bomIds.includes(id)) found.push(`steps.${s.id}: no bom item ${id}`);
-  }
-  const boards = Object.entries(data.boards || {});
-  for (const [key, board] of boards) found.push(...checkBoard(key, board));
-  // tick keys start with the prefix: boards, the BOM ('bom'), the text steps ('step') and the assembly ('asm') must not share one
-  const prefixes = boards.map(([key, board]) => [key, board.prefix || key] as const);
-  for (const prefix of repeated(prefixes.map(([, p]) => p))) found.push(`boards: prefix ${prefix} used twice`);
-  for (const [key, prefix] of prefixes) if (prefix === 'bom') found.push(`${key}: prefix bom is taken by the BOM`);
-  for (const [key, prefix] of prefixes) if (prefix === 'step') found.push(`${key}: prefix step is taken by the steps`);
-  for (const [key, prefix] of prefixes) if (prefix === 'asm') found.push(`${key}: prefix asm is taken by the assembly`);
-  if (data.assembly) found.push(...checkAssembly(data.assembly));
-  // the combined guide's tab 'steps' is the text steps, not a board
-  if (data.steps && boards.some(([key]) => key === 'steps')) found.push('boards: key steps is taken by the steps');
-  // the hash pair assembly=<step> is the assembly's, with or without an assembly in this data, so the key stays free for it
-  if (boards.some(([key]) => key === 'assembly')) found.push('boards: key assembly is reserved for the assembly');
-  return found;
+  const items = data.bom?.items || [],
+    boards = Object.entries(data.boards || {});
+  return [
+    ...(data.storage ? [] : ['storage: missing']),
+    ...checkBom(items),
+    ...checkTextSteps(
+      data.steps?.items || [],
+      items.map((i) => i.id),
+    ),
+    ...boards.flatMap(([key, board]) => checkBoard(key, board)),
+    ...checkPrefixes(boards),
+    ...(data.assembly ? checkAssembly(data.assembly) : []),
+    ...checkBoardKeys(boards, data),
+  ];
 }
 
 // true when a relative reference names no file below base: missing, a folder, or no path at all (such as an encoded slash or a
@@ -797,20 +852,26 @@ const missing = (reference: string, base: URL): boolean => {
   }
 };
 
+function missingAssemblyFiles(assembly: Assembly, dataFile: URL): string[] {
+  const found: string[] = [];
+  for (const [key, path] of Object.entries(assembly.models ?? {}))
+    if (missing(path, dataFile)) found.push(`assembly: model ${key} file ${path} not found`);
+  for (const [i, d] of (assembly.downloads ?? []).entries())
+    if (missing(d.file, dataFile)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
+  return found;
+}
+function missingImages(items: BomItem[], folder: URL): string[] {
+  const found: string[] = [];
+  for (const item of items)
+    if (item.image && missing(item.image, folder)) found.push(`bom.${item.id}: image ${item.image} not found`);
+  return found;
+}
 /** The files a guide names that are not on disk, one line each: the assembly's models and downloads, relative to the data file
  *  `file`, and with `assets` (the folder the page's assets URL points at) the BOM images. An empty list when all are there. */
 export function assetProblems(data: Guide, file: string, assets?: string): string[] {
-  const found: string[] = [];
-  const here = pathToFileURL(file);
-  for (const [key, path] of Object.entries(data.assembly?.models ?? {}))
-    if (missing(path, here)) found.push(`assembly: model ${key} file ${path} not found`);
-  for (const [i, d] of (data.assembly?.downloads ?? []).entries())
-    if (missing(d.file, here)) found.push(`assembly: download ${i + 1} file ${d.file} not found`);
-  if (assets !== undefined) {
-    const folder = pathToFileURL(`${assets.replace(/\/*$/, '')}/`);
-    for (const item of data.bom?.items ?? [])
-      if (item.image && missing(item.image, folder)) found.push(`bom.${item.id}: image ${item.image} not found`);
-  }
+  const found = data.assembly ? missingAssemblyFiles(data.assembly, pathToFileURL(file)) : [];
+  if (assets !== undefined)
+    found.push(...missingImages(data.bom?.items ?? [], pathToFileURL(`${assets.replace(/\/*$/, '')}/`)));
   return found;
 }
 
@@ -843,44 +904,40 @@ export function vendorFiles(): VendorFile[] {
   ];
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  const args = process.argv.slice(2),
-    json = args.includes('--json'),
-    at = args.indexOf('--assets'),
+// the version first, then the schema; check() and the files on disk read data that matches the schema. A root that is no object keeps the schema's line
+function problemsInFile(file: string, assets: string | undefined): string[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return [(error as Error).message];
+  }
+  const version = IS.object(data) ? versionProblem(data) : '';
+  if (version) return [version];
+  const schema = schemaProblems(data);
+  return schema.length ? schema : [...check(data as Guide), ...assetProblems(data as Guide, file, assets)];
+}
+// the command line's options, or undefined when it is not the documented use
+function readArguments(args: string[]) {
+  const at = args.indexOf('--assets'),
     assets = at < 0 ? undefined : args[at + 1];
   const files = args.filter((arg, i) => arg !== '--json' && (at < 0 || (i !== at && i !== at + 1)));
   // --assets needs its folder
-  if (
-    !files.length ||
-    files.some((file) => file.startsWith('--')) ||
-    (at >= 0 && (!assets || assets.startsWith('--')))
-  ) {
+  if (at >= 0 && (!assets || assets.startsWith('--'))) return undefined;
+  if (!files.length || files.some((file) => file.startsWith('--'))) return undefined;
+  return { json: args.includes('--json'), assets, files };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+  const options = readArguments(process.argv.slice(2));
+  if (!options) {
     process.stderr.write('Use: buildguide-check.mjs [--json] [--assets dir] guide.json [...]\n');
     process.exit(2);
   }
-  const results = files.map((file) => {
-    let data: unknown;
-    try {
-      data = JSON.parse(readFileSync(file, 'utf8'));
-    } catch (error) {
-      return { file, problems: [(error as Error).message] };
-    }
-    // the version first, then the schema; check() and the files on disk read data that matches the schema. A root that is no object keeps the schema's line
-    const version = IS.object(data) ? versionProblem(data) : '',
-      schema = version ? [] : schemaProblems(data);
-    return {
-      file,
-      problems: version
-        ? [version]
-        : schema.length
-          ? schema
-          : [...check(data as Guide), ...assetProblems(data as Guide, file, assets)],
-    };
-  });
-  if (json) process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
-  else
-    for (const { file, problems } of results)
-      for (const problem of problems) process.stderr.write(`${basename(file)}: ${problem}\n`);
+  const results = options.files.map((file) => ({ file, problems: problemsInFile(file, options.assets) }));
+  const lines = results.flatMap(({ file, problems }) => problems.map((problem) => `${basename(file)}: ${problem}\n`));
+  if (options.json) process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
+  else process.stderr.write(lines.join(''));
   // exitCode, not exit(): a pipe on macOS takes stdout asynchronously
-  process.exitCode = results.some((r) => r.problems.length) ? 1 : 0;
+  process.exitCode = lines.length ? 1 : 0;
 }
