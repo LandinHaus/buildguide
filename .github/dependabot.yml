@@ -39,6 +39,10 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # stylelint 18 needs argparse 3, whose license PSF-2.0 the license gate refuses
+      - dependency-name: stylelint
+        versions: ["^18.0.0"]
   - package-ecosystem: docker
     commit-message: { prefix: chore, include: scope }
     directory: /.devcontainer
