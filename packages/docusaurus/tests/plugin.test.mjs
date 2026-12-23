@@ -24,7 +24,9 @@ test('every package the published declarations import is installed with the plug
   const imported = readdirSync(new URL('lib/', root), { recursive: true })
     .filter((f) => f.endsWith('.d.ts'))
     .flatMap((f) => [
-      ...readFileSync(new URL(`lib/${f}`, root), 'utf8').matchAll(/(?:from |import\()'((?:@[^/']+\/)?[^./'][^/']*)/g),
+      ...readFileSync(new URL(`lib/${f}`, root), 'utf8').matchAll(
+        /(?:from |import\()['"]((?:@[^/'"]+\/)?[^./'"][^/'"]*)/g,
+      ),
     ])
     .map(([, name]) => name);
   assert.ok(imported.includes('@docusaurus/types'));
