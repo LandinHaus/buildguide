@@ -166,6 +166,8 @@
       preventDefaultViewAction: false,
       preventDefaultBlankAction: false, // by default the paper cancels the touch that starts on it, so the board would trap the page scroll
     });
+    // a guide's colors are plain text, so a board draws no patterns or gradients
+    paper.definePattern = paper.defineGradient = () => '';
     return { graph, holder, paper, Area, Caption, PartShape };
   }
   type Sheet = ReturnType<typeof sheet>;

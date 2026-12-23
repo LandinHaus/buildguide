@@ -408,6 +408,24 @@ test('a step note is text, not markup', async ({ page }) => {
   expect(await page.evaluate(() => window.hit)).toBeUndefined();
 });
 
+test('a board draws plain colors only: a color that is not text adds no pattern or gradient', async ({ page }) => {
+  const d = structuredClone(D),
+    b = d.boards.wiring,
+    pattern = { type: 'pattern', markup: [{ tagName: 'rect', attributes: { width: 4, height: 4 } }] },
+    gradient = { type: 'linearGradient', stops: [{ offset: '0%', color: '#ffffff' }] };
+  b.areas.box.color = pattern;
+  b.kinds.sensor.pins.BN = gradient;
+  Object.assign(b.kinds.box, { fill: pattern, stroke: gradient, band: pattern });
+  b.kinds.button.stroke = pattern;
+  b.parts.S0.color = gradient; // a round part takes its own color
+  for (const color of Object.values(b.colors)) Object.assign(color, { line: gradient, outline: pattern });
+  await inlinePage(page, 'colors/', d, '<div data-buildguide="board" data-board="wiring"></div>');
+  await page.goto(BASE + 'colors/');
+  await ready(page);
+  await expect(page.locator('.ag-board-canvas [data-connection]')).toHaveCount(b.steps[0].connections.length);
+  await expect(page.locator('.ag-board-canvas').locator('pattern, linearGradient')).toHaveCount(0);
+});
+
 // acceptance (#71): the level word is text in the note, each level has its own border (so print and forced colors still tell them apart),
 // the text stays text, and the note fits a 390 px screen in the light and the dark scheme
 test('a leveled note shows its level word as text, with a border of its own, also printed and in forced colors', async ({
