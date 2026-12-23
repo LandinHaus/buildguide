@@ -82,48 +82,49 @@ test('pages fit 360, 390 and 820 px with 44 px targets', async ({ page }) => {
     }
 });
 
+// Tab from the menu button until the page itself: the stops in the menu
+const menuStops = async (page, toggle) => {
+  await toggle.focus();
+  const out = [];
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press('Tab');
+    const f = await page.evaluate(() => {
+      const e = document.activeElement;
+      const o = getComputedStyle(e);
+      return {
+        text: (e.getAttribute('aria-label') || e.textContent).trim(),
+        page: !!e.closest('main, footer'),
+        menu: !!e.closest('.navbar-sidebar'),
+        ring: o.outlineStyle !== 'none' && parseFloat(o.outlineWidth) >= 2,
+      };
+    });
+    if (f.page) return out;
+    if (f.menu) {
+      expect(f.ring, f.text).toBe(true);
+      out.push(f.text);
+    }
+  }
+  throw new Error('Tab never reached the page');
+};
+
 // Docusaurus' own menu: closed it takes no focus, the toggle opens it by Enter, every stop in it shows a 2 px ring, a
 // link closes it again; the panel not shown is inert
 test('the navigation menu works by keyboard at 360, 390 and 820 px, and is a sidebar at 1440 px', async ({ page }) => {
   const toggle = page.getByRole('button', { name: 'Toggle navigation bar' });
   const menu = page.locator('.navbar-sidebar');
-  // Tab from the menu button until the page itself: the stops in the menu
-  const stops = async () => {
-    await toggle.focus();
-    const out = [];
-    for (let i = 0; i < 80; i++) {
-      await page.keyboard.press('Tab');
-      const f = await page.evaluate(() => {
-        const e = document.activeElement;
-        const o = getComputedStyle(e);
-        return {
-          text: (e.getAttribute('aria-label') || e.textContent).trim(),
-          page: !!e.closest('main, footer'),
-          menu: !!e.closest('.navbar-sidebar'),
-          ring: o.outlineStyle !== 'none' && parseFloat(o.outlineWidth) >= 2,
-        };
-      });
-      if (f.page) return out;
-      if (f.menu) {
-        expect(f.ring, f.text).toBe(true);
-        out.push(f.text);
-      }
-    }
-    throw new Error('Tab never reached the page');
-  };
   const docs = ['Home', 'Plain HTML', 'Data format', 'Theming and dark mode', 'Two guides'];
   for (const width of [360, 390, 820]) {
     const where = `${width} px`;
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`${BASE}data-format/`);
-    expect(await stops(), `${where} closed`).toEqual([]);
+    expect(await menuStops(page, toggle), `${where} closed`).toEqual([]);
     await toggle.focus();
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     // shown once its opening transition has started
     await expect(menu).toBeVisible();
     // a docs page opens the menu on its sidebar: every page, and nothing of the main menu behind it
-    let s = await stops();
+    let s = await menuStops(page, toggle);
     expect(s, where).toEqual(expect.arrayContaining(['Close navigation bar', ...docs]));
     expect(s, where).not.toContain('Live example');
     const { violations } = await new AxeBuilder({ page })
@@ -137,7 +138,7 @@ test('the navigation menu works by keyboard at 360, 390 and 820 px, and is a sid
     // back to the main menu, then a link: the menu closes on the new page
     await menu.getByRole('button', { name: /main menu/ }).focus();
     await page.keyboard.press('Enter');
-    s = await stops();
+    s = await menuStops(page, toggle);
     expect(s, `${where} main menu`).toEqual(expect.arrayContaining(['Live example', 'Docs']));
     expect(s, `${where} main menu`).not.toContain('Plain HTML');
     await menu.getByRole('link', { name: 'Live example', exact: true }).focus();
@@ -146,7 +147,7 @@ test('the navigation menu works by keyboard at 360, 390 and 820 px, and is a sid
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     // hidden once its closing transition has run
     await expect(menu).toBeHidden();
-    expect(await stops(), `${where} after navigation`).toEqual([]);
+    expect(await menuStops(page, toggle), `${where} after navigation`).toEqual([]);
     // and the close button by keyboard
     await toggle.focus();
     await page.keyboard.press('Enter');

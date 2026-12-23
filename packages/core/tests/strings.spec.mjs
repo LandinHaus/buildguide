@@ -8,7 +8,7 @@ import { BASE, CORE, D, servePicture, watchPages } from './page.mjs';
 watchPages(test);
 test.beforeEach(({ page }) => servePicture(page));
 
-const inlinePage = (page, path, data, components, lang = '') =>
+const inlinePage = (page, path, { data = D, components, lang = '' }) =>
   page.route(BASE + path, (r) =>
     r.fulfill({
       contentType: 'text/html',
@@ -30,11 +30,9 @@ const shown = (page) =>
     const found = [],
       walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.nodeType === Node.TEXT_NODE) {
-        if (!n.parentElement.closest('script, style')) found.push(n.nodeValue);
-      } else
-        for (const name of ['aria-label', 'placeholder', 'alt', 'title'])
-          if (n.hasAttribute(name)) found.push(n.getAttribute(name));
+      if (n.nodeType !== Node.TEXT_NODE)
+        found.push(...['aria-label', 'placeholder', 'alt', 'title'].flatMap((name) => n.getAttribute(name) ?? []));
+      else if (!n.parentElement.closest('script, style')) found.push(n.nodeValue);
     }
     return found;
   });
@@ -68,92 +66,101 @@ const germanGuide = () => {
   return data;
 };
 
-// Not opened here, so not covered by this test: the error texts (a file that did not load, an unknown component) and storage being unavailable
-test('a guide in a German element takes the shipped German texts and shows and speaks no English text in its components and in the states the test opens', async ({
-  page,
-}) => {
-  const guide = germanGuide(),
-    texts = [];
-  await inlinePage(
-    page,
-    'german/',
-    guide,
-    `<div lang="de">${['bom', 'steps', 'board" data-board="wiring', 'board" data-board="tubing', 'guide'].map((v) => `<div data-buildguide="${v}"></div>`).join('')}</div>`,
-  );
-  // the wiring board opens on its diode, whose ends have words of their own
-  const wiringSteps = D.boards.wiring.steps,
-    step = wiringSteps.find((s) => s.connections.some((c) => D.boards.wiring.colors[c.color].diode));
-  const diode = step.connections.find((c) => D.boards.wiring.colors[c.color].diode);
-  await page.goto(
-    `${BASE}german/#wiring=${encodeURIComponent(step.id)}${step.connections.length > 1 ? `/${encodeURIComponent(diode.no)}` : ''}`,
-  );
-  const of = (view) => page.locator(`[data-buildguide="${view}"]`),
-    bom = of('bom'),
-    steps = of('steps'),
-    wiring = page.locator('[data-buildguide=board][data-board=wiring]');
+// the example guide in German: every component, the wiring board on a diode, whose ends have words of their own
+const openGerman = async (page, data) => {
+  const views = ['bom', 'steps', 'board" data-board="wiring', 'board" data-board="tubing', 'guide'];
+  const components = views.map((v) => `<div data-buildguide="${v}"></div>`).join('');
+  await inlinePage(page, 'german/', { data, components: `<div lang="de">${components}</div>` });
+  const { steps, colors } = D.boards.wiring;
+  const isDiode = (c) => colors[c.color].diode;
+  const step = steps.find((s) => s.connections.some(isDiode));
+  const connection = step.connections.length > 1 ? `/${encodeURIComponent(step.connections.find(isDiode).no)}` : '';
+  await page.goto(`${BASE}german/#wiring=${encodeURIComponent(step.id)}${connection}`);
   // both boards, and the wiring board again in the tab the hash opens
   await expect(page.locator('.ag-board-canvas[data-ready=true]')).toHaveCount(3);
   await expect(page.getByRole('tab')).toHaveCount(5);
-  texts.push(...(await shown(page)));
-  // the states with texts of their own: full screen, the enlarged image, an empty search, every step ticked, a reset with its undo, a refused import
+};
+// The states with texts of their own; `read` takes the texts of the page in each.
+// Full screen, the enlarged image and an empty search
+const viewStates = async (page, { bom, wiring }, read) => {
   await wiring.locator('[data-action=fullscreen]').click();
   await expect(wiring.locator('[data-action=fullscreen]')).toHaveAttribute('aria-pressed', 'true');
   // the component says it is expanded before the browser's full screen request resolves: leave only once it has
   await page.waitForFunction(() => document.fullscreenElement);
-  texts.push(...(await shown(page)));
+  await read();
   await wiring.locator('[data-action=fullscreen]').click();
   await page.waitForFunction(() => !document.fullscreenElement);
   await bom.locator('[data-zoom]').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   // the dialog sits in the body, outside the element with the language
   await expect(page.getByRole('dialog')).toHaveAttribute('lang', 'de');
-  texts.push(...(await shown(page)));
+  await read();
   await page.keyboard.press('Escape');
   await expect(bom.locator('[data-role=filter] option')).toHaveText([DE.all, DE.missing, DE.done]);
   await bom.locator('[data-role=search]').fill('zzz');
   await bom.locator('[data-role=filter]').selectOption('Missing');
   await expect(bom.locator('.ag-empty')).toBeVisible();
-  texts.push(...(await shown(page)));
+  await read();
+};
+// every step ticked, a reset with its undo, a refused import; returns the question Reset asks
+const progressStates = async (page, { bom, steps }, read) => {
   await steps.evaluate((el) => {
-    for (
-      let box = el.querySelector('[data-check]:not(:checked)');
-      box;
-      box = el.querySelector('[data-check]:not(:checked)')
-    )
-      box.click();
+    const next = () => el.querySelector('[data-check]:not(:checked)');
+    for (let box = next(); box; box = next()) box.click();
   });
   await expect(steps.locator('.ag-message')).not.toBeEmpty();
-  texts.push(...(await shown(page)));
-  // Reset progress asks first, in German too
-  page.once('dialog', (d) => {
-    texts.push(d.message());
-    void d.accept();
+  await read();
+  const question = page.waitForEvent('dialog').then(async (d) => {
+    await d.accept();
+    return d.message();
   });
   await steps.locator('[data-action=reset-progress]').click();
   await expect(steps.locator('[data-action=undo-progress]')).toBeVisible();
-  texts.push(...(await shown(page)));
+  await read();
   await steps.locator('[data-action=undo-progress]').click();
   await expect(steps.locator('.ag-message')).toHaveText(DE.restored);
-  texts.push(...(await shown(page)));
+  await read();
   await bom
     .locator('[data-role=import-file]')
     .setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from('[1]') });
   await expect(bom.locator('.ag-message')).not.toBeEmpty();
-  texts.push(...(await shown(page)));
-  await bom.locator('[data-role=search]').fill('');
-  texts.push(await csv(page, bom), await csv(page, wiring));
-
-  // the values of the data that a component shows (ids, terminal names, color names), not its keys and not the values it never shows
-  const HIDDEN = new Set(['storage', 'export', 'image', 'prefix', 'kind', 'scope', 'level', 'key', 'diodeLoop']),
-    values = [];
+  await read();
+  return question;
+};
+// the words of the German table and of the values of the data that a component shows (ids, terminal names, color names),
+// not its keys and not the values it never shows
+const HIDDEN = new Set(['storage', 'export', 'image', 'prefix', 'kind', 'scope', 'level', 'key', 'diodeLoop']);
+const germanWords = (guide) => {
+  const values = [];
   JSON.stringify(guide, (key, value) => {
     if (typeof value === 'string' && !HIDDEN.has(key)) values.push(value);
     return value;
   });
-  const allowed = new Set([
-    ...Object.values(DE).flatMap((s) => words(s.replace(/\{\w+\}/g, ''))),
-    ...values.flatMap(words),
-  ]);
+  const table = Object.values(DE).map((s) => s.replace(/\{\w+\}/g, ''));
+  return new Set([...table, ...values].flatMap(words));
+};
+
+// Not opened here, so not covered by this test: the error texts (a file that did not load, an unknown component) and storage being unavailable
+test('a guide in a German element takes the shipped German texts and shows and speaks no English text in its components and in the states the test opens', async ({
+  page,
+}) => {
+  const guide = germanGuide(),
+    texts = [];
+  const read = async () => texts.push(...(await shown(page)));
+  await openGerman(page, guide);
+  const of = (view) => page.locator(`[data-buildguide="${view}"]`);
+  const components = {
+    bom: of('bom'),
+    steps: of('steps'),
+    wiring: page.locator('[data-buildguide=board][data-board=wiring]'),
+  };
+  await read();
+  await viewStates(page, components, read);
+  texts.push(await progressStates(page, components, read));
+  await components.bom.locator('[data-role=search]').fill('');
+  texts.push(await csv(page, components.bom), await csv(page, components.wiring));
+
+  const allowed = germanWords(guide);
   expect([...new Set(texts.flatMap(words))].filter((w) => !allowed.has(w))).toEqual([]);
   // and the German texts are there
   const all = texts.join('\n');
@@ -186,13 +193,11 @@ test('a guide in a German element takes the shipped German texts and shows and s
 test("the nearest lang attribute picks the language (de-CH is German, en and any other English), and the lang mount option wins over it and sets the element's lang", async ({
   page,
 }) => {
-  await inlinePage(
-    page,
-    'lang/',
-    D,
-    '<div data-buildguide="bom" id="page"></div><div lang="en"><div data-buildguide="bom" id="english"></div></div><div lang="fr"><div id="option"></div></div>',
-    'de-CH',
-  );
+  await inlinePage(page, 'lang/', {
+    components:
+      '<div data-buildguide="bom" id="page"></div><div lang="en"><div data-buildguide="bom" id="english"></div></div><div lang="fr"><div id="option"></div></div>',
+    lang: 'de-CH',
+  });
   await page.goto(BASE + 'lang/');
   const print = (id) => page.locator(`#${id} [data-action=print]`);
   await expect(print('page')).toHaveText(DE.print);
@@ -220,7 +225,7 @@ test("a key the language file lacks keeps its English text, and a language file 
       body: `window.BuildGuideModules = {...window.BuildGuideModules, de: {print: 'Drucken'}};`,
     }),
   );
-  await inlinePage(page, 'partial/', D, '<div data-buildguide="bom"></div>', 'de');
+  await inlinePage(page, 'partial/', { components: '<div data-buildguide="bom"></div>', lang: 'de' });
   await page.goto(BASE + 'partial/');
   const bom = page.locator('[data-buildguide=bom]');
   await expect(bom.locator('[data-action=print]')).toHaveText('Drucken');
@@ -228,13 +233,11 @@ test("a key the language file lacks keeps its English text, and a language file 
   await page.unroute('**/buildguide-de.js');
   await page.route('**/buildguide-de.js', (r) => r.abort());
   // the guide's own content is German, so screen readers must keep reading it in German
-  await inlinePage(
-    page,
-    'failed/',
-    { ...D, strings: { bom: 'Stückliste' } },
-    '<div data-buildguide="bom"></div>',
-    'de',
-  );
+  await inlinePage(page, 'failed/', {
+    data: { ...D, strings: { bom: 'Stückliste' } },
+    components: '<div data-buildguide="bom"></div>',
+    lang: 'de',
+  });
   await page.goto(BASE + 'failed/');
   await expect(bom.locator('[data-action=print]')).toHaveText('Print');
   await expect(bom).not.toHaveAttribute('lang');
@@ -250,6 +253,21 @@ test("a key the language file lacks keeps its English text, and a language file 
   await expect(bom.locator('[data-action=print]')).toHaveText('Drucken');
 });
 
+// each component in the element of its name, with the texts of the mount options
+const mountAll = (page, guide, texts) =>
+  page.evaluate(
+    ([data, strings]) => {
+      for (const [id, options] of [
+        ['bom', { view: 'bom' }],
+        ['wiring', { view: 'board', board: 'wiring' }],
+        ['tubing', { view: 'board', board: 'tubing' }],
+        ['guide', { view: 'guide' }],
+      ])
+        window.BuildGuide.mount(document.getElementById(id), data, { ...options, strings });
+    },
+    [guide, texts],
+  );
+
 test('strings of the mount options, the guide and a board replace the English texts in that order, as text, with their placeholders filled', async ({
   page,
 }) => {
@@ -262,32 +280,21 @@ test('strings of the mount options, the guide and a board replace the English te
     search: null,
   };
   data.boards.wiring.strings = { from: 'From (wiring)' };
-  await inlinePage(
-    page,
-    'order/',
-    D,
-    '<div id="bom"></div><div id="wiring"></div><div id="tubing"></div><div id="guide"></div>',
-  );
+  await inlinePage(page, 'order/', {
+    components: '<div id="bom"></div><div id="wiring"></div><div id="tubing"></div><div id="guide"></div>',
+  });
   await page.goto(BASE + 'order/');
   await page.waitForFunction(() => window.BuildGuide);
-  await page.evaluate((data) => {
-    // a key without a text (undefined here, null in the data) keeps the English one
-    const strings = {
-      print: 'Print (mount)',
-      from: 'From (mount)',
-      fit: 'Fit (mount)',
-      bom: 'Parts (mount)',
-      saved: 'Saved (mount)',
-      exportCsv: undefined,
-    };
-    for (const [id, options] of [
-      ['bom', { view: 'bom' }],
-      ['wiring', { view: 'board', board: 'wiring' }],
-      ['tubing', { view: 'board', board: 'tubing' }],
-      ['guide', { view: 'guide' }],
-    ])
-      window.BuildGuide.mount(document.getElementById(id), data, { ...options, strings });
-  }, data);
+  // a key without a text (undefined here, null in the data) keeps the English one
+  const strings = {
+    print: 'Print (mount)',
+    from: 'From (mount)',
+    fit: 'Fit (mount)',
+    bom: 'Parts (mount)',
+    saved: 'Saved (mount)',
+    exportCsv: undefined,
+  };
+  await mountAll(page, data, strings);
   const bom = page.locator('#bom'),
     wiring = page.locator('#wiring'),
     tubing = page.locator('#tubing'),

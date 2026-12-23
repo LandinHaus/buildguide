@@ -9,19 +9,16 @@ runInNewContext(readFileSync(new URL('../prototype/board-svg.js', import.meta.ur
 // what the script builds lives in its own realm: compare plain copies
 const route = (...args) => JSON.parse(JSON.stringify(window.BuildGuideBoard.route(...args)));
 
-const part = (id, x0, y0, x1, y1, side, pins) => ({
+const part = (id, box, side, pins) => ({
   id,
-  x0,
-  y0,
-  x1,
-  y1,
-  pins: pins.map(([name, y]) => ({ key: `${id}:${name}`, x: side === 'right' ? x1 : x0, y, side })),
+  ...box,
+  pins: pins.map(([name, y]) => ({ key: `${id}:${name}`, x: side === 'right' ? box.x1 : box.x0, y, side })),
 });
-const left = part('L', 0, 80, 40, 140, 'right', [
+const left = part('L', { x0: 0, y0: 80, x1: 40, y1: 140 }, 'right', [
   ['1', 100],
   ['2', 110],
 ]);
-const right = part('R', 400, 80, 440, 140, 'left', [
+const right = part('R', { x0: 400, y0: 80, x1: 440, y1: 140 }, 'left', [
   ['1', 100],
   ['2', 110],
 ]);
