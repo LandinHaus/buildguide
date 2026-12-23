@@ -1,10 +1,10 @@
 # three.js from npm for the assembly view
 
-Status: accepted. Supersedes decisions 1 (no third-party code) and 4 (do not bundle three.js) of [0002](0002-3d-assembly-component.md); its other decisions stay.
+Status: accepted.
 
 ## Context
 
-[0002](0002-3d-assembly-component.md) proposed an own WebGL renderer and ruled three.js out by convention rather than by size: third-party code sits unmodified in the third-party folder of `src/`, and a tree-shaken bundle would be a generated file with a build step of its own. It named lit, physically based materials as the reason to revisit.
+[0002](0002-3d-assembly-component.md) measured an own WebGL renderer against libraries. Third-party code stays unmodified, and a tree-shaken three.js would be a generated file with a build step of its own. The assembly view needs lit, physically based materials, which the own renderer did not have.
 
 The assembly view as built draws with three.js: `WebGLRenderer`, `MeshStandardMaterial`, a hemisphere and a directional light. The STL parser, the orbit camera, the step motion and the keys are this repository's code in `buildguide-assembly.js`.
 

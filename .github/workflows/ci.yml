@@ -17,9 +17,9 @@ env:
   # Dependabot does not track these images: bump them by hand
   REUSE_IMAGE: docker.io/fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6
 jobs:
-  # light for a release pull request that changes only versions and changelogs: `test` and `test-oldest` skip;
+  # light for a release pull request that changes only versions and changelogs: `test` skips;
   # skipped on every other pull request and event, which run everything.
-  # `browsers` runs in the merge queue and weekly, not on a pull request
+  # `browsers` and `test-oldest` run in the merge queue and weekly, not on a pull request
   release-pr:
     if: ${{ github.event_name != 'push' }}
     permissions: { contents: read }
@@ -64,11 +64,9 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run lint
       - run: pnpm test
-      - run: pnpm audit --audit-level high
   # the oldest Node.js line the published packages support (their engines.node); `test` runs the newest
   test-oldest:
-    needs: release-pr
-    if: ${{ github.event_name != 'push' && !cancelled() && needs.release-pr.outputs.light != 'true' }}
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -147,7 +145,7 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test, test-oldest, browsers' || github.event_name == 'pull_request' && 'release-pr, browsers' || 'release-pr' }}
+          allowed-skips: ${{ needs.release-pr.outputs.light == 'true' && 'release-pr, test, test-oldest, browsers' || github.event_name == 'pull_request' && 'release-pr, test-oldest, browsers' || 'release-pr' }}
   failure-issue:
     needs: [check, codeql]
     if: ${{ !cancelled() && github.event_name == 'schedule' }}

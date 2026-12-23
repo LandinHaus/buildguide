@@ -1,6 +1,6 @@
-# 3D assembly component: own renderer, on demand
+# 3D assembly component, on demand
 
-Status: proposed (spike #130 for #47). Decisions 1 (no third-party code) and 4 (do not bundle three.js) are superseded by [0004](0004-three-js-from-npm-for-the-assembly.md): the assembly view draws with three.js from npm.
+Status: accepted (spike #130 for #47). [0004](0004-three-js-from-npm-for-the-assembly.md) decides what it draws with.
 
 ## Acceptance criteria
 
@@ -15,12 +15,9 @@ Item 2 is the branch `ESchuderer/q-buildguide-130-prototype`, commit `9bc055d`, 
 
 ## Decision
 
-1. Go, with a reduced scope: write the renderer in this repository (WebGL, binary STL, no third-party code), as the classic script `buildguide-assembly.js` next to `buildguide.js`. Core loads it with `loadScript` when a `data-buildguide="assembly"` block mounts, so other pages never request it.
-2. Its own budget in `size.test.mjs` (4600 bytes gzipped for the prototype, which measures 4187).
+1. Go, with a reduced scope: the classic script `buildguide-assembly.js` next to `buildguide.js`. Core loads it with `loadScript` when a `data-buildguide="assembly"` block mounts, so other pages never request it.
+2. Its own budget in `size.test.mjs`.
 3. First version: one `assembly` object, STL models, steps that move parts and fasteners into place, a "play all" that runs the steps in sequence (not in the prototype: it is the same tween over every step, so no new technique), an orbit camera on pointer and keyboard, a step list, reduced motion, progress ticks in the shared `storage`. No explode slider, no section cut, no transparency, no glTF.
-4. Do not bundle three.js or `<model-viewer>`. Revisit only if a consumer needs lit physically based materials, glTF animation or skinning. AutoLever does not; the Feeder viewer uses a standard material (see "Not decided here").
-
-This changes the line of #47 that reads "three.js bundled or pinned" to "no third-party code"; the offline requirement (no request outside the site) stays.
 
 ## Options
 
@@ -38,7 +35,7 @@ Gzip level 6 as in `packages/core/tests/size.test.mjs`, 2026-10-28. Library bund
 
 Offline of `<model-viewer>`: the published bundle contains the default locations `https://www.gstatic.com/draco/versioned/decoders/1.5.6/` and `https://www.gstatic.com/basis-universal/versioned/2021-04-15-ba1c3e4/` (found by searching the file). The bundle was not run, so whether a page requests them only for Draco or KTX2 content is unverified; the locations can be overridden in its API (unverified). It animates through the animation clips stored in a glTF file, so each assembly step would be authored as a clip in the CAD export, not as data in the guide. Not measured on a page.
 
-For scale, the board stack that a board page loads today is 351280 bytes gzipped: `joint.min.js` 144003, `libavoid.wasm` 180983, `libavoid/index.js` 17289, `buildguide-board.js` 9005. Even the tree-shaken three.js (142591) is below that, so the size alone would not forbid it. What forbids it is the convention that third-party code sits in the third-party folder of `src/`, unmodified: a tree-shaken three.js is a generated file, and a repository build step for it is a decision of its own. The prototype needs none.
+For scale, the board stack that a board page loads today is 351280 bytes gzipped: `joint.min.js` 144003, `libavoid.wasm` 180983, `libavoid/index.js` 17289, `buildguide-board.js` 9005.
 
 How the library numbers were made: `npm install --legacy-peer-deps` of the releases named in a scratch folder (`@google/model-viewer` asks for three `^0.183.0`), then esbuild on an entry file that imports only these names and assigns them to `window`: three.js `WebGLRenderer, Scene, PerspectiveCamera, Mesh, MeshStandardMaterial, DirectionalLight, HemisphereLight, Color, Group` plus `STLLoader` and `OrbitControls` from `examples/jsm`; OGL `Renderer, Camera, Transform, Mesh, Program, Geometry, Orbit, Mat4, Vec3`; twgl.js `createProgramInfo, createBufferInfoFromArrays, setBuffersAndAttributes, setUniforms, drawBufferInfo, resizeCanvasToDisplaySize, m4` from `twgl.js/dist/7.x/twgl-full.module.js`. The "whole namespace" row assigns all of `three` to `window`. The published files (regl, `twgl-full.js`, model-viewer, the two three.js modules) were measured as shipped. The entry files are not in the repository.
 
@@ -113,6 +110,5 @@ Drafted, not filed.
 
 ## Not decided here
 
-- Whether the Feeder needs a lit, physically based look; if so, the three.js route (142591 bytes gzipped, a generated file in the third-party folder, which needs a convention) is the alternative to follow-up 4.
 - A compressed model format (gzip through `DecompressionStream`, indexed vertices, quantized positions): worth measuring when a real model exceeds the numbers above.
 - A size limit for models in the check (triangles per file).

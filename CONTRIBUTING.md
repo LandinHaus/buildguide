@@ -38,13 +38,13 @@ Every command of the table runs the same way, after `devcontainer exec`:
 | `pnpm run docs`         | docs site (Docusaurus) into `site/build/`                                                                                                                                                                                                                                                                                                                                                                                |
 | `pnpm run dist`         | release archives, then both npm packages packed and checked (`scripts/pack-check.mjs`)                                                                                                                                                                                                                                                                                                                                   |
 
-Development runs on the Node.js of `.nvmrc`. The published packages state `engines.node` `>=22`, the oldest Node.js LTS line that is still maintained and that their users' tools support, and CI also runs their tests on it (job `test-oldest`). pnpm is pinned in `packageManager` of `package.json`, and `pnpm install` sets the workspace up. CI fails on a high or critical advisory (`pnpm audit --audit-level high`). An advisory without a fix is excepted in `auditConfig.ignoreGhsas` of `pnpm-workspace.yaml`. A fix younger than 3 days installs only when `minimumReleaseAgeExclude` there names its exact version.
+Development runs on the Node.js of `.nvmrc`. The published packages state `engines.node` `>=22`, the oldest Node.js LTS line that is still maintained and that their users' tools support, and CI also runs their tests on it in the merge queue and weekly (job `test-oldest`). pnpm is pinned in `packageManager` of `package.json`, and `pnpm install` sets the workspace up. CI refuses a new dependency with a high or critical advisory (dependency review), and Dependabot alerts report one in an installed version. A fix younger than 3 days installs only when `minimumReleaseAgeExclude` of `pnpm-workspace.yaml` names its exact version.
 
 Optional: a pre-push hook runs `pnpm run lint` in the dev container (start it first) before each push. Enable it with `git config core.hooksPath .githooks`. CI stays the gate.
 
 ## Merge queue
 
-A merge queue can be enabled only after every required check reports on `merge_group`.
+`main` has a merge queue: it tests the merged tree before each merge, and it runs `browsers` and `test-oldest`, which a pull request skips. Every required check must also report on `merge_group`.
 
 ## Releases and Pages
 
