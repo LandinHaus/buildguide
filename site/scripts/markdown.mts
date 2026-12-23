@@ -51,7 +51,7 @@ const resolve = (schema: Node, node: Node): Node => {
   return { ...schema.$defs[$ref.replace('#/$defs/', '')], ...own };
 };
 
-export function describeType(schema: Node, node: Node, path: string): string {
+function describeType(schema: Node, node: Node, path: string): string {
   const n = resolve(schema, node);
   if ('enum' in n) return `one of ${n.enum.map((v: unknown) => `\`${JSON.stringify(v)}\``).join(', ')}`;
   if ('oneOf' in n) return n.oneOf.map((a: Node) => describeType(schema, a, path)).join(' or ');

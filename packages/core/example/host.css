@@ -1,17 +1,36 @@
 /* The example's own page styling: BuildGuide components bring theirs. */
+:root {
+  --ink: #1f2933;
+  --line: #d5dbe0;
+  --notice-line: #c62828;
+  --notice-fill: #fdecea;
+  --warning-line: #d6a541;
+  --warning-fill: #fbf4e2;
+}
+/* Dark when the browser prefers it, unless the page opts out with data-ag-scheme="light" on <html>. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-ag-scheme="light"]) {
+    --page: #111513;
+    --ink: #e4e8e6;
+    --line: #33403a;
+    --link: #8fd6b4;
+    --notice-fill: #3a1f1f;
+    --warning-fill: #3a3217;
+  }
+}
 body {
   margin: 0;
   font:
     16px / 1.6 system-ui,
     sans-serif;
-  color: #1f2933;
+  color: var(--ink);
 }
 nav {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
   padding: 12px 24px;
-  border-bottom: 1px solid #d5dbe0;
+  border-bottom: 1px solid var(--line);
 }
 nav a[aria-current] {
   font-weight: 700;
@@ -24,29 +43,18 @@ main {
 .notice {
   margin: 0 0 16px;
   padding: 9px 12px;
-  border-left: 4px solid #c62828;
-  background: #fdecea;
+  border-left: 4px solid var(--notice-line);
+  background: var(--notice-fill);
 }
 .notice.warning {
-  border-color: #d6a541;
-  background: #fbf4e2;
+  border-color: var(--warning-line);
+  background: var(--warning-fill);
 }
-/* Dark when the browser prefers it, unless the page opts out with data-ag-scheme="light" on <html>. */
 @media (prefers-color-scheme: dark) {
   html:not([data-ag-scheme="light"]) body {
-    background: #111513;
-    color: #e4e8e6;
-  }
-  html:not([data-ag-scheme="light"]) nav {
-    border-color: #33403a;
+    background: var(--page);
   }
   html:not([data-ag-scheme="light"]) a {
-    color: #8fd6b4;
-  }
-  html:not([data-ag-scheme="light"]) .notice {
-    background: #3a1f1f;
-  }
-  html:not([data-ag-scheme="light"]) .notice.warning {
-    background: #3a3217;
+    color: var(--link);
   }
 }

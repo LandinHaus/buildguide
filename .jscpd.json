@@ -1,0 +1,5 @@
+{
+  "format": ["javascript", "typescript", "tsx", "css"],
+  "ignore": ["**/node_modules/**", "**/lib/**", "**/build/**", "**/dist/**", "**/coverage/**", "**/test-results/**"],
+  "exitCode": 1
+}

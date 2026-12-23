@@ -7,7 +7,8 @@
   },
   "scripts": {
     "format": "biome format --write .",
-    "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && pnpm run typecheck && oxlint",
+    "lint": "biome check . && node scripts/text-check.mjs && node scripts/tsconfig-check.mjs && pnpm run typecheck && oxlint && stylelint --ignore-path .gitignore \"**/*.css\" && jscpd . && pnpm run knip",
+    "knip": "knip --max-issues 0 && knip --production --strict --include unlisted --workspace packages/core --workspace packages/docusaurus --max-issues 0",
     "typecheck": "pnpm --filter @landinhaus/docusaurus-plugin-buildguide run compile && pnpm --filter buildguide-site run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 --no-bail run test",
     "test:browser": "pnpm -r --workspace-concurrency=1 --no-bail run test:browser && pnpm --filter @landinhaus/docusaurus-plugin-buildguide run build && BUILDGUIDE_SITE=../docusaurus/example/build pnpm --filter @landinhaus/buildguide run test:browser",
@@ -17,9 +18,12 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
     "@biomejs/biome": "2.6.11",
+    "jscpd": "catalog:",
+    "knip": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "publint": "0.3.25",
+    "stylelint": "catalog:",
     "typescript": "catalog:"
   },
   "packageManager": "pnpm@12.30.1"
