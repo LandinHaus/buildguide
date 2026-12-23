@@ -3,8 +3,7 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "ignoreUnknown": true,
-    // release-please writes the changelogs and the manifest; the schema file is the golden output of pnpm run schema,
-    // prototype/compare.mjs writes comparison/
+    // release-please writes the changelogs and the manifest; the schema file is the golden output of pnpm run schema
     "includes": [
       "**",
       "!.agents",
@@ -13,8 +12,7 @@
       "!**/dist",
       "!**/CHANGELOG.md",
       "!packages/core/schema",
-      "!.release-please-manifest.json",
-      "!packages/core/prototype/comparison"
+      "!.release-please-manifest.json"
     ]
   },
   // pnpm run format writes it

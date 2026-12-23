@@ -14,7 +14,6 @@ The assembly view as built draws with three.js: `WebGLRenderer`, `MeshStandardMa
 2. `pnpm run build` copies `build/three.module.js`, `build/three.core.js` and `LICENSE` of the package, unmodified, into `lib/vendor/three/`. The repository keeps no copy; the lockfile's integrity hash pins the bytes. `src/vendor/README.txt` names the version and the license and ships in `lib/vendor/`.
 3. The files are the published ES module build, not a tree-shaken bundle: `buildguide-assembly.js` imports `vendor/three/three.module.js` from the URL of `buildguide.js`, and that file imports `three.core.js` next to it. No bundler and no generated file.
 4. They load only on a page with an assembly, and offline as before: no request outside the site.
-5. Each file has its own gzip budget in `packages/core/tests/size.test.mjs` (131000 and 293000 bytes).
 
 ## Size
 
@@ -31,6 +30,6 @@ The 142591 bytes that 0002 lists for three.js are a tree-shaken bundle of 0.186.
 
 ## Consequences
 
-- An update of three.js is a version change in `packages/core/package.json` and the lockfile. Dependabot's grouped npm update makes only that change: the version in `src/vendor/README.txt`, `@types/three` and, when the files grow, the budgets move with it by hand.
+- An update of three.js is a version change in `packages/core/package.json` and the lockfile. Dependabot's grouped npm update makes only that change: the version in `src/vendor/README.txt` and `@types/three` move with it by hand.
 - Code scanning sees the repository only, not `node_modules/` or `lib/`, so three.js is not analyzed as this project's code.
 - A tree-shaken bundle (about 140 kB gzipped by 0002's measure) needs a bundler and a generated file: not decided here.

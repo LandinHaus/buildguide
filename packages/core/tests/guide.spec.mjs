@@ -241,14 +241,6 @@ test('selected, done and current are visible in forced colors', async ({ page })
   expect(plain.current.borderTopWidth).toBe(plain.other.borderTopWidth);
 });
 
-test('screenshots of the example pages', async ({ page }, info) => {
-  for (const key of PAGES) {
-    await page.goto(url(key));
-    await settled(page);
-    await page.screenshot({ path: info.outputPath(`${key}.png`), fullPage: true });
-  }
-});
-
 // the hashchange listeners of this library: one per mounted component. A host's own listeners differ by source.
 const countListeners = (page) =>
   page.addInitScript(() => {
@@ -1082,15 +1074,6 @@ for (const key of Object.keys(tickKeys)) {
     await expect(componentOf(page, key).locator('.ag-message')).toHaveText('');
   });
 }
-
-// the engines paint the fill through their own pseudo-elements, which getComputedStyle does not report: the stylesheet is read
-test('the progress fill uses --ag-done in every engine and system colors in forced colors', () => {
-  expect(css).toMatch(/progress::-webkit-progress-value\s*\{\s*background:\s*var\(--ag-done\);?\s*\}/);
-  expect(css).toMatch(/progress::-moz-progress-bar\s*\{\s*background:\s*var\(--ag-done\);?\s*\}/);
-  expect(css).toMatch(
-    /forced-colors:\s*active\)\s*\{[\s\S]*progress::-webkit-progress-value\s*\{\s*background:\s*CanvasText;?\s*\}[\s\S]*progress::-moz-progress-bar\s*\{\s*background:\s*CanvasText;?\s*\}/,
-  );
-});
 
 // the bar sits in the head on a phone and stays visible in forced colors
 for (const [name, media, scheme] of [

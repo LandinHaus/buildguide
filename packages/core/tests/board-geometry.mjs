@@ -1,5 +1,5 @@
-// The geometry of a drawn board, read from the DOM in the board's own coordinates: tests/board-layout.spec.mjs checks it,
-// prototype/compare.mjs counts it.
+// The geometry of a drawn board, read from the DOM in the board's own coordinates:
+// tests/board-layout.spec.mjs checks it.
 export const OUTLINE = 3; // the outline of a connection is this much wider than its line (renderer)
 export const SLACK = 1.5; // drawing tolerance in pixels: rounded corners, part borders
 

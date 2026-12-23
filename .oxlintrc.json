@@ -53,7 +53,7 @@
   "overrides": [
     // off in plain JavaScript: the values from fixtures and the page have no types to check
     {
-      "files": ["**/*.mjs", "packages/core/prototype/**"],
+      "files": ["**/*.mjs"],
       "rules": { "typescript/restrict-template-expressions": "off" }
     },
     {

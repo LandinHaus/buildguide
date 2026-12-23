@@ -9,7 +9,7 @@ export default ({ production }) => ({
   },
   workspaces: {
     '.': {},
-    'packages/core': { entry: ['prototype/compare.mjs', 'example/*.css'] },
+    'packages/core': { entry: ['example/*.css'] },
     'packages/docusaurus': {
       entry: ['src/*.css!', 'example/src/css/*.css'],
       // the example site does not ship; its config also tells knip that @docusaurus/core aliases useGlobalData
@@ -17,6 +17,7 @@ export default ({ production }) => ({
         ? { ignoreDependencies: ['@docusaurus/useGlobalData'], ignore: ['lib/**'] } // lib/ is built from src/
         : { docusaurus: { config: ['example/docusaurus.config.js'] } }),
     },
-    site: { entry: ['sidebars.ts', 'src/css/*.css'] },
+    // docusaurus.config.ts runs search.mts by its path
+    site: { entry: ['sidebars.ts', 'scripts/search.mts', 'src/css/*.css'] },
   },
 });
