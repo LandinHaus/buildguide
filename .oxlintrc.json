@@ -45,10 +45,12 @@
     "react/react-in-jsx-scope": "off"
   },
   "overrides": [
-    // the simplicity limits of LandinHaus/handbook decision 0012. the browser library and packages/core/prototype do
-    // not pass them yet; the last of them moves the limits to the rules above
+    // the simplicity limits of LandinHaus/handbook decision 0012. the rest of the browser library does not pass them yet;
+    // the last of it moves the limits to the rules above
     {
       "files": [
+        "packages/core/prototype/**",
+        "packages/core/src/buildguide-board.ts",
         "packages/core/src/buildguide-check.mts",
         "packages/core/tests/**",
         "packages/docusaurus/**",
