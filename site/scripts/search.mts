@@ -7,7 +7,7 @@ import * as pagefind from 'pagefind';
 const open = '<div class="theme-doc-markdown markdown">';
 
 /** The page with its main content marked for Pagefind. A page without one (the 404) is left out of the index. */
-export const marked = (html: string): string => html.replace(open, `${open.slice(0, -1)} data-pagefind-body>`);
+const marked = (html: string): string => html.replace(open, `${open.slice(0, -1)} data-pagefind-body>`);
 
 async function writeSearchIndex(outDir: string): Promise<void> {
   try {

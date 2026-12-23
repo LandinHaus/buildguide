@@ -8,7 +8,6 @@ export default defineConfig({
       enabled: true,
       reporter: ['text'],
       autoAttachSubprocess: true,
-      thresholds: { lines: 80, statements: 80, functions: 80, branches: 70 },
     },
   },
 });

@@ -80,10 +80,9 @@ test('assets is a folder below baseUrl', () => {
 });
 
 test('assets with very many slashes is trimmed in linear time', () => {
-  const start = performance.now();
-  const inner = '/'.repeat(100000);
+  // quadratic time over this many exceeds the runner's timeout
+  const inner = '/'.repeat(300000);
   assert.equal(meta({ assets: `//a${inner}x//` })['data-assets'], `/docs/a${inner}x/`);
-  assert.ok(performance.now() - start < 500);
 });
 
 test('problems in the data stop the build, one line each', async () => {

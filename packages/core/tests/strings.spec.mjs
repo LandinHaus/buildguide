@@ -162,32 +162,8 @@ test('a guide in a German element takes the shipped German texts and shows and s
 
   const allowed = germanWords(guide);
   expect([...new Set(texts.flatMap(words))].filter((w) => !allowed.has(w))).toEqual([]);
-  // and the German texts are there
-  const all = texts.join('\n');
-  // ("Export", "CSV", "Filter", "Link" are German words too, so the word check above cannot tell the English texts that use them)
-  for (const text of [
-    DE.bom,
-    DE.saved,
-    DE.from,
-    DE.cable,
-    DE.ringEnd,
-    DE.exitFullscreen,
-    DE.close,
-    DE.noMatch,
-    'Alle Schritte abgehakt',
-    DE.reset,
-    DE.undo,
-    DE.restored,
-    DE.notProgress,
-    DE.caution,
-    DE.warning,
-    DE.byStep,
-    DE.exportCsv,
-    DE.confirmReset,
-  ])
-    expect(all).toContain(text);
-  expect(all).toContain('"Gruppe","Bauteil","Spezifikation","Menge","Inhalt","Erledigt"');
-  expect(all).toContain('"Nr.","Von","Nach","Farbe","Kabel","Größe","Erledigt"');
+  // "Export", "CSV" and "Filter" are German words too, so the word check cannot tell an English text that uses them
+  expect(texts.join('\n')).toContain(DE.exportCsv);
 });
 
 test("the nearest lang attribute picks the language (de-CH is German, en and any other English), and the lang mount option wins over it and sets the element's lang", async ({

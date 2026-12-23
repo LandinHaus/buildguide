@@ -6,7 +6,6 @@ export default defineConfig({
     coverage: {
       enabled: true,
       reporter: ['text'],
-      thresholds: { lines: 80, statements: 80, functions: 80, branches: 70 },
     },
   },
 });

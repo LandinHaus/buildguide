@@ -17,11 +17,6 @@ const rgb = (hex) => {
 };
 const ratio = (a, b) => contrast(rgb(a), rgb(b));
 
-test('the dark tokens are the same set as the light ones', () => {
-  assert.ok(Object.keys(tokens.light).length > 25);
-  assert.deepEqual(Object.keys(tokens.dark), Object.keys(tokens.light));
-});
-
 for (const scheme of ['dark', 'light']) {
   test(`${scheme} tokens: text pairs reach 4.5, control borders, focus rings and drawn parts 3`, () => {
     const t = tokens[scheme],

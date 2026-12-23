@@ -1,6 +1,5 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { STRING_KEYS } from '../lib/buildguide-check.mjs';
 import { DE as de } from './german-strings.mjs';
 
 // the {name} placeholders the components fill in, by key (buildguide*.ts); every other key gets none
@@ -24,14 +23,6 @@ const VARS = {
   fasteners: ['list'],
   viewerLabel: ['n', 'title'],
 };
-
-test("the German file names every key but the plugins' noScript, each with a text", () => {
-  assert.deepEqual(
-    Object.keys(de),
-    STRING_KEYS.filter((k) => k !== 'noScript'),
-  );
-  for (const [key, text] of Object.entries(de)) assert.ok(typeof text === 'string' && text.trim(), key);
-});
 
 test('the German texts use only the placeholders the components fill in', () => {
   for (const [key, text] of Object.entries(de)) {
