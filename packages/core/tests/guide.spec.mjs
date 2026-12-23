@@ -3304,6 +3304,8 @@ test('assembly: the step buttons work after a message', async ({ page }) => {
   await expect(count).toHaveText(`Step 2 of ${A.steps.length}`);
   await press('asm-prev');
   await expect(count).toHaveText(`Step 1 of ${A.steps.length}`);
+  await press('asm-all');
+  await expect(count).toHaveText(`Step ${A.steps.length} of ${A.steps.length}`);
 });
 
 test('assembly: arrow keys turn the view and Home brings the first view back', async ({ page }) => {
