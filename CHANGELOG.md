@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.0.1](https://github.com/LandinHaus/buildguide/compare/v5.0.0...v5.0.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **core:** boards draw plain colors only ([#140](https://github.com/LandinHaus/buildguide/issues/140)) ([742d5cc](https://github.com/LandinHaus/buildguide/commit/742d5cc7462a2b6ef5a6efc4d6dee8a4fc4d2f3f))
+* **core:** keep the assembly's step buttons working after a message ([#135](https://github.com/LandinHaus/buildguide/issues/135)) ([f7a65ee](https://github.com/LandinHaus/buildguide/commit/f7a65ee3024c2769d6531d61724e873d5209e753))
+* **docusaurus:** install the types the plugin's declaration imports ([#136](https://github.com/LandinHaus/buildguide/issues/136)) ([abb49ff](https://github.com/LandinHaus/buildguide/commit/abb49ff9413c2ea6c9ea3426edb706552b96bc47))
+
 ## [5.0.0](https://github.com/LandinHaus/buildguide/compare/v4.0.0...v5.0.0) (2026-12-22)
 
 
