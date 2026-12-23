@@ -85,26 +85,26 @@ const tickAll = (guide) =>
     }
   });
 
-for (const key of PAGES) {
-  for (const width of [390, 1440])
-    for (const scheme of ['light', 'dark'])
-      for (const ticked of [false, true]) {
-        test(`${key}: no accessibility violations in the components (WCAG 2.2 AA) at ${width} px, ${scheme}${ticked ? ', items ticked' : ''}`, async ({
-          page,
-        }) => {
-          await page.setViewportSize({ width, height: 900 });
-          await page.emulateMedia({ colorScheme: scheme });
-          await page.goto(url(key));
-          await settled(page);
-          const found = [];
-          for (const guide of await page.locator('.ag-guide').all()) {
-            if (ticked) await tickAll(guide);
-            found.push(...(await violationsOf(page, guide)));
-          }
-          expect(found).toEqual([]);
-        });
+const LOOKS = [390, 1440].flatMap((width) =>
+  ['light', 'dark'].flatMap((scheme) => [false, true].map((ticked) => ({ width, scheme, ticked }))),
+);
+for (const key of PAGES)
+  for (const { width, scheme, ticked } of LOOKS) {
+    test(`${key}: no accessibility violations in the components (WCAG 2.2 AA) at ${width} px, ${scheme}${ticked ? ', items ticked' : ''}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(url(key));
+      await settled(page);
+      const found = [];
+      for (const guide of await page.locator('.ag-guide').all()) {
+        if (ticked) await tickAll(guide);
+        found.push(...(await violationsOf(page, guide)));
       }
-}
+      expect(found).toEqual([]);
+    });
+  }
 
 // computed colors of a done row, measured: text 4.5:1 on the row (3:1 for the check mark), nothing translucent. In forced colors the system picks the colors.
 // a host's color-mix() computes to color(srgb r g b) with channels from 0 to 1, rgb() has 0 to 255
@@ -162,45 +162,47 @@ for (const [name, media] of [
   });
 }
 
+const MARKERS = [
+  'outlineStyle',
+  'outlineWidth',
+  'outlineColor',
+  'borderInlineStartWidth',
+  'borderInlineStartColor',
+  'borderTopWidth',
+  'borderTopColor',
+  'boxShadow',
+];
+// the computed styles of an element with the color behind it
+const measure = (el) =>
+  el.evaluate((node, names) => {
+    const behind = (e) => {
+      for (; e; e = e.parentElement) {
+        const bg = getComputedStyle(e).backgroundColor;
+        if (!/rgba?\(.*, 0\)$/.test(bg) && bg !== 'transparent') return bg;
+      }
+      return 'rgb(255, 255, 255)';
+    };
+    const style = getComputedStyle(node);
+    return { bg: behind(node), color: style.color, ...Object.fromEntries(names.map((n) => [n, style[n]])) };
+  }, MARKERS);
+const markers = async (page) => {
+  await page.goto(url('wiring'));
+  await settled(page);
+  await page.locator('.ag-verify input').check();
+  const guide = page.locator('.ag-guide');
+  return {
+    selected: await measure(guide.locator('.ag-wire-row.selected').first()),
+    done: await measure(guide.locator('.ag-wire-row.is-done').first()),
+    current: await measure(guide.locator('.ag-steps button[aria-current]').first()),
+    other: await measure(guide.locator('.ag-steps button:not([aria-current])').first()),
+  };
+};
+
 // forced colors: the markers of the selected row, the done row and the current step are borders and outlines, measured on the computed styles:
 // non-zero width, 3:1 against what is behind them (WCAG 1.4.11), text 4.5:1. Without forced colors the same elements keep their look.
 test('selected, done and current are visible in forced colors', async ({ page }) => {
-  const measure = (el, props) =>
-    el.evaluate((node, names) => {
-      const behind = (e) => {
-        for (; e; e = e.parentElement) {
-          const bg = getComputedStyle(e).backgroundColor;
-          if (!/rgba?\(.*, 0\)$/.test(bg) && bg !== 'transparent') return bg;
-        }
-        return 'rgb(255, 255, 255)';
-      };
-      const style = getComputedStyle(node);
-      return { bg: behind(node), color: style.color, ...Object.fromEntries(names.map((n) => [n, style[n]])) };
-    }, props);
-  const MARKERS = [
-    'outlineStyle',
-    'outlineWidth',
-    'outlineColor',
-    'borderInlineStartWidth',
-    'borderInlineStartColor',
-    'borderTopWidth',
-    'borderTopColor',
-    'boxShadow',
-  ];
-  const markers = async () => {
-    await page.goto(url('wiring'));
-    await settled(page);
-    await page.locator('.ag-verify input').check();
-    const guide = page.locator('.ag-guide');
-    return {
-      selected: await measure(guide.locator('.ag-wire-row.selected').first(), MARKERS),
-      done: await measure(guide.locator('.ag-wire-row.is-done').first(), MARKERS),
-      current: await measure(guide.locator('.ag-steps button[aria-current]').first(), MARKERS),
-      other: await measure(guide.locator('.ag-steps button:not([aria-current])').first(), MARKERS),
-    };
-  };
   await page.emulateMedia({ forcedColors: 'active' });
-  const forced = await markers();
+  const forced = await markers(page);
   expect(parseFloat(forced.selected.outlineWidth)).toBeGreaterThan(0);
   expect(forced.selected.outlineStyle).not.toBe('none');
   expect(contrast(forced.selected.outlineColor, forced.selected.bg)).toBeGreaterThanOrEqual(3);
@@ -223,7 +225,7 @@ test('selected, done and current are visible in forced colors', async ({ page })
   await page.goto(url('steps'));
   await settled(page);
   await page.locator('.ag-step-item input[type=checkbox]').first().check();
-  const step = await measure(page.locator('.ag-step-item.is-done').first(), MARKERS);
+  const step = await measure(page.locator('.ag-step-item.is-done').first());
   expect(parseFloat(step.borderInlineStartWidth)).toBeGreaterThan(0);
   expect(contrast(step.borderInlineStartColor, step.bg)).toBeGreaterThanOrEqual(3);
   expect(contrast(step.color, step.bg)).toBeGreaterThanOrEqual(4.5);
@@ -232,7 +234,7 @@ test('selected, done and current are visible in forced colors', async ({ page })
     .evaluateAll((rows) => rows.slice(0, 2).map((li) => li.firstElementChild.getBoundingClientRect().left));
   expect(starts[0]).toBe(starts[1]);
   await page.emulateMedia({ forcedColors: 'none' });
-  const plain = await markers();
+  const plain = await markers(page);
   expect(plain.selected.outlineStyle).toBe('none');
   expect(plain.selected.boxShadow).not.toBe('none');
   expect(plain.done.borderInlineStartWidth).toBe('0px');
@@ -247,9 +249,9 @@ test('screenshots of the example pages', async ({ page }, info) => {
   }
 });
 
-test('following links between pages mounts each component once', async ({ page }) => {
-  // the hashchange listeners of this library: one per mounted component. A host's own listeners differ by source.
-  await page.addInitScript(() => {
+// the hashchange listeners of this library: one per mounted component. A host's own listeners differ by source.
+const countListeners = (page) =>
+  page.addInitScript(() => {
     const ours = new Set(),
       add = EventTarget.prototype.addEventListener,
       remove = EventTarget.prototype.removeEventListener;
@@ -263,6 +265,9 @@ test('following links between pages mounts each component once', async ({ page }
       return remove.call(this, type, fn, opts);
     };
   });
+
+test('following links between pages mounts each component once', async ({ page }) => {
+  await countListeners(page);
   const link = (name) => page.getByRole('link', { name, exact: true }).first();
   const mounted = async (count) => {
     await expect(page.locator('.ag-guide')).toHaveCount(count);
@@ -496,17 +501,11 @@ for (const [key, b] of boards)
         seen.push(
           await page.evaluate(() => {
             const el = document.activeElement;
-            return (
-              el.dataset.action ||
-              el.dataset.role ||
-              (el.dataset.connection
-                ? 'connection'
-                : el.dataset.check
-                  ? 'check'
-                  : el.classList.contains('ag-board-canvas')
-                    ? 'canvas'
-                    : el.className)
-            );
+            const { action, role, connection, check } = el.dataset;
+            if (action || role) return action || role;
+            if (connection) return 'connection';
+            if (check) return 'check';
+            return el.classList.contains('ag-board-canvas') ? 'canvas' : el.className;
           }),
         );
       }
@@ -618,6 +617,31 @@ for (const os of ['light', 'dark'])
     });
   }
 
+// the colors of the wires, the diode key and the panel of a board
+const boardColors = (page) =>
+  page.locator('.ag-guide').evaluate((el) => {
+    const canvas = el.querySelector('.ag-board-canvas'),
+      chain = [];
+    for (let e = canvas.querySelector('[data-connection] [joint-selector=line]'); e && e !== el; e = e.parentElement)
+      chain.push(getComputedStyle(e).filter);
+    const key = el.querySelector('.ag-diode-key'),
+      prop = (n) => getComputedStyle(key).getPropertyValue(n).trim();
+    return {
+      dark: getComputedStyle(el).colorScheme === 'dark',
+      filters: [...new Set(chain)],
+      body: prop('--ag-diode-body'),
+      band: prop('--ag-diode-band'),
+      frame: getComputedStyle(key).borderTopColor,
+      panel: getComputedStyle(el.querySelector('.ag-full-board')).backgroundColor,
+      lines: Object.fromEntries(
+        [...canvas.querySelectorAll('[data-connection]')].map((g) => [
+          g.dataset.connection,
+          getComputedStyle(g.querySelector('[joint-selector=line]')).stroke,
+        ]),
+      ),
+    };
+  });
+
 // the drawing stays light and unfiltered in dark, so each wire shows its physical color, and the connection detail names the
 // color with a swatch on a phone and in fullscreen, where the connection list is hidden or drops its color column.
 // The legend's diode key matches the drawing: a light ring on a dark body, framed so it shows on a dark panel
@@ -632,29 +656,6 @@ test('board: in dark the wires keep their data colors and the connection detail 
   await page.goto(`${url('wiring')}#${at('wiring', s, c)}`);
   await ready(page);
   await signal(page, 'dark');
-  const look = () =>
-    page.locator('.ag-guide').evaluate((el) => {
-      const canvas = el.querySelector('.ag-board-canvas'),
-        chain = [];
-      for (let e = canvas.querySelector('[data-connection] [joint-selector=line]'); e && e !== el; e = e.parentElement)
-        chain.push(getComputedStyle(e).filter);
-      const key = el.querySelector('.ag-diode-key'),
-        prop = (n) => getComputedStyle(key).getPropertyValue(n).trim();
-      return {
-        dark: getComputedStyle(el).colorScheme === 'dark',
-        filters: [...new Set(chain)],
-        body: prop('--ag-diode-body'),
-        band: prop('--ag-diode-band'),
-        frame: getComputedStyle(key).borderTopColor,
-        panel: getComputedStyle(el.querySelector('.ag-full-board')).backgroundColor,
-        lines: Object.fromEntries(
-          [...canvas.querySelectorAll('[data-connection]')].map((g) => [
-            g.dataset.connection,
-            getComputedStyle(g.querySelector('[joint-selector=line]')).stroke,
-          ]),
-        ),
-      };
-    });
   const detail = page.locator('.ag-connection-detail .ag-wire-color');
   for (const expanded of [false, true]) {
     if (expanded) {
@@ -662,7 +663,7 @@ test('board: in dark the wires keep their data colors and the connection detail 
       await expect(page.locator('.ag-guide')).toHaveClass(/ag-expanded/);
       await ready(page);
     }
-    const m = await look();
+    const m = await boardColors(page);
     expect(m.dark, `expanded ${expanded}`).toBe(true);
     expect(m.filters).toEqual(['none']);
     expect(luminance(channels(rgb(m.band)))).toBeGreaterThan(luminance(channels(rgb(m.body))));
@@ -987,7 +988,7 @@ const tickKeys = {
 for (const [key, b] of boards)
   tickKeys[key] = b.steps.flatMap((s) => s.connections.map((c) => `${b.prefix || key}-${c.no}:${c.a}:${c.b}`));
 const WHAT = { bom: 'parts', steps: 'steps' };
-const componentOf = (page, key) => (key === 'bom' ? bomOf(page) : key === 'steps' ? stepsOf(page) : boardOf(page, key));
+const componentOf = (page, key) => ({ bom: bomOf, steps: stepsOf })[key]?.(page) ?? boardOf(page, key);
 // the first visit finds everything but the last item stored as ticked, a reload what the page has stored since
 const tickAllButLast = (page, keys) =>
   page.addInitScript(
@@ -1338,9 +1339,16 @@ test('BOM: ticks, search, row click, text selection and CSV export', async ({ pa
   await expect(page.locator('.ag-empty')).toHaveText('No matching components.');
 });
 
-test('BOM: filter missing and done with search and ticks, group counts, empty state, CSV Done column', async ({
-  page,
-}) => {
+// the exported CSV: its file name and its lines
+const exportCSV = async (page) => {
+  const download = page.waitForEvent('download');
+  await page.locator('[data-action=export]').click();
+  const file = await download;
+  const text = readFileSync(await file.path(), 'utf8');
+  return { name: file.suggestedFilename(), lines: text.replace(/^\ufeff/, '').split('\r\n') };
+};
+
+test('BOM: filter missing and done with search and ticks, group counts, empty state', async ({ page }) => {
   const items = D.bom.items,
     groups = [...new Set(items.map((i) => i.group))],
     size = (g) => items.filter((i) => i.group === g).length;
@@ -1379,25 +1387,27 @@ test('BOM: filter missing and done with search and ticks, group counts, empty st
   await expect(filter).toHaveValue('Missing');
   await expect(filter).toBeFocused();
   await expect(page.locator('.ag-progress')).toHaveText(`3 / ${items.length} checked`);
-  const csvOf = async () => {
-    const download = page.waitForEvent('download');
-    await page.locator('[data-action=export]').click();
-    return readFileSync(await (await download).path(), 'utf8')
-      .replace(/^\ufeff/, '')
-      .split('\r\n');
-  };
-  let csv = await csvOf();
-  expect(csv[0].split(',').at(-1)).toBe('"Done"');
-  expect(csv.length).toBe(items.length - 3 + 1);
-  expect(csv.slice(1).every((r) => r.endsWith(',"No"'))).toBe(true);
+});
+
+test('BOM: the CSV holds the rows the filter shows and a Done column', async ({ page }) => {
+  const count = D.bom.items.length,
+    rows = page.locator('tbody tr:not(.ag-group)'),
+    filter = page.locator('[data-role=filter]');
+  await page.goto(url('bom'));
+  for (const i of [0, 1, 2]) await rows.nth(i).locator('input').check();
+  await filter.selectOption('Missing');
+  let { lines } = await exportCSV(page);
+  expect(lines[0].split(',').at(-1)).toBe('"Done"');
+  expect(lines.length).toBe(count - 3 + 1);
+  expect(lines.slice(1).every((r) => r.endsWith(',"No"'))).toBe(true);
   await filter.selectOption('Done');
-  csv = await csvOf();
-  expect(csv.length).toBe(3 + 1);
-  expect(csv.slice(1).every((r) => r.endsWith(',"Yes"'))).toBe(true);
+  ({ lines } = await exportCSV(page));
+  expect(lines.length).toBe(3 + 1);
+  expect(lines.slice(1).every((r) => r.endsWith(',"Yes"'))).toBe(true);
   await filter.selectOption('All');
-  await expect(rows).toHaveCount(items.length);
-  csv = await csvOf();
-  expect(csv.slice(1).filter((r) => r.endsWith(',"Yes"')).length).toBe(3);
+  await expect(rows).toHaveCount(count);
+  ({ lines } = await exportCSV(page));
+  expect(lines.slice(1).filter((r) => r.endsWith(',"Yes"')).length).toBe(3);
 });
 
 test('BOM: the filter fits a 390 px phone and keeps its border and contrast in forced colors and dark', async ({
@@ -1634,6 +1644,11 @@ const replaceProgress = async (page, how, blocked) => {
   return { bom, wiring, tubing };
 };
 
+// the message of each way to replace the progress: saved, and with storage blocked
+const REPLACED = {
+  reset: ['Progress reset.', 'Reset for this visit'],
+  import: ['Progress imported.', 'Imported, but'],
+};
 for (const how of ['reset', 'import'])
   for (const blocked of [false, true]) {
     test(`progress ${how}${blocked ? ' with storage blocked' : ''}: Undo brings back the previous ticks in every component`, async ({
@@ -1644,15 +1659,7 @@ for (const how of ['reset', 'import'])
         parts = D.bom.items.length;
       // the status line carries the message and Undo; the other components offer nothing
       await expect(undoOf(tubing)).toBeVisible();
-      await expect(tubing.locator('.ag-message')).toContainText(
-        how === 'reset'
-          ? blocked
-            ? 'Reset for this visit'
-            : 'Progress reset.'
-          : blocked
-            ? 'Imported, but'
-            : 'Progress imported.',
-      );
+      await expect(tubing.locator('.ag-message')).toContainText(REPLACED[how][Number(blocked)]);
       await expect(page.locator('.ag-message [data-action=undo-progress]')).toHaveCount(1);
       await expect(tubing.locator('.ag-message')).toHaveAttribute('role', 'status');
       await expect(wiring.locator('.ag-progress')).toHaveText(`0 / ${wires} checked`);
@@ -2323,26 +2330,19 @@ for (const [key, b] of boards) {
   test(`${key}: Export CSV writes every connection with its tick`, async ({ page }) => {
     await page.goto(url(key));
     await ready(page);
-    const csvOf = async () => {
-      const download = page.waitForEvent('download');
-      await page.locator('[data-action=export]').click();
-      const file = await download;
-      expect(file.suggestedFilename()).toBe(`${key}.csv`);
-      return readFileSync(await file.path(), 'utf8')
-        .replace(/^\ufeff/, '')
-        .split('\r\n');
-    };
-    let csv = await csvOf();
-    expect(csv[0]).toBe('"No","From","To","Color","Cable","Size","Done"');
-    expect(csv.length).toBe(all.length + 1);
-    expect(csv[1]).toBe(
+    const csv = await exportCSV(page);
+    expect(csv.name).toBe(`${key}.csv`);
+    expect(csv.lines[0]).toBe('"No","From","To","Color","Cable","Size","Done"');
+    expect(csv.lines.length).toBe(all.length + 1);
+    expect(csv.lines[1]).toBe(
       connectionCells(b, all[0])
         .map((v) => `"${v}"`)
         .join(','),
     );
     await page.locator('.ag-wire-row [data-check]').first().check();
-    csv = await csvOf();
-    expect(csv.filter((r) => r.endsWith(',"Yes"')).length).toBe(1);
+    const ticked = await exportCSV(page);
+    expect(ticked.name).toBe(csv.name);
+    expect(ticked.lines.filter((r) => r.endsWith(',"Yes"')).length).toBe(1);
     // the print list follows the tick
     await expect(page.locator('.ag-print-list td:last-child', { hasText: 'Yes' })).toHaveCount(1);
   });

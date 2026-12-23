@@ -27,7 +27,11 @@ const rows = (t: string) =>
         .split(' | ')
         .map((cell) => cell.replace(/^`|`$/g, '')),
     );
-const byPath = (t: string) => Object.fromEntries(rows(t).map((r) => [r[0], r]));
+// the cells of a table by the path in the first column; a path without a row has none
+const byPath = (t: string) => {
+  const found = new Map(rows(t).map((r) => [r[0], r]));
+  return (path: string) => found.get(path) ?? [];
+};
 
 test('snippets: a whole file, a dedented section without nested markers, a line range, indented like the line', () => {
   const dir = mkdtempSync(join(tmpdir(), 'snippet-'));
@@ -49,24 +53,24 @@ test('snippets: a whole file, a dedented section without nested markers, a line 
 
 test('board table walks maps, arrays and refs', () => {
   const r = byPath(schemaTable('board'));
-  assert.deepEqual(r['boards.<key>.title']?.slice(1, 3), ['string', 'yes']);
-  assert.equal(r['boards.<key>.size']?.[1], 'array of number'); // $ref to point, with the board's own description
-  assert.match(r['boards.<key>.size']?.[3] ?? '', /drawing width/);
-  assert.equal(r['boards.<key>.steps[].connections[].no']?.[1], 'string');
-  assert.equal(r['boards.<key>.legend[].text']?.[2], 'yes'); // object alternative of a oneOf item
-  assert.match(r['boards.<key>.scope']?.[1] ?? '', /^one of/);
-  assert.ok(!r['boards.<key>.steps[]'] && r['boards.<key>.steps']); // no second row for the list's elements
-  assert.equal(r['boards.<key>.areas.<key>.glands']?.[1], 'array of array of [number, string]');
+  assert.deepEqual(r('boards.<key>.title').slice(1, 3), ['string', 'yes']);
+  assert.equal(r('boards.<key>.size')[1], 'array of number'); // $ref to point, with the board's own description
+  assert.match(r('boards.<key>.size')[3] ?? '', /drawing width/);
+  assert.equal(r('boards.<key>.steps[].connections[].no')[1], 'string');
+  assert.equal(r('boards.<key>.legend[].text')[2], 'yes'); // object alternative of a oneOf item
+  assert.match(r('boards.<key>.scope')[1] ?? '', /^one of/);
+  assert.deepEqual([r('boards.<key>.steps[]').length, r('boards.<key>.steps').length], [0, 4]); // no second row for the list's elements
+  assert.equal(r('boards.<key>.areas.<key>.glands')[1], 'array of array of [number, string]');
 });
 
 test('steps table walks the items and the shared note; MDX characters in a meaning are escaped', () => {
   const r = byPath(schemaTable('steps'));
-  assert.equal(r['steps.items']?.[2], 'yes');
-  assert.equal(r['steps.items[].id']?.[2], 'yes');
-  assert.match(r['steps.items[].id']?.[3] ?? '', /step-\\<id>/);
-  assert.equal(r['steps.items[].note']?.[1], 'string or object'); // $ref to the note shared with a board's steps
-  assert.match(r['steps.items[].note.level']?.[1] ?? '', /^one of/);
-  assert.equal(r['steps.items[].parts']?.[1], 'array of string');
+  assert.equal(r('steps.items')[2], 'yes');
+  assert.equal(r('steps.items[].id')[2], 'yes');
+  assert.match(r('steps.items[].id')[3] ?? '', /step-\\<id>/);
+  assert.equal(r('steps.items[].note')[1], 'string or object'); // $ref to the note shared with a board's steps
+  assert.match(r('steps.items[].note.level')[1] ?? '', /^one of/);
+  assert.equal(r('steps.items[].parts')[1], 'array of string');
 });
 
 test('root and BOM tables; an unknown table or a node without type fails', () => {
@@ -75,8 +79,8 @@ test('root and BOM tables; an unknown table or a node without type fails', () =>
     ['$schema', 'formatVersion', 'storage', 'bom', 'steps', 'boards', 'assembly', 'strings'],
   );
   const bom = byPath(schemaTable('bom'));
-  assert.equal(bom['bom.items[].qty']?.[1], 'integer or string');
-  assert.equal(bom['bom.items[].id']?.[2], 'yes');
+  assert.equal(bom('bom.items[].qty')[1], 'integer or string');
+  assert.equal(bom('bom.items[].id')[2], 'yes');
   assert.throws(() => schemaTable('nothing'), /nothing/);
   const schema = { type: 'object', properties: { x: { description: 'anything' } } };
   assert.throws(() => walk(schema, schema, 'root', true), /root\.x/);
@@ -124,10 +128,7 @@ test('files table and precache list the shipped files with sizes, licenses and n
   assert.deepEqual(real.slice(0, 3), ['buildguide.css', 'buildguide.js', 'buildguide-board.js']);
   const modules = real.filter((name) => !name.includes('/')).slice(3); // every buildguide-<name>.js on demand, sorted
   assert.ok(modules.includes('buildguide-progress.js'));
-  assert.deepEqual(
-    modules,
-    [...modules].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)),
-  );
+  assert.deepEqual(modules, [...modules].sort());
   const lines = precacheLines(SRC).split('\n');
   assert.equal(lines[0], "  '/assets/buildguide-<version>/buildguide.css',");
   assert.equal(lines.length, real.length);

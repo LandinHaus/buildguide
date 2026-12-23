@@ -31,6 +31,41 @@ const require = createRequire(import.meta.url);
 // the BuildGuide logos of @landinhaus/brand, served at the site root
 const logos = dirname(require.resolve('@landinhaus/brand/buildguide/buildguide-light.svg'));
 
+const plugins: Config['plugins'] = [
+  ['@docusaurus/plugin-content-docs', { routeBasePath: '/', sidebarPath: './sidebars.ts' } satisfies DocsOptions],
+  require.resolve('@docusaurus/plugin-sitemap'),
+  // the plugin of this repository (packages/docusaurus): docs and plugin are released together
+  [require.resolve('@landinhaus/docusaurus-plugin-buildguide'), { data, guides }],
+  // the search index of the built site (scripts/search.mts), in its own process: the config loader cannot
+  // require the ESM-only pagefind package
+  ({ siteDir }) => ({
+    name: 'search-index',
+    postBuild: ({ outDir }) => {
+      execFileSync(process.execPath, ['scripts/search.mts', outDir], { cwd: siteDir, stdio: 'inherit' });
+    },
+  }),
+  // the data schema at the path its $id names (scripts/schema.mts)
+  () => ({ name: 'schema', postBuild: ({ outDir }) => void serveSchema(outDir) }),
+];
+
+const navbar = async (): Promise<UserThemeConfig['navbar']> => ({
+  // the wordmark names the site: dark ink on the light navbar, light on the dark one
+  logo: { alt: site.title, src: 'buildguide-light.svg', srcDark: 'buildguide-dark.svg' },
+  items: [
+    { type: 'doc', docId: 'example/index', label: 'Live example', position: 'left', activeBasePath: 'example' },
+    // every page but the home page and the example guide is a docs page
+    {
+      to: '/core/',
+      label: 'Docs',
+      position: 'left',
+      activeBaseRegex: '/(core|docusaurus|examples|data-format|theming|reference|testing|offline)/$',
+    },
+    // read once per build, the browser makes no request to GitHub
+    { type: 'custom-repo', repo: site.repo, facts: await repoFacts(site.repo), position: 'right' },
+    { type: 'search', position: 'right' },
+  ],
+});
+
 const config = async (): Promise<Config> => ({
   title: site.title,
   tagline: site.description,
@@ -57,40 +92,9 @@ const config = async (): Promise<Config> => ({
       { customCss: ['./src/css/buildguide-site.css'] } satisfies ThemeOptions,
     ],
   ],
-  plugins: [
-    ['@docusaurus/plugin-content-docs', { routeBasePath: '/', sidebarPath: './sidebars.ts' } satisfies DocsOptions],
-    require.resolve('@docusaurus/plugin-sitemap'),
-    // the plugin of this repository (packages/docusaurus): docs and plugin are released together
-    [require.resolve('@landinhaus/docusaurus-plugin-buildguide'), { data, guides }],
-    // the search index of the built site (scripts/search.mts), in its own process: the config loader cannot
-    // require the ESM-only pagefind package
-    ({ siteDir }) => ({
-      name: 'search-index',
-      postBuild: ({ outDir }) => {
-        execFileSync(process.execPath, ['scripts/search.mts', outDir], { cwd: siteDir, stdio: 'inherit' });
-      },
-    }),
-    // the data schema at the path its $id names (scripts/schema.mts)
-    () => ({ name: 'schema', postBuild: ({ outDir }) => void serveSchema(outDir) }),
-  ],
+  plugins,
   themeConfig: {
-    navbar: {
-      // the wordmark names the site: dark ink on the light navbar, light on the dark one
-      logo: { alt: site.title, src: 'buildguide-light.svg', srcDark: 'buildguide-dark.svg' },
-      items: [
-        { type: 'doc', docId: 'example/index', label: 'Live example', position: 'left', activeBasePath: 'example' },
-        // every page but the home page and the example guide is a docs page
-        {
-          to: '/core/',
-          label: 'Docs',
-          position: 'left',
-          activeBaseRegex: '/(core|docusaurus|examples|data-format|theming|reference|testing|offline)/$',
-        },
-        // read once per build, the browser makes no request to GitHub
-        { type: 'custom-repo', repo: site.repo, facts: await repoFacts(site.repo), position: 'right' },
-        { type: 'search', position: 'right' },
-      ],
-    },
+    navbar: await navbar(),
     footer: {
       links: [
         { label: 'Releases', href: `${repo}/releases` },

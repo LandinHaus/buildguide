@@ -100,8 +100,8 @@ test('command line: the schema before the rules, --json prints the problems of e
   );
 });
 
-test('command line: the files the guide names are on disk, BOM images with --assets', () => {
-  const cli = new URL('../lib/buildguide-check.mjs', import.meta.url).pathname;
+// a guide whose models, downloads and images are partly on disk
+const guideOnDisk = () => {
   const dir = mkdtempSync(join(tmpdir(), 'bg-')),
     file = join(dir, 'guide.json');
   mkdirSync(join(dir, 'models'));
@@ -142,6 +142,11 @@ test('command line: the files the guide names are on disk, BOM images with --ass
       },
     }),
   );
+  return { dir, file, long: models.long };
+};
+test('command line: the files the guide names are on disk, BOM images with --assets', () => {
+  const cli = new URL('../lib/buildguide-check.mjs', import.meta.url).pathname;
+  const { dir, file, long } = guideOnDisk();
   const run = (...args) => {
     try {
       execFileSync('node', [cli, ...args], { encoding: 'utf8', stdio: 'pipe' });
@@ -154,7 +159,7 @@ test('command line: the files the guide names are on disk, BOM images with --ass
     'assembly: model gone file models/gone.stl not found',
     'assembly: model folder file models/folder.stl not found',
     'assembly: model slash file models%2Fhere.stl not found',
-    `assembly: model long file ${models.long} not found`,
+    `assembly: model long file ${long} not found`,
     'assembly: download 2 file cad/gone.step not found',
   ];
   const without = run(file);

@@ -17,15 +17,11 @@ test('stars, forks and the latest release tag, with the token when given', async
 });
 
 test('without a release the newest tag is used', async () => {
-  const facts = await repoFacts('o/r', undefined, (url) =>
-    Promise.resolve(
-      url.endsWith('/releases/latest')
-        ? json({}, 404)
-        : url.endsWith('/tags')
-          ? json([{ name: 'v0.3.0' }, { name: 'v0.2.0' }])
-          : json({ stargazers_count: 1, forks_count: 0 }),
-    ),
-  );
+  const facts = await repoFacts('o/r', undefined, async (url) => {
+    if (url.endsWith('/releases/latest')) return json({}, 404);
+    if (url.endsWith('/tags')) return json([{ name: 'v0.3.0' }, { name: 'v0.2.0' }]);
+    return json({ stargazers_count: 1, forks_count: 0 });
+  });
   assert.deepEqual(facts, { tag: 'v0.3.0', stars: 1, forks: 0 });
 });
 

@@ -68,25 +68,33 @@ function describeType(schema: Node, node: Node, path: string): string {
 
 type Row = [path: string, kind: string, required: string, meaning: string];
 
+// the rows of an object's properties
+const propertyRows = (schema: Node, { properties, required }: Node, path: string): Row[] =>
+  Object.entries(properties ?? {}).flatMap(([key, child]) =>
+    walk(schema, child, `${path}.${key}`, !!required?.includes(key)),
+  );
+// the rows of a list's elements
+const itemRows = (schema: Node, items: Node, path: string): Row[] => {
+  if (!items || typeof items !== 'object' || Array.isArray(items)) return [];
+  const item = resolve(schema, items);
+  // the element's own row would repeat the list's row
+  if ('properties' in item) return propertyRows(schema, item, path);
+  return 'oneOf' in item ? walk(schema, item, path, false) : [];
+};
+
 /** Rows of a node and everything below it. */
 export function walk(schema: Node, node: Node, path: string, required: boolean): Row[] {
   const n = resolve(schema, node);
   let meaning: string = n.description ?? '';
   if ('propertyNames' in n) meaning = `${meaning} Keys: ${n.propertyNames.enum.join(', ')}.`.trim();
-  const rows: Row[] = [[path, describeType(schema, n, path), required ? 'yes' : '', meaning]];
-  const children = (props: Node, req: string[] | undefined, prefix: string) => {
-    for (const [key, child] of Object.entries(props ?? {}))
-      rows.push(...walk(schema, child, `${prefix}.${key}`, !!req?.includes(key)));
-  };
-  children(n.properties, n.required, path);
+  const rows: Row[] = [
+    [path, describeType(schema, n, path), required ? 'yes' : '', meaning],
+    ...propertyRows(schema, n, path),
+  ];
   if (n.additionalProperties && typeof n.additionalProperties === 'object')
     rows.push(...walk(schema, n.additionalProperties, `${path}.<key>`, false));
-  const item = n.items && typeof n.items === 'object' && !Array.isArray(n.items) ? resolve(schema, n.items) : {};
-  // the element's own row would repeat the list's row
-  if ('properties' in item) children(item.properties, item.required, `${path}[]`);
-  else if ('oneOf' in item) rows.push(...walk(schema, item, `${path}[]`, false));
-  for (const alternative of n.oneOf ?? [])
-    if ('properties' in alternative) children(alternative.properties, alternative.required, path);
+  rows.push(...itemRows(schema, n.items, `${path}[]`));
+  for (const alternative of n.oneOf ?? []) rows.push(...propertyRows(schema, alternative, path));
   return rows;
 }
 
@@ -155,9 +163,7 @@ export function fetched(
       .map((e) => relative(src, join(e.parentPath, e.name)).split(sep).join('/')),
     ...extra.map((v) => v.path),
   ];
-  // code point order, as Python's sorted()
-  const sorted = (a: string[]) => a.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
-  return [...own, ...sorted(modules), ...sorted(nested)];
+  return [...own, ...modules.sort(), ...nested.sort()];
 }
 
 /** The core files as the quoted URLs of the service worker example on the offline page. */
