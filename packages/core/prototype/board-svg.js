@@ -96,12 +96,21 @@
     return out;
   };
 
-  // the grid of the free space: the edges of every box (grown by `buffer`), the points where wires leave the terminals, the middle of wide gaps
-  function attempt(obstacles, pins, wires, buffer, o) {
-    // inside the board: the fences of the glands reach far above it, and a wire must not go round their tops
-    const [W, H] = o.bounds ?? [Infinity, Infinity],
-      inset = o.bounds ? 6 : -Infinity;
-    const boxes = obstacles
+  // the grid lines of one axis: every edge and terminal once, and the middle of wide gaps
+  const axis = (list) => {
+    const u = [...new Set(list.map(q3))].sort((p, q) => p - q).map((v) => v / 1000),
+      out = [];
+    u.forEach((v, i) => {
+      if (i && v - u[i - 1] >= 16) out.push((v + u[i - 1]) / 2);
+      out.push(v);
+    });
+    return out;
+  };
+  // every box grown by `buffer`, inside the board: the fences of the glands reach far above it, and a wire must not go round their tops
+  function grown(obstacles, buffer, bounds) {
+    const [W, H] = bounds ?? [Infinity, Infinity],
+      inset = bounds ? 6 : -Infinity;
+    return obstacles
       .map((b) => ({
         x0: Math.max(b.x0 - buffer, inset),
         y0: Math.max(b.y0 - buffer, inset),
@@ -109,222 +118,265 @@
         y1: Math.min(b.y1 + buffer, H - inset),
       }))
       .filter((b) => b.x1 > b.x0 && b.y1 > b.y0);
-    const stubOf = (pin) => {
-      const b = pin.box;
-      return [
-        { x: pin.x, y: b.y0 - buffer },
-        { x: pin.x, y: b.y1 + buffer },
-        { x: b.x0 - buffer, y: pin.y },
-        { x: b.x1 + buffer, y: pin.y },
-      ][pin.dir];
+  }
+  // the point where a wire leaves the grown box of its terminal
+  const stubOf = ({ x, y, dir, box }, buffer) =>
+    [
+      { x, y: box.y0 - buffer },
+      { x, y: box.y1 + buffer },
+      { x: box.x0 - buffer, y },
+      { x: box.x1 + buffer, y },
+    ][dir];
+  // the outer grid lines: the border of the board, else a margin around the boxes
+  function limits(boxes, bounds) {
+    if (bounds) return { x: [6, bounds[0] - 6], y: [6, bounds[1] - 6] };
+    return {
+      x: [Math.min(...boxes.map((b) => b.x0)) - 24, Math.max(...boxes.map((b) => b.x1)) + 24],
+      y: [Math.min(...boxes.map((b) => b.y0)) - 24, Math.max(...boxes.map((b) => b.y1)) + 24],
     };
-    const ends = wires.map((w) => [pins[w.a], pins[w.b]]),
-      stubs = ends.map((e) => e.map(stubOf));
-    const axis = (list, lo, hi) => {
-      const u = [...new Set([...list, lo, hi].map(q3))].sort((p, q) => p - q).map((v) => v / 1000),
-        out = [];
-      u.forEach((v, i) => {
-        if (i && v - u[i - 1] >= 16) out.push((v + u[i - 1]) / 2);
-        out.push(v);
-      });
-      return out;
-    };
-    const xs = axis(
-      [...boxes.flatMap((b) => [b.x0, b.x1]), ...stubs.flat().map((p) => p.x)],
-      o.bounds ? inset : Math.min(...boxes.map((b) => b.x0)) - 24,
-      o.bounds ? W - inset : Math.max(...boxes.map((b) => b.x1)) + 24,
-    );
-    const ys = axis(
-      [...boxes.flatMap((b) => [b.y0, b.y1]), ...stubs.flat().map((p) => p.y)],
-      o.bounds ? inset : Math.min(...boxes.map((b) => b.y0)) - 24,
-      o.bounds ? H - inset : Math.max(...boxes.map((b) => b.y1)) + 24,
-    );
+  }
+  // the grid of the free space: the edges of every box, the points where wires leave the terminals, the middle of wide gaps
+  function gridOf(boxes, stubs, bounds) {
+    const limit = limits(boxes, bounds),
+      xs = axis([...boxes.flatMap((b) => [b.x0, b.x1]), ...stubs.map((p) => p.x), ...limit.x]),
+      ys = axis([...boxes.flatMap((b) => [b.y0, b.y1]), ...stubs.map((p) => p.y), ...limit.y]);
     const ix = new Map(xs.map((v, i) => [q3(v), i])),
       iy = new Map(ys.map((v, i) => [q3(v), i]));
     const nx = xs.length,
       ny = ys.length,
-      cw = nx - 1,
-      N = nx * ny;
+      cw = nx - 1;
     const cell = new Uint8Array(cw * (ny - 1)); // 1: inside some box
     for (const b of boxes)
       for (let j = iy.get(q3(b.y0)); j < iy.get(q3(b.y1)); j++)
-        for (let i = ix.get(q3(b.x0)); i < ix.get(q3(b.x1)); i++) cell[j * cw + i] = 1;
+        cell.fill(1, j * cw + ix.get(q3(b.x0)), j * cw + ix.get(q3(b.x1)));
     // an edge is shut when both its sides are inside boxes; along the border of a box it is free
-    const shut = (i, j, d) =>
-      d < 2
-        ? i > 0 && i < cw && cell[(d ? j : j - 1) * cw + i - 1] && cell[(d ? j : j - 1) * cw + i]
-        : j > 0 && j < ny - 1 && cell[(j - 1) * cw + (d === 3 ? i : i - 1)] && cell[j * cw + (d === 3 ? i : i - 1)];
-    const useH = new Uint16Array(N),
-      useV = new Uint16Array(N),
-      pass = new Uint16Array(N * 2); // wires per edge, and straight through a node (horizontal, vertical)
-    const edge = (n, d) => (d < 2 ? [useV, d ? n : n - nx] : [useH, d === 3 ? n : n - 1]);
-    const result = [];
-    const length2 = (w) => Math.abs(ends[w][0].x - ends[w][1].x) + Math.abs(ends[w][0].y - ends[w][1].y);
-    const order = wires
-      .map((_, w) => w)
-      .sort((a, b) =>
-        o.order === 'short' ? length2(a) - length2(b) : o.order === 'long' ? length2(b) - length2(a) : a - b,
-      );
-    order.forEach((w) => {
-      const [pa, pb] = ends[w],
-        [sa, sb] = stubs[w],
-        start = iy.get(q3(sa.y)) * nx + ix.get(q3(sa.x)),
-        goal = iy.get(q3(sb.y)) * nx + ix.get(q3(sb.x)),
-        want = pb.dir ^ 1;
-      const gx = xs[goal % nx],
-        gy = ys[Math.trunc(goal / nx)],
-        h = (n) => Math.abs(xs[n % nx] - gx) + Math.abs(ys[Math.trunc(n / nx)] - gy);
-      const dist = new Float64Array(N * 4).fill(Infinity),
-        prev = new Int32Array(N * 4).fill(-1),
-        open = heap();
-      const s0 = start * 4 + pa.dir;
-      dist[s0] = 0;
-      open.push(h(start), s0);
-      let best = Infinity,
-        last = -1;
-      while (open.size) {
-        const [f, s] = open.pop(),
-          n = s >> 2,
-          hd = s & 3,
-          g = dist[s];
-        if (f >= best) break;
-        if (f > g + h(n) + 1e-9) continue; // a state that was improved after it was queued
-        if (n === goal) {
-          const total = g + (hd === want ? 0 : o.bend);
-          if (total < best) {
-            best = total;
-            last = s;
-          }
-          continue;
-        }
+    const shutV = (i, row) => i > 0 && i < cw && cell[row * cw + i - 1] && cell[row * cw + i];
+    const shutH = (col, j) => j > 0 && j < ny - 1 && cell[(j - 1) * cw + col] && cell[j * cw + col];
+    return {
+      nx,
+      size: nx * ny,
+      node: (p) => iy.get(q3(p.y)) * nx + ix.get(q3(p.x)),
+      at: (n) => ({ x: xs[n % nx], y: ys[Math.trunc(n / nx)] }),
+      // the node one step from `n` in direction `d`, -1 when there is none or the edge is shut
+      next(n, d) {
         const i = n % nx,
-          j = Math.trunc(n / nx);
-        for (let d = 0; d < 4; d++) {
-          if (d === (hd ^ 1)) continue;
-          const i2 = i + STEP[d][0],
-            j2 = j + STEP[d][1];
-          if (i2 < 0 || j2 < 0 || i2 >= nx || j2 >= ny || shut(i, j, d)) continue;
-          const n2 = j2 * nx + i2,
-            len = Math.abs(xs[i2] - xs[i]) + Math.abs(ys[j2] - ys[j]),
-            [use, at] = edge(n, d);
-          let c = g + len;
-          if (d !== hd) c += o.bend;
-          else if (n !== start && pass[n * 2 + (d < 2 ? 0 : 1)]) c += o.cross;
-          if (use[at]) c += o.share + len / 2;
-          const s2 = n2 * 4 + d;
-          if (c < dist[s2]) {
-            dist[s2] = c;
-            prev[s2] = s;
-            open.push(c + h(n2), s2);
-          }
-        }
+          j = Math.trunc(n / nx),
+          i2 = i + STEP[d][0],
+          j2 = j + STEP[d][1];
+        if (i2 < 0 || j2 < 0 || i2 >= nx || j2 >= ny) return -1;
+        return (d < 2 ? shutV(i, Math.min(j, j2)) : shutH(Math.min(i, i2), j)) ? -1 : j2 * nx + i2;
+      },
+    };
+  }
+
+  // the wires on the grid so far: how many run along each edge, and straight through each node (horizontal, vertical)
+  function traffic({ nx, size }) {
+    const useH = new Uint16Array(size),
+      useV = new Uint16Array(size),
+      pass = new Uint16Array(size * 2);
+    const edge = (n, d) => (d < 2 ? [useV, d ? n : n - nx] : [useH, d === 3 ? n : n - 1]);
+    return {
+      shared(n, d) {
+        const [use, at] = edge(n, d);
+        return use[at];
+      },
+      crossed: (n, d) => pass[n * 2 + (d < 2 ? 0 : 1)],
+      add(states) {
+        states.forEach((s, k) => {
+          if (!k) return;
+          const [use, at] = edge(states[k - 1] >> 2, s & 3);
+          use[at]++;
+          if (k < states.length - 1 && (states[k + 1] & 3) === (s & 3)) pass[(s >> 2) * 2 + ((s & 3) < 2 ? 1 : 0)]++;
+        });
+      },
+    };
+  }
+  const apart = (p, q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+
+  // A* over (node, heading) from the stub of terminal `pa` to that of `pb`: the states of the best way, null when there is none
+  function search(grid, used, wire, o) {
+    const start = grid.node(wire.stubs[0]),
+      goal = grid.node(wire.stubs[1]),
+      want = wire.ends[1].dir ^ 1,
+      aim = grid.at(goal),
+      h = (n) => apart(grid.at(n), aim);
+    const dist = new Float64Array(grid.size * 4).fill(Infinity),
+      prev = new Int32Array(grid.size * 4).fill(-1),
+      open = heap();
+    // the cost of one step: its length, a bend or a crossing, and an edge another wire uses
+    const step = (n, n2, d, hd) => {
+      const len = apart(grid.at(n), grid.at(n2));
+      let c = dist[n * 4 + hd] + len;
+      if (d !== hd) c += o.bend;
+      else if (n !== start && used.crossed(n, d)) c += o.cross;
+      return used.shared(n, d) ? c + (o.share + len / 2) : c;
+    };
+    const expand = (s) => {
+      const n = s >> 2,
+        hd = s & 3;
+      for (let d = 0; d < 4; d++) {
+        const n2 = d === (hd ^ 1) ? -1 : grid.next(n, d);
+        if (n2 < 0) continue;
+        const c = step(n, n2, d, hd),
+          s2 = n2 * 4 + d;
+        if (c >= dist[s2]) continue;
+        dist[s2] = c;
+        prev[s2] = s;
+        open.push(c + h(n2), s2);
       }
-      if (last < 0) {
-        result[w] = null;
-        return;
+    };
+    const s0 = start * 4 + wire.ends[0].dir;
+    dist[s0] = 0;
+    open.push(h(start), s0);
+    const last = nearest(open, dist, { goal, want, h, bend: o.bend, expand });
+    if (last < 0) return null;
+    const states = [];
+    for (let s = last; s >= 0; s = prev[s]) states.unshift(s);
+    return states;
+  }
+  // works the queue off until no state in it can be better than the best arrival, -1 when nothing arrives
+  function nearest(open, dist, { goal, want, h, bend, expand }) {
+    let best = Infinity,
+      last = -1;
+    while (open.size) {
+      const [f, s] = open.pop(),
+        n = s >> 2,
+        g = dist[s];
+      if (f >= best) break;
+      if (f > g + h(n) + 1e-9) continue; // a state that was improved after it was queued
+      if (n !== goal) {
+        expand(s);
+        continue;
       }
-      const states = [];
-      for (let s = last; s >= 0; s = prev[s]) states.unshift(s);
-      states.forEach((s, k) => {
-        if (!k) return;
-        const [use, at] = edge(states[k - 1] >> 2, s & 3);
-        use[at]++;
-        if (k < states.length - 1 && (states[k + 1] & 3) === (s & 3)) pass[(s >> 2) * 2 + ((s & 3) < 2 ? 1 : 0)]++;
-      });
-      result[w] = simplify([
-        pa,
-        ...states.map((s) => ({ x: xs[(s >> 2) % nx], y: ys[Math.trunc((s >> 2) / nx)] })),
-        pb,
-      ]);
-    });
+      const total = g + ((s & 3) === want ? 0 : bend);
+      if (total < best) {
+        best = total;
+        last = s;
+      }
+    }
+    return last;
+  }
+
+  // the order in which wires are routed: by the distance of their terminals, or as given
+  const ORDER = { short: 1, long: -1 };
+  function attempt(obstacles, wires, buffer, o) {
+    const runs = wires.map((ends) => ({ ends, stubs: ends.map((p) => stubOf(p, buffer)) })),
+      grid = gridOf(
+        grown(obstacles, buffer, o.bounds),
+        runs.flatMap((r) => r.stubs),
+        o.bounds,
+      ),
+      used = traffic(grid),
+      result = [];
+    const span = (w) => apart(...wires[w]) * (ORDER[o.order] ?? 0);
+    const order = wires.map((_, w) => w).sort((a, b) => span(a) - span(b) || a - b);
+    for (const w of order) {
+      const states = search(grid, used, runs[w], o);
+      if (states) used.add(states);
+      result[w] = states && simplify([wires[w][0], ...states.map((s) => grid.at(s >> 2)), wires[w][1]]);
+    }
     return result;
   }
 
+  // the legs of every path that run across `perp`, each with its place `c` and its extent; the legs at the terminals are fixed
+  function legsOf(paths, perp, along) {
+    const segs = [];
+    for (const [w, pts] of paths.entries())
+      pts.slice(0, -1).forEach((p, k) => {
+        const q = pts[k + 1];
+        if (Math.abs(p[perp] - q[perp]) >= 0.01 || Math.abs(p[along] - q[along]) <= 0.01) return;
+        segs.push({
+          w,
+          k,
+          fixed: !k || k === pts.length - 2,
+          c: p[perp],
+          lo: Math.min(p[along], q[along]),
+          hi: Math.max(p[along], q[along]),
+        });
+      });
+    return segs;
+  }
+  // the legs that run side by side closer than `gap`, as groups
+  function bundles(segs, gap) {
+    const parent = segs.map((_, i) => i),
+      find = (i) => {
+        while (parent[i] !== i) i = parent[i];
+        return i;
+      };
+    const beside = (a, b) => Math.abs(a.c - b.c) < gap - 0.5 && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) > 1;
+    for (const [i, a] of segs.entries())
+      for (let j = i + 1; j < segs.length; j++) if (beside(a, segs[j])) parent[find(i)] = find(j);
+    return [...Map.groupBy(segs, (_, i) => find(i)).values()];
+  }
+  // the free room around a group of legs, up to the next parts on both sides
+  function roomAround(members, obstacles, perp, along) {
+    const cs = members.map((s) => s.c),
+      cMin = Math.min(...cs) + 0.5,
+      cMax = Math.max(...cs) - 0.5,
+      from = Math.min(...members.map((s) => s.lo)),
+      to = Math.max(...members.map((s) => s.hi));
+    let low = -Infinity,
+      high = Infinity;
+    for (const b of obstacles) {
+      if (b[`${along}0`] >= to || b[`${along}1`] <= from) continue;
+      const [near, far] = [b[`${perp}0`], b[`${perp}1`]];
+      if (far <= cMin) low = Math.max(low, far);
+      else if (near >= cMax) high = Math.min(high, near);
+    }
+    return [low, high];
+  }
+  function spread(members, [low, high], move, gap) {
+    const pinned = members.filter((s) => s.fixed).map((s) => s.c),
+      m = 4,
+      room = high - low - 2 * m;
+    if (room < 0) return;
+    const step = Math.min(gap, room / (members.length - 1)),
+      span = step * (members.length - 1),
+      mean = members.reduce((t, s) => t + s.c, 0) / members.length;
+    let at = Math.min(Math.max(mean - span / 2, low + m), high - m - span);
+    // a leg that came from and goes to the lower side lies below the others: fewer crossings
+    for (const s of members
+      .filter((s) => !s.fixed)
+      .sort((a, b) => move.side(a) - move.side(b) || a.c - b.c || a.w - b.w)) {
+      for (const f of pinned) if (Math.abs(at - f) < step - 0.5) at = f + step;
+      move.to(s, at);
+      at += step;
+    }
+  }
+  // a jog of a few pixels between two parallel legs, left by two nudges, is straightened
+  function straighten(pts) {
+    for (let i = 1; i < pts.length - 3; i++) {
+      const [p, q, r] = [pts[i], pts[i + 1], pts[i + 2]],
+        [axis, other] = Math.abs(p.y - q.y) < 0.01 ? ['x', 'y'] : ['y', 'x'];
+      if (
+        Math.abs(p[other] - q[other]) < 0.01 &&
+        Math.abs(p[axis] - q[axis]) < 3 &&
+        Math.abs(q[axis] - r[axis]) < 0.01
+      ) {
+        q[axis] = r[axis] = p[axis];
+      }
+    }
+  }
   // Parallel legs that run side by side are spread over the room between the parts. The legs at the terminals stay where they are
   // and the others keep clear of them.
   // shortcut: one pass, horizontal legs then vertical ones; the legs of a group keep to the room between the parts and do not look at each other's bends, upgrade to a nudging graph if crossings between groups show
   function nudge(paths, obstacles, o) {
-    for (const perp of ['y', 'x']) {
-      const along = perp === 'y' ? 'x' : 'y',
-        lo = `${perp}0`,
-        hi = `${perp}1`,
-        alo = `${along}0`,
-        ahi = `${along}1`;
-      const segs = [];
-      for (const [w, pts] of paths.entries())
-        for (const [k, p] of pts.entries()) {
-          const q = pts[k + 1];
-          if (q && Math.abs(p[perp] - q[perp]) < 0.01 && Math.abs(p[along] - q[along]) > 0.01)
-            segs.push({
-              w,
-              k,
-              fixed: !k || k === pts.length - 2,
-              c: p[perp],
-              lo: Math.min(p[along], q[along]),
-              hi: Math.max(p[along], q[along]),
-            });
-        }
-      const parent = segs.map((_, i) => i),
-        find = (i) => {
-          while (parent[i] !== i) i = parent[i];
-          return i;
-        };
-      for (const [i, a] of segs.entries())
-        for (const [j, b] of segs.entries()) {
-          if (j > i && Math.abs(a.c - b.c) < o.gap - 0.5 && Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo) > 1)
-            parent[find(i)] = find(j);
-        }
-      const groups = new Map();
-      for (const [i, s] of segs.entries()) groups.set(find(i), [...(groups.get(find(i)) ?? []), s]);
-      for (const members of groups.values()) {
-        const g = members.filter((s) => !s.fixed),
-          pinned = members.filter((s) => s.fixed).map((s) => s.c);
-        if (!g.length || members.length < 2) continue;
-        const cs = members.map((s) => s.c),
-          cMin = Math.min(...cs),
-          cMax = Math.max(...cs),
-          from = Math.min(...members.map((s) => s.lo)),
-          to = Math.max(...members.map((s) => s.hi));
-        let low = -Infinity,
-          high = Infinity;
-        for (const b of obstacles) {
-          if (!(b[alo] < to && b[ahi] > from)) continue;
-          if (b[hi] <= cMin + 0.5) low = Math.max(low, b[hi]);
-          else if (b[lo] >= cMax - 0.5) high = Math.min(high, b[lo]);
-        }
-        const m = 4,
-          room = high - low - 2 * m;
-        if (room < 0) continue;
-        const step = Math.min(o.gap, room / (members.length - 1)),
-          span = step * (members.length - 1),
-          mean = cs.reduce((t, c) => t + c, 0) / cs.length;
-        let at = Math.min(Math.max(mean - span / 2, low + m), high - m - span);
-        // a leg that came from and goes to the lower side lies below the others: fewer crossings
-        const side = (s) => {
-          const pts = paths[s.w];
-          return Math.sign(pts[s.k - 1][perp] - s.c) + Math.sign(pts[s.k + 2][perp] - s.c);
-        };
-        for (const s of g.sort((a, b) => side(a) - side(b) || a.c - b.c || a.w - b.w)) {
-          for (const f of pinned) if (Math.abs(at - f) < step - 0.5) at = f + step;
-          paths[s.w][s.k][perp] = paths[s.w][s.k + 1][perp] = at;
-          at += step;
-        }
-      }
+    for (const [perp, along] of [
+      ['y', 'x'],
+      ['x', 'y'],
+    ]) {
+      const move = {
+        // -2 to 2: the sides a leg comes from and goes to
+        side: ({ w, k, c }) => Math.sign(paths[w][k - 1][perp] - c) + Math.sign(paths[w][k + 2][perp] - c),
+        to({ w, k }, at) {
+          paths[w][k][perp] = paths[w][k + 1][perp] = at;
+        },
+      };
+      for (const members of bundles(legsOf(paths, perp, along), o.gap))
+        if (members.length > 1 && members.some((s) => !s.fixed))
+          spread(members, roomAround(members, obstacles, perp, along), move, o.gap);
     }
-    // a jog of a few pixels between two parallel legs, left by two nudges, is straightened
-    for (const pts of paths)
-      for (let i = 1; i < pts.length - 3; i++) {
-        const [p, q, r] = [pts[i], pts[i + 1], pts[i + 2]],
-          axis = Math.abs(p.y - q.y) < 0.01 ? 'x' : 'y',
-          other = axis === 'x' ? 'y' : 'x';
-        if (
-          Math.abs(p[other] - q[other]) < 0.01 &&
-          Math.abs(p[axis] - q[axis]) < 3 &&
-          Math.abs(q[axis] - r[axis]) < 0.01
-        ) {
-          q[axis] = r[axis] = p[axis];
-        }
-      }
+    for (const pts of paths) straighten(pts);
     return paths.map(simplify);
   }
 
@@ -333,15 +385,16 @@
     const o = { levels: [14, 8, 4, 0], gap: 14, bend: 80, cross: 500, share: 50, order: 'short', ...options };
     const pins = {};
     for (const b of obstacles) for (const p of b.pins) pins[p.key] = { ...p, dir: SIDE[p.side], box: b };
+    const ends = wires.map((w) => [pins[w.a], pins[w.b]]);
     let paths = [];
     // the room between parts shrinks with the buffer around them: the widest that finds a route for every wire wins
     if (wires.length)
       for (const buffer of o.levels) {
-        paths = attempt(obstacles, pins, wires, buffer, o);
+        paths = attempt(obstacles, ends, buffer, o);
         if (paths.every(Boolean)) break;
       }
     // no way round: the straight line, which is not orthogonal and shows
-    paths = paths.map((p, i) => p ?? [pins[wires[i].a], pins[wires[i].b]].map((q) => ({ x: q.x, y: q.y })));
+    paths = paths.map((p, i) => p ?? ends[i].map((q) => ({ x: q.x, y: q.y })));
     return nudge(paths, obstacles, o);
   }
 
@@ -390,561 +443,546 @@
     return `${d} L ${pts.at(-1).x} ${pts.at(-1).y}`;
   }
 
-  window.BuildGuideBoard = (root, B, options) => {
-    let disposed = false;
-    const [W, H] = B.size;
-    const kinds = B.kinds || {},
-      colors = B.colors || {},
-      parts = B.parts || {},
-      areas = B.areas || {};
-    const kindOf = (p) => {
-      const k = { ...DEFAULT_KIND, ...kinds[p.kind] };
-      return {
-        ...k,
-        fill: paint(k.fill, DEFAULT_KIND.fill),
-        stroke: paint(k.stroke, DEFAULT_KIND.stroke),
-        band: k.band === true || paint(k.band),
-      };
+  const kindOf = (B, p) => {
+    const k = { ...DEFAULT_KIND, ...B.kinds?.[p.kind] };
+    return {
+      ...k,
+      fill: paint(k.fill, DEFAULT_KIND.fill),
+      stroke: paint(k.stroke, DEFAULT_KIND.stroke),
+      band: k.band === true || paint(k.band),
     };
-    const colorOf = (c) => {
-      const k = colors[c.color];
-      return { ...k, line: paint(k?.line, '#64748b'), outline: paint(k?.outline, '#1f2937') };
-    };
+  };
+  // the look of a connection; a diode has its own
+  const colorOf = (B, c) => {
+    const k = B.colors?.[c.color],
+      outline = paint(k?.outline, '#1f2937');
+    if (k?.diode) return { diode: true, line: '#9ca3af', width: 3, outline, edge: '#4b5563', edgeWidth: 5 };
+    const width = k?.width || 4;
+    return { line: paint(k?.line, '#64748b'), width, outline, edge: outline, edgeWidth: width + 3 };
+  };
 
+  // ---- the parts of the drawing: each function adds its elements to `cells` and what the router keeps wires off to `boxes` ----
+  /** The empty drawing: its layers and what the other functions keep of it. */
+  function sheet([W, H]) {
     const holder = document.createElement('div');
     holder.className = 'joint-paper';
     holder.style.userSelect = 'none'; // a drag pans the board, it selects no text
     const canvas = svg('svg', { width: W, height: H }, holder),
       layers = svg('g', { class: 'joint-layers' }, canvas);
-    const cells = svg('g', { class: 'joint-cells-layer' }, layers),
-      labelsLayer = svg('g', { class: 'joint-labels-layer' }, layers);
-    const cell = (type, id, x, y, parent) =>
-      svg(
-        'g',
-        { class: 'joint-cell joint-element', 'model-id': id, 'data-type': type, transform: `translate(${x},${y})` },
-        parent,
-      );
-    const boxes = []; // what the router keeps wires off: {id, x0, y0, x1, y1, pins}
-
-    // areas (frame: false = a zone title inside another area), decorative props, parts with their terminals
-    const caption = (id, x, y, w, content, fill, size) => {
-      const g = cell('buildguide.Caption', id, x, y, cells);
-      text(
-        'label',
-        content,
-        {
-          x: 0,
-          y: 14,
-          'font-size': size || 14,
-          'font-weight': 700,
-          fill,
-          stroke: '#ffffff',
-          'stroke-width': 4,
-          'paint-order': 'stroke',
-        },
-        g,
-      );
-      boxes.push({ id, x0: x, y0: y, x1: x + w, y1: y + 18, pins: [] });
+    return {
+      holder,
+      canvas,
+      layers,
+      cells: svg('g', { class: 'joint-cells-layer' }, layers),
+      labelsLayer: svg('g', { class: 'joint-labels-layer' }, layers),
+      boxes: [], // {id, x0, y0, x1, y1, pins}
+      partEls: {},
+      portEls: {},
     };
-    for (const [key, a] of Object.entries(areas)) {
-      const frame = a.frame !== false,
-        tone = paint(a.color, '#64748b');
-      if (frame)
-        sel(
-          'rect',
-          'body',
-          {
-            width: a.size[0],
-            height: a.size[1],
-            rx: 12,
-            fill: '#f8fafc',
-            stroke: tone,
-            'stroke-width': 1.5,
-            'stroke-dasharray': '6 5',
-          },
-          cell('buildguide.Area', 'area-' + key, a.at[0], a.at[1], cells),
-        );
-      caption(
-        'caption-' + key,
-        a.at[0] + (frame ? 14 : 0),
-        a.at[1] + (frame ? 10 : 0),
-        a.title.length * 8,
-        a.title,
-        tone,
-      );
-      for (const [x, name] of a.glands || []) caption('gland-' + name, x + 26, a.at[1] - 9, 22, name, tone, 12);
-    }
-    for (const [i, p] of (B.props || []).entries()) {
-      const g = cell('standard.Rectangle', 'prop-' + i, p.at[0], p.at[1], cells);
+  }
+  const cell = (type, id, [x, y], parent) =>
+    svg(
+      'g',
+      { class: 'joint-cell joint-element', 'model-id': id, 'data-type': type, transform: `translate(${x},${y})` },
+      parent,
+    );
+  function caption(s, id, [x, y], { content, width, fill, size = 14 }) {
+    text(
+      'label',
+      content,
+      {
+        x: 0,
+        y: 14,
+        'font-size': size,
+        'font-weight': 700,
+        fill,
+        stroke: '#ffffff',
+        'stroke-width': 4,
+        'paint-order': 'stroke',
+      },
+      cell('buildguide.Caption', id, [x, y], s.cells),
+    );
+    s.boxes.push({ id, x0: x, y0: y, x1: x + width, y1: y + 18, pins: [] });
+  }
+  // an area (frame: false = a zone title inside another area)
+  function addArea(s, key, a) {
+    const frame = a.frame !== false,
+      fill = paint(a.color, '#64748b'),
+      [x, y] = a.at;
+    if (frame)
       sel(
         'rect',
         'body',
-        { width: p.size[0], height: p.size[1], rx: 4, fill: '#e5e7eb', stroke: '#475569', 'stroke-width': 2 },
-        g,
-      );
-      text(
-        'label',
-        p.name,
         {
-          x: p.size[0] / 2,
-          y: p.size[1] / 2,
-          'text-anchor': 'middle',
-          dy: '.35em',
-          'font-size': 12,
-          'font-weight': 600,
-          fill: '#475569',
+          width: a.size[0],
+          height: a.size[1],
+          rx: 12,
+          fill: '#f8fafc',
+          stroke: fill,
+          'stroke-width': 1.5,
+          'stroke-dasharray': '6 5',
         },
-        g,
+        cell('buildguide.Area', 'area-' + key, a.at, s.cells),
       );
-      boxes.push({
-        id: 'prop-' + i,
-        x0: p.at[0],
-        y0: p.at[1],
-        x1: p.at[0] + p.size[0],
-        y1: p.at[1] + p.size[1],
-        pins: [],
-      });
-    }
+    const title = { content: a.title, width: a.title.length * 8, fill };
+    caption(s, 'caption-' + key, frame ? [x + 14, y + 10] : a.at, title);
+    for (const [gx, name] of a.glands || [])
+      caption(s, 'gland-' + name, [gx + 26, y - 9], { content: name, width: 22, fill, size: 12 });
+  }
+  function addProp(s, p, i) {
+    const id = 'prop-' + i,
+      [w, h] = p.size,
+      g = cell('standard.Rectangle', id, p.at, s.cells);
+    sel('rect', 'body', { width: w, height: h, rx: 4, fill: '#e5e7eb', stroke: '#475569', 'stroke-width': 2 }, g);
+    text(
+      'label',
+      p.name,
+      {
+        x: w / 2,
+        y: h / 2,
+        'text-anchor': 'middle',
+        dy: '.35em',
+        'font-size': 12,
+        'font-weight': 600,
+        fill: '#475569',
+      },
+      g,
+    );
+    s.boxes.push({ id, x0: p.at[0], y0: p.at[1], x1: p.at[0] + w, y1: p.at[1] + h, pins: [] });
+  }
 
-    const wires = svg('g', { class: 'joint-wires-layer' }, cells); // above the frames, titles and props, below the parts: terminal numbers stay readable
-
-    // where a terminal sits, in board coordinates: spread evenly along its side, the kind may move it in
-    const portAt = (id, pin) => {
-      const p = parts[id],
-        k = kindOf(p),
-        inset = k.inset || 0,
-        offset = k.offset || {},
-        [w, h] = p.size;
-      const side = Object.keys(p.ports).find((s) => p.ports[s].includes(pin)),
-        list = p.ports[side],
-        t = (list.indexOf(pin) + 0.5) / list.length;
-      const [x, y] = {
-        left: [inset, t * h],
-        right: [w - inset, t * h],
-        top: [t * w, offset.top || 0],
-        bottom: [t * w, h + (offset.bottom || 0)],
-      }[side];
-      return { x: p.at[0] + x, y: p.at[1] + y, side };
-    };
-    const portEls = {};
-    const partEls = {};
-    for (const [id, p] of Object.entries(parts)) {
-      const k = kindOf(p),
-        [w, h] = p.size;
-      const g = cell('buildguide.Part', id, p.at[0], p.at[1], cells);
-      partEls[id] = g;
-      const body = k.round
-        ? { fill: paint(p.color, k.fill), stroke: k.stroke, rx: w / 2 }
-        : { fill: k.fill, stroke: k.stroke, ...(k.rx != null && { rx: k.rx }) };
-      sel('rect', 'body', { width: w, height: h, rx: 6, 'stroke-width': 1.5, ...body }, g);
+  // where a terminal sits, in board coordinates: spread evenly along its side, the kind may move it in
+  const portAt = (B, id, pin) => {
+    const p = B.parts[id],
+      { inset = 0, offset = {} } = kindOf(B, p),
+      [w, h] = p.size;
+    const side = Object.keys(p.ports).find((s) => p.ports[s].includes(pin)),
+      list = p.ports[side],
+      t = (list.indexOf(pin) + 0.5) / list.length;
+    const [x, y] = {
+      left: [inset, t * h],
+      right: [w - inset, t * h],
+      top: [t * w, offset.top || 0],
+      bottom: [t * w, h + (offset.bottom || 0)],
+    }[side];
+    return { x: p.at[0] + x, y: p.at[1] + y, side };
+  };
+  // a terminal: its name in a ring, or a dot in the color of its core
+  function terminal(pin, [x, y], core, parent) {
+    const port = svg('g', { class: 'joint-port', transform: `translate(${x},${y})` }, parent);
+    return [
       sel(
-        'rect',
-        'band',
-        k.band
-          ? { x: w - 14, y: 0, width: 7, height: h, fill: k.band === true ? '#d1d5db' : k.band }
-          : { display: 'none' },
-        g,
-      );
+        'circle',
+        'pb',
+        core ? { r: 6, fill: core, stroke: core } : { r: 9.5, fill: '#e5e7eb', stroke: '#9ca3af', 'stroke-width': 1 },
+        port,
+      ),
       text(
-        'title',
-        p.name || '',
+        'pt',
+        core ? '' : PIN_TEXT[pin] || pin,
         {
-          x: w / 2,
-          y: p.ports?.top ? 24 : -10,
           'text-anchor': 'middle',
-          'font-size': 14,
-          'font-weight': 800,
-          fill: '#17202a',
-          ...(p.ports?.top && inkOn(body.fill)),
+          y: 3.6,
+          'font-size': pin.length > 2 ? 8.5 : 10,
+          'font-weight': 700,
+          fill: '#475569',
+          'pointer-events': 'none',
         },
-        g,
-      );
-      text(
-        'sub',
-        p.sub || '',
-        {
-          x: w / 2,
-          y: p.ports?.bottom ? h - 14 : h + 17,
-          'text-anchor': 'middle',
-          'font-size': 11.5,
-          'font-weight': 600,
-          fill: '#5b6672',
-          ...(p.ports?.bottom && inkOn(body.fill)),
-        },
-        g,
-      );
-      const pins = [];
-      for (const [side, names] of Object.entries(p.ports || {}))
-        for (const pin of names) {
-          const at = portAt(id, pin),
-            core = paint(k.pins?.[pin]),
-            port = svg('g', { class: 'joint-port', transform: `translate(${at.x - p.at[0]},${at.y - p.at[1]})` }, g);
-          portEls[id + ':' + pin] = [
-            sel(
-              'circle',
-              'pb',
-              core
-                ? { r: 6, fill: core, stroke: core }
-                : { r: 9.5, fill: '#e5e7eb', stroke: '#9ca3af', 'stroke-width': 1 },
-              port,
-            ),
-            text(
-              'pt',
-              core ? '' : PIN_TEXT[pin] || pin,
-              {
-                'text-anchor': 'middle',
-                y: 3.6,
-                'font-size': pin.length > 2 ? 8.5 : 10,
-                'font-weight': 700,
-                fill: '#475569',
-                'pointer-events': 'none',
-              },
-              port,
-            ),
-          ];
-          pins.push({ key: id + ':' + pin, x: at.x, y: at.y, side });
-        }
-      // a title or label on a side without terminals lies outside the part and belongs to its rectangle; terminal circles sit on the edge, so a side with terminals is padded
-      const pad = (side) => (p.ports?.[side] && !k.inset ? 14 : 0);
-      boxes.push({
-        id,
-        x0: p.at[0] - pad('left'),
-        y0: p.at[1] - Math.max(p.name && !p.ports?.top ? 22 : 0, pad('top')),
-        x1: p.at[0] + w + pad('right'),
-        y1: p.at[1] + h + Math.max(p.sub && !p.ports?.bottom ? 22 : 0, pad('bottom')),
-        pins,
-      });
+        port,
+      ),
+    ];
+  }
+  const bodyOf = (p, k) =>
+    k.round
+      ? { fill: paint(p.color, k.fill), stroke: k.stroke, rx: p.size[0] / 2 }
+      : { fill: k.fill, stroke: k.stroke, ...(k.rx != null && { rx: k.rx }) };
+  const bandOf = ({ band }, [w, h]) =>
+    band ? { x: w - 14, y: 0, width: 7, height: h, fill: band === true ? '#d1d5db' : band } : { display: 'none' };
+  // body, band, title and label of a part; a title or label on a side with terminals is drawn inside the part
+  function partShape(p, k, g) {
+    const [w, h] = p.size,
+      body = bodyOf(p, k),
+      { top, bottom } = p.ports || {};
+    sel('rect', 'body', { width: w, height: h, rx: 6, 'stroke-width': 1.5, ...body }, g);
+    sel('rect', 'band', bandOf(k, p.size), g);
+    text(
+      'title',
+      p.name || '',
+      {
+        x: w / 2,
+        y: top ? 24 : -10,
+        'text-anchor': 'middle',
+        'font-size': 14,
+        'font-weight': 800,
+        fill: '#17202a',
+        ...(top && inkOn(body.fill)),
+      },
+      g,
+    );
+    text(
+      'sub',
+      p.sub || '',
+      {
+        x: w / 2,
+        y: bottom ? h - 14 : h + 17,
+        'text-anchor': 'middle',
+        'font-size': 11.5,
+        'font-weight': 600,
+        fill: '#5b6672',
+        ...(bottom && inkOn(body.fill)),
+      },
+      g,
+    );
+  }
+  // a title or label on a side without terminals lies outside the part and belongs to its rectangle; terminal circles sit on the edge, so a side with terminals is padded
+  function partBox(id, p, k, pins) {
+    const margin = (side, label) => {
+      if (p.ports?.[side]) return k.inset ? 0 : 14;
+      return label ? 22 : 0;
+    };
+    return {
+      id,
+      x0: p.at[0] - margin('left'),
+      y0: p.at[1] - margin('top', p.name),
+      x1: p.at[0] + p.size[0] + margin('right'),
+      y1: p.at[1] + p.size[1] + margin('bottom', p.sub),
+      pins,
+    };
+  }
+  function addPart(s, B, id) {
+    const p = B.parts[id],
+      k = kindOf(B, p),
+      g = cell('buildguide.Part', id, p.at, s.cells),
+      pins = [];
+    s.partEls[id] = g;
+    partShape(p, k, g);
+    for (const pin of Object.values(p.ports || {}).flat()) {
+      const at = portAt(B, id, pin),
+        key = id + ':' + pin;
+      s.portEls[key] = terminal(pin, [at.x - p.at[0], at.y - p.at[1]], paint(k.pins?.[pin]), g);
+      pins.push({ key, ...at });
     }
-    // the walls of a box with glands: connections leave it only through the gaps, tall fences between the glands outside keep each cable in its own channel
-    for (const [key, a] of Object.entries(areas)) {
-      if (!a.glands) continue;
-      const [x0, y0] = a.at,
-        x1 = x0 + a.size[0],
-        y1 = y0 + a.size[1],
-        t = 4,
-        gap = 36;
-      const wall = (xa, ya, xb, yb) =>
-        boxes.push({ id: 'wall-' + key + boxes.length, x0: xa, y0: ya, x1: xb, y1: yb, pins: [] });
-      const gx = a.glands.map((g) => g[0]).sort((p, q) => p - q);
-      let x = x0 - t;
-      for (const g of gx) {
-        wall(x, y0 - t, g - gap, y0 + t);
-        x = g + gap;
-      }
-      wall(x, y0 - t, x1 + t, y0 + t);
-      wall(x0 - t, y1 - t, x1 + t, y1 + t);
-      wall(x0 - t, y0 - t, x0 + t, y1 + t);
-      wall(x1 - t, y0 - t, x1 + t, y1 + t);
-      for (let i = 1; i < gx.length; i++) {
-        const m = (gx[i - 1] + gx[i]) / 2;
-        wall(m - 2, -5000, m + 2, y0);
-      }
+    s.boxes.push(partBox(id, p, k, pins));
+  }
+  // the walls of a box with glands: connections leave it only through the gaps, tall fences between the glands outside keep each cable in its own channel
+  function addWalls(boxes, key, a) {
+    const [x0, y0] = a.at,
+      x1 = x0 + a.size[0],
+      y1 = y0 + a.size[1],
+      t = 4,
+      gap = 36;
+    const wall = (xa, ya, xb, yb) =>
+      boxes.push({ id: 'wall-' + key + boxes.length, x0: xa, y0: ya, x1: xb, y1: yb, pins: [] });
+    const gx = a.glands.map((g) => g[0]).sort((p, q) => p - q);
+    let x = x0 - t;
+    for (const g of gx) {
+      wall(x, y0 - t, g - gap, y0 + t);
+      x = g + gap;
     }
+    wall(x, y0 - t, x1 + t, y0 + t);
+    wall(x0 - t, y1 - t, x1 + t, y1 + t);
+    wall(x0 - t, y0 - t, x0 + t, y1 + t);
+    wall(x1 - t, y0 - t, x1 + t, y1 + t);
+    for (let i = 1; i < gx.length; i++) {
+      const m = (gx[i - 1] + gx[i]) / 2;
+      wall(m - 2, -5000, m + 2, y0);
+    }
+  }
+  /** Everything but the connections. */
+  function furnish(s, B) {
+    const areas = Object.entries(B.areas || {});
+    for (const [key, a] of areas) addArea(s, key, a);
+    for (const [i, p] of (B.props || []).entries()) addProp(s, p, i);
+    s.wires = svg('g', { class: 'joint-wires-layer' }, s.cells); // above the frames, titles and props, below the parts: terminal numbers stay readable
+    for (const id of Object.keys(B.parts || {})) addPart(s, B, id);
+    for (const [key, a] of areas) if (a.glands) addWalls(s.boxes, key, a);
+  }
 
-    // a diode drawn as a part across two terminals: it loops around a part whose kind says so, else it hangs above or below
-    function diodeVertices(id, sourcePin, targetPin) {
-      const part = parts[id],
-        k = kindOf(part),
-        source = portAt(id, sourcePin),
-        target = portAt(id, targetPin);
-      const top = part.at[1] - (k.diodeLoop === 'around' ? 34 : 45);
-      if (k.diodeLoop === 'around')
-        return [
-          { x: part.at[0] + part.size[0] + 14, y: source.y },
-          { x: part.at[0] + part.size[0] + 14, y: top },
-          { x: part.at[0] - 14, y: top },
-          { x: part.at[0] - 14, y: target.y },
-        ];
+  // ---- the connections ------------------------------------------------------------------------------------------------
+  // a diode drawn as a part across two terminals: it loops around a part whose kind says so, else it hangs above or below
+  function diodeLine(B, c) {
+    const [id, sourcePin] = end(c.a),
+      [to, targetPin] = end(c.b),
+      part = B.parts[id],
+      around = kindOf(B, part).diodeLoop === 'around',
+      source = portAt(B, id, sourcePin),
+      target = portAt(B, id, targetPin),
+      top = part.at[1] - (around ? 34 : 45);
+    let bends;
+    if (around) {
+      const left = part.at[0] - 14,
+        right = part.at[0] + part.size[0] + 14;
+      bends = [
+        { x: right, y: source.y },
+        { x: right, y: top },
+        { x: left, y: top },
+        { x: left, y: target.y },
+      ];
+    } else {
       const y = source.side === 'bottom' ? part.at[1] + part.size[1] + 36 : top;
-      return [
+      bends = [
         { x: source.x, y },
         { x: target.x, y },
       ];
     }
+    return [source, ...bends, portAt(B, to, targetPin)];
+  }
+  /** One polyline per visible connection: diodes have their own, the others come from the router. */
+  function linesOf({ B, options, visible, boxes }) {
+    const isDiode = (c) => colorOf(B, c).diode,
+      key = options.key + ':' + visible.map((c) => c.no).join(','),
+      t0 = performance.now();
+    if (!cachedRoutes.has(key)) {
+      const plain = visible.filter((c) => !isDiode(c)).map((c) => ({ a: c.a, b: c.b }));
+      cachedRoutes.set(key, route(boxes, plain, { bounds: B.size }));
+    }
+    window.BuildGuideBoard.routeMs = performance.now() - t0;
+    const routed = cachedRoutes.get(key).values();
+    return visible.map((c) => (isDiode(c) ? diodeLine(B, c) : routed.next().value));
+  }
 
-    root.appendChild(holder);
-    root.setAttribute('aria-label', options.name + '. Select a numbered connection to inspect it.');
-    const steps = B.steps,
-      all = steps.flatMap((s) => s.connections);
-    const step = steps[options.step];
-    const selected = step.connections[options.wire];
-    const visible = options.scope === 'all' ? all : options.scope === 'single' ? [selected] : step.connections;
+  function highlight(s, no, hot) {
+    const l = s.links[no];
+    if (!l) return;
+    l.outline.setAttribute('stroke-width', hot ? 11 : l.color.edgeWidth);
+    l.outline.setAttribute('stroke', l.color.edge);
+    l.outline.classList.toggle('ag-hot', hot); // --ag-board-outline
+  }
+  function spoken({ options: { label, done } }, c, diode) {
+    const ring = diode ? '; ring at ' + label(c, 'a') : '';
+    return c.no + ': ' + label(c, 'a') + ' to ' + label(c, 'b') + ring + (done?.(c.no) ? '; checked' : '');
+  }
+  function link(s, c, pts) {
+    const color = colorOf(s.B, c);
+    const g = svg(
+      'g',
+      {
+        class: 'joint-cell joint-link',
+        'model-id': 'c' + c.no,
+        'data-type': 'standard.DoubleLink',
+        'data-connection': c.no,
+        role: 'button',
+        tabindex: 0,
+        'aria-label': spoken(s, c, color.diode),
+      },
+      s.wires,
+    );
+    const path = (selector, stroke, width) =>
+      sel(
+        'path',
+        selector,
+        { d: rounded(pts, 8), fill: 'none', 'stroke-linejoin': 'round', stroke, 'stroke-width': width },
+        g,
+      );
+    path('wrapper', 'transparent', 12);
+    const outline = path('outline', color.edge, color.edgeWidth);
+    path('line', color.line, color.width);
+    // the labels sit in their own layer above the parts, so a number is never hidden under a terminal
+    const labels = svg('g', { class: 'joint-link', 'model-id': 'c' + c.no }, s.labelsLayer);
+    s.links[c.no] = { g, outline, labels, color };
+    listen(s, c);
+    if (color.diode) diodePart(s, c, pts);
+  }
+  function listen(s, c) {
+    const { g, labels } = s.links[c.no],
+      { select } = s.options;
+    g.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        select(c.no);
+      }
+    });
+    for (const e of [g, labels]) {
+      e.addEventListener('click', () => select(c.no));
+      e.addEventListener('mouseenter', () => highlight(s, c.no, true));
+      e.addEventListener('mouseleave', () => highlight(s, c.no, c.no === s.selected.no));
+    }
+  }
+  const labelText = { 'font-weight': 800, fill: '#17202a', 'text-anchor': 'middle', dy: '.35em' };
+  // the check mark of a done connection in front of its number
+  const numbered = ({ options }, c) => (options.done?.(c.no) ? '✓ ' : '') + c.no;
+  // the diode itself: dark body, ring towards the source end; the name stays upright, just beside the body
+  function diodePart(s, c, pts) {
+    const { labels } = s.links[c.no],
+      m = along(pts, length(pts) / 2),
+      turned = `translate(${m.x},${m.y}) rotate(${(m.angle * 180) / Math.PI})`,
+      body = svg('g', { class: 'label', transform: turned }, labels);
+    sel('rect', 'body', { x: -17, y: -8, width: 34, height: 16, rx: 4, fill: '#111827' }, body);
+    sel('rect', 'ring', { x: -13, y: -8, width: 6, height: 16, fill: '#d1d5db' }, body);
+    const [part, pin] = end(c.a),
+      lift = s.B.parts[part].ports.bottom?.includes(pin) ? -18 : 18,
+      beside = `translate(${m.x + Math.sin(m.angle) * -lift},${m.y + Math.cos(m.angle) * lift})`,
+      name = svg('g', { class: 'label', transform: beside }, labels);
+    text('name', numbered(s, c), { 'font-size': 13, ...labelText }, name);
+  }
+  // the number of a connection in its pill
+  function badge(s, c, at) {
+    const { labels, color } = s.links[c.no],
+      g = svg('g', { class: 'label', transform: `translate(${at.x},${at.y})` }, labels),
+      fill = s.options.done?.(c.no) ? '#e1f7df' : '#ffffff';
+    const pill = sel('rect', 'pill', { rx: 9, ry: 9, fill, stroke: color.outline, 'stroke-width': 1.5 }, g);
+    const b = text('num', numbered(s, c), { 'font-size': 12, ...labelText }, g).getBBox();
+    for (const [k, v] of Object.entries({ x: b.x - 7, y: b.y - 3, width: b.width + 14, height: b.height + 6 }))
+      pill.setAttribute(k, v);
+  }
+
+  const stretches = (line, grow) =>
+    line.slice(1).map((q, k) => ({
+      x0: Math.min(line[k].x, q.x) - grow,
+      y0: Math.min(line[k].y, q.y) - grow,
+      x1: Math.max(line[k].x, q.x) + grow,
+      y1: Math.max(line[k].y, q.y) + grow,
+    }));
+  const free = (box, others) => !others.some((o) => box.x0 < o.x1 && o.x0 < box.x1 && box.y0 < o.y1 && o.y0 < box.y1);
+  // the spots on a line where a number may sit, the longest stretches first, then nearer the ends
+  const spotsOn = (line) =>
+    line
+      .slice(1)
+      .flatMap((q, k) => {
+        const p = line[k],
+          long = Math.hypot(q.x - p.x, q.y - p.y);
+        return [0.5, 0.35, 0.65, 0.2, 0.8].map((t) => ({
+          x: p.x + (q.x - p.x) * t,
+          y: p.y + (q.y - p.y) * t,
+          long,
+          room: long * Math.min(t, 1 - t),
+        }));
+      })
+      .sort((u, v) => v.long - u.long);
+  // a number goes on a straight stretch, clear of bends, parts, labels, other numbers (`fixed`) and other connections (`near`);
+  // the longest stretches first, then a spot nearer the ends, then one beside another connection
+  // shortcut: the box of a number is a fixed 30 x 24 px (48 wide with a check mark), enough for two digits
+  function spotFor(line, hw, fixed, near) {
+    const spots = spotsOn(line);
+    for (const [room, others] of [
+      [20, [...fixed, ...near]],
+      [20, fixed],
+      [10, fixed],
+    ]) {
+      const spot = spots.find(
+        (s) => s.room >= room && free({ x0: s.x - hw, y0: s.y - 12, x1: s.x + hw, y1: s.y + 12 }, others),
+      );
+      if (spot) return spot;
+    }
+    return along(line, length(line) / 2);
+  }
+  function placeNumbers(s, lines) {
+    const bends = lines.flatMap((line) =>
+        line.slice(1, -1).map((p) => ({ x0: p.x - 1, y0: p.y - 1, x1: p.x + 1, y1: p.y + 1 })),
+      ),
+      taken = [...s.boxes, ...bends];
+    s.visible.forEach((c, i) => {
+      if (colorOf(s.B, c).diode) return;
+      const hw = s.options.done?.(c.no) ? 24 : 15,
+        near = lines.flatMap((line, j) => (j === i ? [] : stretches(line, 5))),
+        at = spotFor(lines[i], hw, taken, near);
+      badge(s, c, at);
+      taken.push({ x0: at.x - hw - 2, y0: at.y - 14, x1: at.x + hw + 2, y1: at.y + 14 });
+    });
+  }
+
+  function shownBy({ scope }, B, step, selected) {
+    if (scope === 'all') return B.steps.flatMap((s) => s.connections);
+    return scope === 'single' ? [selected] : step;
+  }
+  // fades the parts without a shown connection and marks the terminals of the selected one
+  function showParts({ partEls, portEls, visible, selected }) {
     const used = new Set(visible.flatMap((c) => [end(c.a)[0], end(c.b)[0]]));
-    const terms = new Set([selected.a, selected.b]);
-    for (const id of Object.keys(parts)) partEls[id].setAttribute('opacity', used.has(id) ? 1 : 0.65);
-    for (const t of terms) {
-      const [pb, pt] = portEls[t];
+    for (const [id, el] of Object.entries(partEls)) el.setAttribute('opacity', used.has(id) ? 1 : 0.65);
+    for (const pin of new Set([selected.a, selected.b])) {
+      const [pb, pt] = portEls[pin];
       pb.setAttribute('stroke-width', 3); // colours from --ag-board-terminal, -bg and -ink (buildguide.css)
       pb.classList.add('ag-terminal');
       pt.classList.add('ag-terminal');
     }
+  }
+  function connect(s, view) {
+    const { root, visible, selected } = s,
+      lines = linesOf(s);
+    for (const [i, c] of visible.entries()) link(s, c, lines[i]);
+    placeNumbers(s, lines);
+    s.links[s.options.focus]?.g.focus({ preventScroll: true });
+    highlight(s, selected.no, true);
+    // a drawing wider than the canvas opens on the selected connection
+    const line = lines[visible.indexOf(selected)],
+      from = line[0],
+      to = line.at(-1);
+    root.scrollLeft = ((from.x + to.x) / 2) * view.scale - root.clientWidth / 2;
+    root.scrollTop = ((from.y + to.y) / 2) * view.scale - root.clientHeight / 2;
+    root.dataset.ready = 'true';
+  }
+  function unrouted(root, error) {
+    console.error(error);
+    const note = document.createElement('p');
+    note.className = 'ag-board-error';
+    note.textContent = 'Router unavailable. Use the labelled connection list below.';
+    root.appendChild(note);
+    root.dataset.ready = 'error';
+  }
 
-    const label = options.label,
-      links = {},
-      labelOf = {};
-    const widthOf = (c) => (colorOf(c).diode ? 5 : (colorOf(c).width || 4) + 3);
-    function highlight(no, hot) {
-      const l = links[no];
-      if (!l) return;
-      l.outline.setAttribute('stroke-width', hot ? 11 : widthOf(l.c));
-      l.outline.setAttribute('stroke', colorOf(l.c).diode ? '#4b5563' : colorOf(l.c).outline);
-      l.outline.classList.toggle('ag-hot', hot); // --ag-board-outline
-    }
-    function link(c, pts) {
-      const col = colorOf(c),
-        diode = col.diode,
-        done = options.done?.(c.no),
-        mark = done ? '✓ ' : '',
-        [pa, a] = end(c.a);
-      const g = svg(
-        'g',
-        {
-          class: 'joint-cell joint-link',
-          'model-id': 'c' + c.no,
-          'data-type': 'standard.DoubleLink',
-          'data-connection': c.no,
-          role: 'button',
-          tabindex: 0,
-          'aria-label':
-            c.no +
-            ': ' +
-            label(c, 'a') +
-            ' to ' +
-            label(c, 'b') +
-            (diode ? '; ring at ' + label(c, 'a') : '') +
-            (done ? '; checked' : ''),
-        },
-        wires,
-      );
-      const d = rounded(pts, 8),
-        common = { d, fill: 'none', 'stroke-linejoin': 'round' };
-      sel('path', 'wrapper', { ...common, stroke: 'transparent', 'stroke-width': 12 }, g);
-      const outline = sel(
-        'path',
-        'outline',
-        { ...common, stroke: diode ? '#4b5563' : col.outline, 'stroke-width': widthOf(c) },
-        g,
-      );
-      sel(
-        'path',
-        'line',
-        { ...common, stroke: diode ? '#9ca3af' : col.line, 'stroke-width': diode ? 3 : col.width || 4 },
-        g,
-      );
-      links[c.no] = { c, g, outline };
-      g.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          options.select(c.no);
-        }
-      });
-      // the labels sit in their own layer above the parts, so a number is never hidden under a terminal
-      const wrap = svg('g', { class: 'joint-link', 'model-id': 'c' + c.no }, labelsLayer);
-      labelOf[c.no] = wrap;
-      for (const e of [g, wrap]) {
-        e.addEventListener('click', () => options.select(c.no));
-        e.addEventListener('mouseenter', () => highlight(c.no, true));
-        e.addEventListener('mouseleave', () => highlight(c.no, c.no === selected.no));
-      }
-      if (diode) {
-        // draw the part itself: dark body, ring towards the source end; the name stays upright, just beside the body
-        const m = along(pts, length(pts) / 2),
-          body = svg(
-            'g',
-            { class: 'label', transform: `translate(${m.x},${m.y}) rotate(${(m.angle * 180) / Math.PI})` },
-            wrap,
-          );
-        sel('rect', 'body', { x: -17, y: -8, width: 34, height: 16, rx: 4, fill: '#111827' }, body);
-        sel('rect', 'ring', { x: -13, y: -8, width: 6, height: 16, fill: '#d1d5db' }, body);
-        const lift = parts[pa].ports.bottom?.includes(a) ? -18 : 18,
-          name = svg(
-            'g',
-            {
-              class: 'label',
-              transform: `translate(${m.x + Math.sin(m.angle) * -lift},${m.y + Math.cos(m.angle) * lift})`,
-            },
-            wrap,
-          );
-        text(
-          'name',
-          mark + c.no,
-          { 'font-size': 13, 'font-weight': 800, fill: '#17202a', 'text-anchor': 'middle', dy: '.35em' },
-          name,
-        );
-      }
-      return g;
-    }
-    function badge(c, at) {
-      const done = options.done?.(c.no),
-        g = svg('g', { class: 'label', transform: `translate(${at.x},${at.y})` }, labelOf[c.no]);
-      const pill = sel(
-        'rect',
-        'pill',
-        { rx: 9, ry: 9, fill: done ? '#e1f7df' : '#ffffff', stroke: colorOf(c).outline, 'stroke-width': 1.5 },
-        g,
-      );
-      const t = text(
-          'num',
-          (done ? '✓ ' : '') + c.no,
-          { 'font-size': 12, 'font-weight': 800, fill: '#17202a', 'text-anchor': 'middle', dy: '.35em' },
-          g,
-        ),
-        b = t.getBBox();
-      for (const [k, v] of Object.entries({ x: b.x - 7, y: b.y - 3, width: b.width + 14, height: b.height + 6 }))
-        pill.setAttribute(k, v);
-    }
-
-    // the drawing's scale: zoomFactor 0 = below PHONE px the drawing is wide enough for its smallest text (SMALLEST) to show at the canvas font size (--ag-text-small) and pans, else it fits
-    let scale = 1,
-      zoomFactor = options.zoom,
-      shown = 1,
-      readable = 1;
-    const setScale = (s) => {
-      scale = s;
-      holder.style.width = W * s + 'px';
-      holder.style.height = H * s + 'px';
-      canvas.setAttribute('width', W * s);
-      canvas.setAttribute('height', H * s);
-      layers.setAttribute('transform', `matrix(${s},0,0,${s},0,0)`);
+  // ---- zoom, print and gestures -----------------------------------------------------------------------------------------
+  /** The scale of the drawing in its canvas. */
+  function viewport(s) {
+    const { root, holder, canvas, layers, options } = s,
+      [W, H] = s.B.size;
+    let readable = 1;
+    const view = {
+      scale: 1,
+      // 0 = below PHONE px the drawing is wide enough for its smallest text (SMALLEST) to show at the canvas font size (--ag-text-small) and pans, else it fits
+      zoomFactor: options.zoom,
+      shown: 1,
+      setScale(scale) {
+        view.scale = scale;
+        holder.style.width = W * scale + 'px';
+        holder.style.height = H * scale + 'px';
+        canvas.setAttribute('width', W * scale);
+        canvas.setAttribute('height', H * scale);
+        layers.setAttribute('transform', `matrix(${scale},0,0,${scale},0,0)`);
+      },
+      fit() {
+        if (s.disposed) return;
+        const whole = Math.min(root.clientWidth / W, root.clientHeight / H);
+        if (!(whole > 0)) return; // hidden: the resize on showing draws it
+        readable =
+          root.clientWidth < PHONE
+            ? Math.max(1, Number.parseFloat(getComputedStyle(root).fontSize) / SMALLEST / whole)
+            : 1;
+        view.shown = view.zoomFactor || readable;
+        view.setScale(whole * view.shown);
+      },
+      // zoom to `next` (1, the whole board, up to the maximum of the buttons), the board point under the page point `from` moves to `to`
+      zoomTo(next, from, to = from) {
+        const { left, top } = holder.getBoundingClientRect(),
+          before = view.scale;
+        view.zoomFactor = Math.min(Math.max(1, next), Math.max(3, readable * 1.5));
+        view.fit();
+        const r = holder.getBoundingClientRect(),
+          grow = view.scale / before;
+        root.scrollLeft += r.left + (from.x - left) * grow - to.x;
+        root.scrollTop += r.top + (from.y - top) * grow - to.y;
+        options.zoomed?.(view.zoomFactor);
+        return view.zoomFactor;
+      },
     };
-    function fit() {
-      if (disposed) return;
-      const whole = Math.min(root.clientWidth / W, root.clientHeight / H);
-      if (!(whole > 0)) return; // hidden: the resize on showing draws it
-      readable =
-        root.clientWidth < PHONE
-          ? Math.max(1, Number.parseFloat(getComputedStyle(root).fontSize) / SMALLEST / whole)
-          : 1;
-      shown = zoomFactor || readable;
-      setScale(whole * shown);
-    }
-    // zoom to `next` (1, the whole board, up to the maximum of the buttons), the board point under the page point (x, y) moves to (toX, toY)
-    function zoomTo(next, x, y, toX = x, toY = y) {
-      const { left, top } = holder.getBoundingClientRect(),
-        before = scale;
-      zoomFactor = Math.min(Math.max(1, next), Math.max(3, readable * 1.5));
-      fit();
-      const r = holder.getBoundingClientRect(),
-        grow = scale / before;
-      root.scrollLeft += r.left + (x - left) * grow - toX;
-      root.scrollTop += r.top + (y - top) * grow - toY;
-      options.zoomed?.(zoomFactor);
-      return zoomFactor;
-    }
-    const observer = new ResizeObserver(fit);
-    observer.observe(root);
-    fit();
-
-    try {
-      const key = options.key + ':' + visible.map((c) => c.no).join(','),
-        t0 = performance.now();
-      const diodes = visible.map((c) => colorOf(c).diode),
-        plain = visible.filter((_, i) => !diodes[i]);
-      if (!cachedRoutes.has(key))
-        cachedRoutes.set(
-          key,
-          route(
-            boxes,
-            plain.map((c) => ({ a: c.a, b: c.b })),
-            { bounds: [W, H] },
-          ),
-        );
-      window.BuildGuideBoard.routeMs = performance.now() - t0;
-      const routed = cachedRoutes.get(key);
-      let next = 0;
-      const lines = visible.map((c, i) => {
-        if (!diodes[i]) return routed[next++];
-        const [pa, a] = end(c.a),
-          [pb, b] = end(c.b);
-        return [portAt(pa, a), ...diodeVertices(pa, a, b), portAt(pb, b)];
-      });
-      for (const [i, c] of visible.entries()) link(c, lines[i]);
-      // a number goes on a straight stretch, clear of bends, parts, labels, other numbers and other connections;
-      // the longest stretches first, then a spot nearer the ends, then one beside another connection
-      const stretches = (line, grow) =>
-        line.slice(1).map((q, k) => ({
-          x0: Math.min(line[k].x, q.x) - grow,
-          y0: Math.min(line[k].y, q.y) - grow,
-          x1: Math.max(line[k].x, q.x) + grow,
-          y1: Math.max(line[k].y, q.y) + grow,
-        }));
-      const free = (box, others) =>
-        !others.some((o) => box.x0 < o.x1 && o.x0 < box.x1 && box.y0 < o.y1 && o.y0 < box.y1);
-      const placed = [];
-      visible.forEach((c, i) => {
-        if (diodes[i]) return;
-        const hw = options.done?.(c.no) ? 24 : 15,
-          bends = lines.flatMap((line) =>
-            line.slice(1, -1).map((p) => ({ x0: p.x - 1, y0: p.y - 1, x1: p.x + 1, y1: p.y + 1 })),
-          ),
-          fixed = [...boxes, ...placed, ...bends],
-          near = lines.flatMap((line, j) => (j === i ? [] : stretches(line, 5)));
-        const spots = lines[i]
-          .slice(1)
-          .flatMap((q, k) => {
-            const p = lines[i][k],
-              long = Math.hypot(q.x - p.x, q.y - p.y);
-            return [0.5, 0.35, 0.65, 0.2, 0.8].map((t) => ({
-              x: p.x + (q.x - p.x) * t,
-              y: p.y + (q.y - p.y) * t,
-              long,
-              room: long * Math.min(t, 1 - t),
-            }));
-          })
-          .sort((u, v) => v.long - u.long);
-        // shortcut: the box of a number is a fixed 30 x 24 px (48 wide with a check mark), enough for two digits
-        const spot = [
-          [20, [...fixed, ...near]],
-          [20, fixed],
-          [10, fixed],
-        ].reduce(
-          (found, [room, others]) =>
-            found ??
-            spots.find(
-              (s) => s.room >= room && free({ x0: s.x - hw, y0: s.y - 12, x1: s.x + hw, y1: s.y + 12 }, others),
-            ),
-          null,
-        );
-        const at = spot ?? along(lines[i], length(lines[i]) / 2);
-        badge(c, at);
-        placed.push({ x0: at.x - hw - 2, y0: at.y - 14, x1: at.x + hw + 2, y1: at.y + 14 });
-      });
-      links[options.focus]?.g.focus({ preventScroll: true });
-      highlight(selected.no, true);
-      // a drawing wider than the canvas opens on the selected connection
-      const sel0 = lines[visible.indexOf(selected)],
-        from = sel0[0],
-        to = sel0.at(-1);
-      root.scrollLeft = ((from.x + to.x) / 2) * scale - root.clientWidth / 2;
-      root.scrollTop = ((from.y + to.y) / 2) * scale - root.clientHeight / 2;
-      root.dataset.ready = 'true';
-    } catch (error) {
-      console.error(error);
-      const note = document.createElement('p');
-      note.className = 'ag-board-error';
-      note.textContent = 'Router unavailable. Use the labelled connection list below.';
-      root.appendChild(note);
-      root.dataset.ready = 'error';
-    }
-    // printing: the whole board at page width
-    const beforePrint = () => setScale(Math.min(700 / W, 700 / H));
-    addEventListener('beforeprint', beforePrint);
-    addEventListener('afterprint', fit);
-    // mouse and pen dragging pans the zoomed canvas; one finger scrolls it natively and the page takes over at its edge; two fingers pinch and pan
+    return view;
+  }
+  // the point between two fingers and their distance
+  function pinchOf(touches) {
+    const [a, b] = [...touches.values()];
+    return {
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+      apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+    };
+  }
+  // mouse and pen dragging pans the zoomed canvas; one finger scrolls it natively and the page takes over at its edge; two fingers pinch and pan
+  function draggable(root, view) {
     let drag, pinch;
-    const touches = new Map(),
-      mid = () => {
-        const [a, b] = [...touches.values()];
-        return [
-          (a.clientX + b.clientX) / 2,
-          (a.clientY + b.clientY) / 2,
-          Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
-        ];
-      };
+    const touches = new Map();
     root.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'touch') {
         touches.set(event.pointerId, event);
-        pinch = touches.size === 2 ? mid() : null;
+        pinch = touches.size === 2 ? pinchOf(touches) : null;
         return;
       }
       if (event.target.closest('.joint-link')) return; // connections and their numbers stay clickable
@@ -955,8 +993,8 @@
       if (touches.has(event.pointerId)) {
         touches.set(event.pointerId, event);
         if (pinch) {
-          const now = mid();
-          zoomTo((shown * now[2]) / pinch[2], pinch[0], pinch[1], now[0], now[1]);
+          const now = pinchOf(touches);
+          view.zoomTo((view.shown * now.apart) / pinch.apart, pinch, now);
           pinch = now;
         }
       }
@@ -971,55 +1009,84 @@
     };
     root.addEventListener('pointerup', release);
     root.addEventListener('pointercancel', release);
-    // ctrl or cmd with the wheel (and a trackpad pinch) zooms around the pointer; a plain vertical wheel scrolls the nearest ancestor that can move that way, the page last, and keeps the board still
+  }
+  // scrolls the nearest ancestor that can move that way, the page last; false when none can
+  function scrollAround(root, dy) {
+    for (let e = root.parentElement; e; e = e.parentElement) {
+      const { overflowY } = getComputedStyle(e),
+        body = e === document.body;
+      if (body && overflowY === 'hidden') return false; // the page behind a fullscreen board stays locked
+      const to = body ? document.scrollingElement : e,
+        room = dy < 0 ? to.scrollTop > 0 : to.scrollTop + to.clientHeight + 1 < to.scrollHeight;
+      if (room && (body || /auto|scroll/.test(overflowY))) {
+        to.scrollBy(0, dy);
+        return true;
+      }
+    }
+    return false;
+  }
+  // ctrl or cmd with the wheel (and a trackpad pinch) zooms around the pointer; a plain vertical wheel scrolls around the board and keeps it still
+  function wheelable(root, view) {
     root.addEventListener(
       'wheel',
       (event) => {
-        const { deltaX, deltaY, clientX, clientY } = event,
-          dy = wheelPx(deltaY, event.deltaMode);
-        if (event.ctrlKey || event.metaKey) zoomTo(shown * wheelFactor(deltaY, event.deltaMode), clientX, clientY);
+        const { deltaX, deltaY, deltaMode } = event;
+        if (event.ctrlKey || event.metaKey)
+          view.zoomTo(view.shown * wheelFactor(deltaY, deltaMode), { x: event.clientX, y: event.clientY });
         else if (Math.abs(deltaY) < Math.abs(deltaX) || root.scrollHeight <= root.clientHeight) return;
-        else
-          for (let e = root.parentElement; e; e = e.parentElement) {
-            const { overflowY } = getComputedStyle(e),
-              body = e === document.body;
-            if (body && overflowY === 'hidden') return; // the page behind a fullscreen board stays locked
-            const to = body ? document.scrollingElement : e;
-            if (
-              (body || /auto|scroll/.test(overflowY)) &&
-              (dy < 0 ? to.scrollTop > 0 : to.scrollTop + to.clientHeight + 1 < to.scrollHeight)
-            ) {
-              to.scrollBy(0, dy);
-              break;
-            }
-            if (!e.parentElement) return;
-          }
+        else if (!scrollAround(root, wheelPx(deltaY, deltaMode))) return;
         event.preventDefault();
       },
       { passive: false },
     );
+  }
+
+  window.BuildGuideBoard = (root, B, options) => {
+    const { connections } = B.steps[options.step],
+      selected = connections[options.wire],
+      visible = shownBy(options, B, connections, selected);
+    const s = { root, B, options, selected, visible, links: {}, disposed: false, ...sheet(B.size) };
+    furnish(s, B);
+    root.appendChild(s.holder);
+    root.setAttribute('aria-label', options.name + '. Select a numbered connection to inspect it.');
+    showParts(s);
+    const view = viewport(s),
+      observer = new ResizeObserver(view.fit);
+    observer.observe(root);
+    view.fit();
+    try {
+      connect(s, view);
+    } catch (error) {
+      unrouted(root, error);
+    }
+    // printing: the whole board at page width
+    const beforePrint = () => view.setScale(Math.min(700 / B.size[0], 700 / B.size[1]));
+    addEventListener('beforeprint', beforePrint);
+    addEventListener('afterprint', view.fit);
+    draggable(root, view);
+    wheelable(root, view);
     return {
       destroy() {
-        disposed = true;
+        s.disposed = true;
         observer.disconnect();
         removeEventListener('beforeprint', beforePrint);
-        removeEventListener('afterprint', fit);
-        holder.remove();
+        removeEventListener('afterprint', view.fit);
+        s.holder.remove();
       },
       zoomBy(step) {
         const r = root.getBoundingClientRect();
-        return zoomTo(shown + step, r.left + r.width / 2, r.top + r.height / 2);
+        return view.zoomTo(view.shown + step, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
       },
       fit() {
-        zoomFactor = 1;
-        fit();
+        view.zoomFactor = 1;
+        view.fit();
         root.scrollTo(0, 0);
       },
-      highlight,
+      highlight: (no, hot) => highlight(s, no, hot),
       // the shipped renderer updates its paper in place; this one draws again at the same zoom
       update(next) {
         this.destroy();
-        Object.assign(this, window.BuildGuideBoard(root, B, { ...next, zoom: zoomFactor }));
+        Object.assign(this, window.BuildGuideBoard(root, B, { ...next, zoom: view.zoomFactor }));
       },
     };
   };

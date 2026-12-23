@@ -131,91 +131,98 @@ async function run(renderer, dataset, port, browser) {
   const dir = copy(`${renderer}-${dataset}`, renderer, dataset),
     srv = server(dir, port);
   try {
-    return await measureAll(renderer, dataset, port, browser, dir);
+    const guide = JSON.parse(readFileSync(`${dir}/example/guide.json`));
+    return await measureAll({ renderer, dataset }, port, browser, guide);
   } finally {
     srv.kill();
   }
 }
 
-async function measureAll(renderer, dataset, port, browser, dir) {
+const drawnAll = (page, n) =>
+  page.waitForFunction((count) => document.querySelectorAll('[data-connection]').length === count, n);
+const ready = (page) => page.waitForSelector('.ag-board-canvas[data-ready=true]');
+const showAll = (page) => page.locator('[data-role=scope]').selectOption('all');
+
+// the views of a board, each with its connections and how to get there: all connections, then each step
+function viewsOf(page, base, key, board) {
+  const url = `${base}/${key}/`,
+    all = {
+      view: 'all',
+      shown: board.steps.flatMap((s) => s.connections),
+      go: async () => {
+        await page.goto(url);
+        if (board.scope !== 'all') await showAll(page);
+      },
+    };
+  if (board.scope === 'all') return [all];
+  return [
+    all,
+    ...board.steps.map((s) => ({
+      view: `step ${s.id}`,
+      shown: s.connections,
+      go: () => page.goto(`${url}#${encodeURIComponent(key)}=${encodeURIComponent(s.id)}`),
+    })),
+  ];
+}
+
+// the whole board in the shot: the canvas takes the height of the drawing
+async function shoot(page, path) {
+  const canvas = page.locator('.ag-board-canvas');
+  await canvas.evaluate((el) => {
+    el.style.height = 'auto';
+    el.style.overflow = 'visible';
+  });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path, clip: await canvas.boundingBox() });
+}
+
+// cold: a fresh load of the page up to the drawn board; all: drawing every connection after a change of the scope, the page and its scripts loaded
+async function times(page, url, board) {
+  const cold = [],
+    every = [],
+    count = board.steps.flatMap((s) => s.connections).length;
+  for (let i = 0; i < 5; i++) {
+    await page.goto('about:blank');
+    await page.goto(url);
+    await ready(page);
+    cold.push(await page.evaluate(() => window.__readyAt));
+    if (board.scope === 'all') continue;
+    await page.evaluate(() => {
+      window.__t0 = performance.now();
+      window.__readyAt = undefined;
+    });
+    await showAll(page);
+    await drawnAll(page, count);
+    await page.waitForFunction(() => window.__readyAt);
+    every.push(await page.evaluate(() => window.__readyAt - window.__t0));
+  }
+  return { coldMs: Math.round(median(cold)), allMs: every.length ? Math.round(median(every)) : null };
+}
+
+async function measureAll({ renderer, dataset }, port, browser, guide) {
   await waitForServer(port);
-  const guide = JSON.parse(readFileSync(`${dir}/example/guide.json`)),
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }),
+    base = `http://127.0.0.1:${port}/example`,
     out = [];
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   await page.addInitScript(() => {
     new MutationObserver(() => {
       if (document.querySelector('.ag-board-canvas[data-ready=true]')) window.__readyAt ??= performance.now();
     }).observe(document, { subtree: true, childList: true, attributes: true });
   });
-  const base = `http://127.0.0.1:${port}/example`;
-  for (const [key, board] of Object.entries(guide.boards)) {
-    const all = board.steps.flatMap((s) => s.connections);
-    const views = [
-      {
-        view: 'all',
-        shown: all,
-        go: async () => {
-          await page.goto(`${base}/${key}/`);
-          if ((board.scope || 'step') !== 'all') await page.locator('[data-role=scope]').selectOption('all');
-        },
-      },
-      ...board.steps.map((s) => ({
-        view: `step ${s.id}`,
-        shown: s.connections,
-        go: () => page.goto(`${base}/${key}/#${encodeURIComponent(key)}=${encodeURIComponent(s.id)}`),
-      })),
-    ];
-    for (const v of board.scope === 'all' ? views.slice(0, 1) : views) {
+  for (const [key, board] of Object.entries(guide.boards))
+    for (const { view, shown, go } of viewsOf(page, base, key, board)) {
       await page.goto('about:blank');
-      await v.go(); // each view from a fresh load, as the tests do
-      await page.waitForSelector('.ag-board-canvas[data-ready=true]');
-      await page.waitForFunction((n) => document.querySelectorAll('[data-connection]').length === n, v.shown.length);
-      const row = {
-        renderer,
-        dataset,
-        board: key,
-        view: v.view,
-        wires: v.shown.length,
-        ...measure(guide, key, await drawn(page), v.shown),
-      };
-      if (v.view === 'all') {
-        // the whole board in the shot: the canvas takes the height of the drawing
-        await page.locator('.ag-board-canvas').evaluate((el) => {
-          el.style.height = 'auto';
-          el.style.overflow = 'visible';
-        });
-        await page.waitForTimeout(200);
-        await page.screenshot({
-          path: `${OUT}/${dataset}-${key}-all-${renderer}.png`,
-          clip: await page.locator('.ag-board-canvas').boundingBox(),
-        });
-        // cold: a fresh load of the page up to the drawn board; all: drawing every connection after a change of the scope, the page and its scripts loaded
-        const cold = [],
-          every = [];
-        for (let i = 0; i < 5; i++) {
-          await page.goto('about:blank');
-          await page.goto(`${base}/${key}/`);
-          await page.waitForSelector('.ag-board-canvas[data-ready=true]');
-          cold.push(await page.evaluate(() => window.__readyAt));
-          if ((board.scope || 'step') !== 'all') {
-            await page.evaluate(() => {
-              window.__t0 = performance.now();
-              window.__readyAt = undefined;
-            });
-            await page.locator('[data-role=scope]').selectOption('all');
-            await page.waitForFunction(
-              (n) => document.querySelectorAll('[data-connection]').length === n && window.__readyAt,
-              all.length,
-            );
-            every.push(await page.evaluate(() => window.__readyAt - window.__t0));
-          }
-        }
-        row.coldMs = Math.round(median(cold));
-        row.allMs = every.length ? Math.round(median(every)) : null;
+      await go(); // each view from a fresh load, as the tests do
+      await ready(page);
+      await drawnAll(page, shown.length);
+      const counts = measure(guide, key, await drawn(page), shown),
+        row = { renderer, dataset, board: key, view, wires: shown.length, ...counts };
+      if (view === 'all') {
+        await shoot(page, `${OUT}/${dataset}-${key}-all-${renderer}.png`);
+        Object.assign(row, await times(page, `${base}/${key}/`, board));
       }
       out.push(row);
     }
-  }
   await page.close();
   return out;
 }
