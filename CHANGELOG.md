@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.0.2](https://github.com/LandinHaus/buildguide/compare/v5.0.1...v5.0.2) (2026-12-24)
+
+
+### Bug fixes
+
+* **core:** a second guide's board draws its own wire paths ([#144](https://github.com/LandinHaus/buildguide/issues/144)) ([f465549](https://github.com/LandinHaus/buildguide/commit/f4655496120ce76460ee97fb850ab053422f95d7))
+* **core:** print the note of every step and the ring end of a diode ([#143](https://github.com/LandinHaus/buildguide/issues/143)) ([719da0b](https://github.com/LandinHaus/buildguide/commit/719da0b71db6440e745c1c91321f0cf3d66dd24f))
+
+
+### Documentation
+
+* make the Docusaurus quick start, the 3D example and the smoke test work as written ([#145](https://github.com/LandinHaus/buildguide/issues/145)) ([127e40c](https://github.com/LandinHaus/buildguide/commit/127e40c27860d249d36722ff8f73988a53a8d10a))
+
 ## [5.0.1](https://github.com/LandinHaus/buildguide/compare/v5.0.0...v5.0.1) (2026-12-23)
 
 
