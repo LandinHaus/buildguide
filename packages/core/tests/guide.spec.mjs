@@ -2081,6 +2081,31 @@ test('inline data in #guide-data works like data-src', async ({ page }) => {
   await expect(page.locator('tbody tr:not(.ag-group)')).toHaveCount(D.bom.items.length);
 });
 
+// both guides have a board `wiring` with connections 1 and 2; the lamp of the second one hangs lower
+test('boards: a second guide with the same board key and connection numbers draws its own paths', async ({ page }) => {
+  const second = structuredClone(MINIMAL),
+    { wiring } = second.boards;
+  second.storage = 'second';
+  wiring.size = [520, 360];
+  wiring.parts.LAMP.at = [330, 200];
+  const board = '<div data-buildguide="board" data-board="wiring"></div>',
+    path = (scope) => scope.locator('[data-connection="1"] [joint-selector=line]').getAttribute('d');
+  await inlinePage(page, 'alone/', second, board);
+  await page.goto(BASE + 'alone/');
+  await ready(page);
+  const own = await path(page);
+  await inlinePage(page, 'both/', MINIMAL, `${board}<div id="second"></div>`);
+  await page.goto(BASE + 'both/');
+  await ready(page.locator('[data-buildguide]'));
+  await page.evaluate(
+    (data) => window.BuildGuide.mount(document.getElementById('second'), data, { view: 'board', board: 'wiring' }),
+    second,
+  );
+  await ready(page.locator('#second'));
+  expect(await path(page.locator('#second'))).toBe(own);
+  expect(await path(page.locator('[data-buildguide]'))).not.toBe(own);
+});
+
 test('data of another format version is refused whole, data without one is read as format 1', async ({ page }) => {
   await inlinePage(page, 'newer/', { ...D, formatVersion: 2 }, '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'newer/');

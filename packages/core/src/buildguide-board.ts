@@ -15,7 +15,8 @@
   type Avoid = import('libavoid-js').Avoid;
   type ShapeRef = import('libavoid-js').ShapeRef;
   let library: Promise<Avoid> | null = null;
-  const cachedRoutes = new Map<string, XY[][]>();
+  // by board data, since two guides on one page may share a board key and connection numbers
+  const cachedRoutes = new WeakMap<Board, Map<string, XY[][]>>();
   function ready(base: string) {
     if (!library)
       library = (import(base + 'index.js') as Promise<typeof import('libavoid-js')>)
@@ -66,6 +67,7 @@
     paper: Paper;
     holder: HTMLElement;
     obstacles: Obstacle[];
+    routes: Map<string, XY[][]>;
     options: BuildGuideBoardOptions; // update() replaces them
     // show() sets these from the options; the links and their views of `drawn` stay until its connections change
     selected: Connection;
@@ -697,8 +699,9 @@
     ready(s.options.base)
       .then((Avoid) => {
         if (stale()) return;
-        if (!cachedRoutes.has(key)) cachedRoutes.set(key, route(Avoid, s, list));
-        connect(s, cachedRoutes.get(key) as XY[][]);
+        const routes = s.routes.get(key) ?? route(Avoid, s, list);
+        s.routes.set(key, routes);
+        connect(s, routes);
       })
       .catch(() => {
         if (!stale()) unrouted(s);
@@ -941,6 +944,8 @@
     const on = sheet(joint, B.size),
       { graph, paper, holder } = on;
     furnish(on, joint.shapes, model, options.pin);
+    const routes = cachedRoutes.get(B) ?? new Map<string, XY[][]>();
+    cachedRoutes.set(B, routes);
     return {
       root,
       model,
@@ -949,6 +954,7 @@
       paper,
       holder,
       obstacles: obstaclesOf(graph, model),
+      routes,
       options,
       selected: B.steps.flatMap((s) => s.connections)[0] as Connection,
       terms: new Set(),
