@@ -7,7 +7,7 @@ One small, complete guide per component, and the markup that shows it on a plain
 
 ## Set up the page
 
-Set the page up once, then take the data and the markup from a section below. Save the JSON as `guide.json`.
+Set the page up once, then take the data and the markup from a section below. Save the JSON as `guide.json`, next to `guide.html` or in the folder of `docusaurus.config.js`.
 
 <Tabs groupId="host">
 <TabItem value="html" label="Plain HTML">
@@ -149,7 +149,9 @@ The same structure with one color for the tube. `scope: "all"` shows every tube 
 
 ## 3D assembly
 
-STL models by key, parts that move into place step by step, fasteners that follow their host part along their own axis, and the steps with their texts. `section` adds a slider that cuts the view along an axis, `downloads` links CAD files such as STEP or 3MF. Model and download paths are relative to the data file. The component adds Previous, Next, Play step and Play all steps, a tick per step, and keeps the step in the hash (`#assembly=cover`). Drag to turn, pinch or Ctrl and the wheel to zoom. Live with the full example data: [3D assembly](example/assembly.mdx).
+STL models by key, parts that move into place step by step, fasteners that follow their host part along their own axis, and the steps with their texts. `section` adds a slider that cuts the view along an axis, `downloads` links CAD files such as STEP or 3MF. Model and download paths are relative to the data file. The component adds Previous, Next, Play step and Play all steps, a tick per step, and keeps the step in the hash (`#assembly=block`). Drag to turn, pinch or Ctrl and the wheel to zoom. Live with the full example data: [3D assembly](example/assembly.mdx).
+
+The example uses `base.stl`, `block.stl` and `bolt.stl` from the [example models](https://github.com/LandinHaus/buildguide/tree/main/packages/core/example/models). Save them in a folder `models` next to `guide.json`.
 
 ```json title="guide.json"
 --8<-- "packages/core/example/minimal/assembly.json"
