@@ -1,4 +1,4 @@
-/* BuildGuide export: the CSV of a BOM or of a board, and the print list of a board (every connection of every step, grouped by step).
+/* BuildGuide export: the CSV of a BOM or of a board, and the print list of a board (every connection of every step, below the step's title and note).
    buildguide.js loads this file when a board renders, since printing cannot wait for a load, or on the first Export CSV, and calls the
    function with the context of one component and the action, 'csv' or 'print'. */
 window.BuildGuideModules = {
@@ -11,7 +11,7 @@ window.BuildGuideModules = {
     const rows = (step: BoardStep) =>
       step.connections.map((x) => [
         x.no,
-        c.label(x, 'a'),
+        c.label(x, 'a') + (action === 'print' && c.diode(x) ? ' · ' + t('ringEnd') : ''),
         c.label(x, 'b'),
         x.color,
         x.cable,
@@ -24,7 +24,9 @@ window.BuildGuideModules = {
         list.innerHTML = `<table class="ag-table"><caption class="ag-sr">${esc(t('byStep'))}</caption><thead><tr>${HEAD.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>${board.steps
           .map(
             (s) =>
-              `<tbody><tr class="ag-group"><th colspan="7" scope="rowgroup">${esc(s.title)}</th></tr>${rows(s)
+              `<tbody><tr class="ag-group"><th colspan="7" scope="rowgroup">${esc(s.title)}</th></tr>${s.note ? `<tr class="ag-group"><td colspan="7">${c.note(s.note)}</td></tr>` : ''}${rows(
+                s,
+              )
                 .map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`)
                 .join('')}</tbody>`,
           )

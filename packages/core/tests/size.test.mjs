@@ -14,7 +14,7 @@ const BUDGET = {
   'buildguide-de.js': 1600, // the German texts of every key, loaded for a component in German: 1353 emitted at the time
   'buildguide-board.js': 9900, // routing retries, number placement, pinch and wheel zoom: 7504 emitted at the time (8989 as the hand-written script)
   'buildguide-assembly.js': 3600, // split into small functions: 3558 at the time (3242 before); formatted sources: 3242 at the time; the 3D view of the assembly: STL loading, step motion, orbit camera by pointer and keys, pinch zoom, section cut: 3115 emitted at the time (2816 before the pinch and the cut)
-  'buildguide.css': 6900, // formatted: 6857 at the time; 44 px targets and 16 px form fields on a coarse pointer: 6550 at the time (6308 before); tab counts and the section slider: 6308 at the time; text steps: 5757 (5567 before), progress bar in three engines and forced colors before that
+  'buildguide.css': 6950, // the text of every assembly step in print: 6925 at the time (6878 before); formatted: 6857 at the time; 44 px targets and 16 px form fields on a coarse pointer: 6550 at the time (6308 before); tab counts and the section slider: 6308 at the time; text steps: 5757 (5567 before), progress bar in three engines and forced colors before that
 };
 const byName = (a, b) => a.localeCompare(b);
 const SRC = new URL('../lib/', import.meta.url);

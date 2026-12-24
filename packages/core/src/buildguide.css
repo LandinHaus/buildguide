@@ -802,7 +802,8 @@
   align-items: center;
   gap: 14px;
 }
-.ag-guide .ag-print-list {
+.ag-guide .ag-print-list,
+.ag-guide .ag-step-item .ag-asm-text {
   display: none;
 }
 .ag-guide .ag-source-link {
@@ -1172,8 +1173,17 @@ body.ag-no-scroll {
     break-inside: avoid;
   }
   .ag-guide .ag-wire-list,
-  .ag-guide .ag-list-heading {
+  .ag-guide .ag-list-heading,
+  .ag-guide .ag-work > .ag-step-note,
+  .ag-guide .ag-asm-side > .ag-asm-text {
     display: none;
+  }
+  .ag-guide .ag-assembly .ag-step-item {
+    flex-wrap: wrap;
+  }
+  .ag-guide .ag-step-item .ag-asm-text {
+    display: block;
+    flex: 1 0 100%;
   }
   .ag-guide .ag-print-list {
     display: block;

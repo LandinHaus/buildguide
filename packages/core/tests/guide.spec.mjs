@@ -368,6 +368,7 @@ test('wiring: scopes, ticks per exact connection, the last connection ends the b
   await expect(page.locator('[data-action=next-wire]')).toHaveText('Last connection');
 });
 
+const noteText = (note) => (typeof note === 'string' ? note : `${note.level} ${note.text}`);
 for (const [key, b] of boards) {
   test(`${key}: the note of a step shows with that step, above its connection list`, async ({ page }) => {
     expect(b.steps.some((s) => s.note)).toBe(true);
@@ -377,13 +378,12 @@ for (const [key, b] of boards) {
     for (const [i, s] of b.steps.entries()) {
       await page.locator(`.ag-steps [data-step="${i}"]`).click();
       await expect(page.locator(`.ag-steps [data-step="${i}"]`)).toHaveAttribute('aria-current', 'step');
-      await expect(page.locator('.ag-step-note')).toHaveCount(s.note ? 1 : 0);
+      const note = page.locator('.ag-work > .ag-step-note');
+      await expect(note).toHaveCount(s.note ? 1 : 0);
       if (s.note) {
-        await expect(page.locator('.ag-step-note')).toHaveText(
-          typeof s.note === 'string' ? s.note : `${s.note.level} ${s.note.text}`,
-        );
-        await expect(page.locator('.ag-step-note')).toHaveAttribute('data-level', s.note.level ?? '');
-        await expect(page.locator('.ag-step-note + .ag-list-heading')).toHaveCount(1);
+        await expect(note).toHaveText(noteText(s.note));
+        await expect(note).toHaveAttribute('data-level', s.note.level ?? '');
+        await expect(page.locator('.ag-work > .ag-step-note + .ag-list-heading')).toHaveCount(1);
       }
     }
   });
@@ -395,7 +395,9 @@ test('a step note is text, not markup', async ({ page }) => {
   await inlinePage(page, 'note/', d, '<div data-buildguide="board" data-board="wiring"></div>');
   await page.goto(BASE + 'note/');
   await ready(page);
-  await expect(page.locator('.ag-step-note')).toHaveText(d.boards.wiring.steps[0].note);
+  const { note } = d.boards.wiring.steps[0];
+  await expect(page.locator('.ag-work > .ag-step-note')).toHaveText(note);
+  await expect(page.locator('.ag-print-list .ag-step-note').first()).toHaveText(note);
   await expect(page.locator('.ag-step-note b, .ag-step-note img')).toHaveCount(0);
   expect(await page.evaluate(() => window.hit)).toBeUndefined();
 });
@@ -431,24 +433,26 @@ test('a leveled note shows its level word as text, with a border of its own, als
   await inlinePage(page, 'levels/', d, '<div data-buildguide="board" data-board="wiring"></div>');
   await page.goto(BASE + 'levels/');
   await ready(page);
-  const look = () =>
-    page.locator('.ag-step-note').evaluate((n) => {
+  const look = (note) =>
+    note.evaluate((n) => {
       const c = getComputedStyle(n);
       return { style: c.borderLeftStyle, width: c.borderLeftWidth };
     });
   const borders = {};
   for (const [i, level] of levels.entries()) {
     await page.locator(`.ag-steps [data-step="${i}"]`).click();
-    const note = page.locator('.ag-step-note');
+    const note = page.locator('.ag-work > .ag-step-note'),
+      printed = page.locator('.ag-print-list .ag-step-note').nth(i);
     await expect(note).toHaveAttribute('data-level', level);
     await expect(note).toHaveText(`${level} <b>Mind</b> level ${level} & more`);
     await expect(note.locator('strong')).toHaveText(level);
     await expect(note.locator('b')).toHaveCount(0);
-    borders[level] = JSON.stringify(await look());
+    borders[level] = JSON.stringify(await look(note));
     for (const emulate of [{ media: 'print' }, { forcedColors: 'active' }, { colorScheme: 'dark' }]) {
       await page.emulateMedia(emulate);
-      expect(JSON.stringify(await look())).toBe(borders[level]);
-      await expect(note.locator('strong')).toBeVisible();
+      const shown = emulate.media ? printed : note;
+      expect(JSON.stringify(await look(shown))).toBe(borders[level]);
+      await expect(shown.locator('strong')).toBeVisible();
       await page.emulateMedia({ media: 'screen', forcedColors: 'none', colorScheme: 'light' });
     }
   }
@@ -2343,9 +2347,18 @@ for (const [key, b] of boards) {
     await expect(rows.first()).toBeHidden();
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('.ag-wire-list')).toBeHidden();
-    await expect(page.locator('.ag-print-list .ag-group th')).toHaveText(b.steps.map((s) => s.title));
+    // each step's note stands above its connections, the note of the current step does not print twice
+    await expect(page.locator('.ag-print-list .ag-group')).toHaveText(
+      b.steps.flatMap((s) => (s.note ? [s.title, noteText(s.note)] : [s.title])),
+    );
+    await expect(page.locator('.ag-step-note:visible')).toHaveCount(b.steps.filter((s) => s.note).length);
     for (const r of await rows.all()) await expect(r).toBeVisible();
     await expect(rows.first().locator('td')).toHaveText(connectionCells(b, all[0]));
+    // the ring of a diode sits at its first end
+    for (const [i, c] of all.entries())
+      await expect(rows.nth(i).locator('td').nth(1)).toHaveText(
+        label(b, c, 'a') + (b.colors[c.color].diode ? ' · Ring end' : ''),
+      );
     // a wide component prints the table across both columns of its grid, not in the side column
     await page.setViewportSize({ width: 1400, height: 900 });
     const [list, work] = await Promise.all(
@@ -3305,12 +3318,12 @@ test('assembly: mounts the 3D view, requests each model once and steps through',
     `3D view, step 1: ${A.steps[0].title}. Arrow keys turn, + and - zoom, Home resets the view.`,
   );
   expect(models.sort((a, b) => a.localeCompare(b))).toEqual(Object.values(A.models).sort((a, b) => a.localeCompare(b)));
-  await expect(asm.locator('.ag-step-list li')).toHaveText(A.steps.map((s, i) => `${i + 1} ${s.title}`));
+  await expect(asm.locator('.ag-asm-go')).toHaveText(A.steps.map((s, i) => `${i + 1} ${s.title}`));
   await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 1 of ${A.steps.length}`);
   await asm.locator('[data-action=asm-next]').click();
   await expect(asm.locator('.ag-asm-count')).toHaveText(`Step 2 of ${A.steps.length}`);
   await expect(asm.locator('.ag-step-title')).toHaveText(A.steps[1].title);
-  await expect(asm.locator('.ag-step-parts')).toHaveText('Fasteners: 4 × M3x14');
+  await expect(asm.locator('.ag-asm-side > .ag-asm-text .ag-step-parts')).toHaveText('Fasteners: 4 × M3x14');
   await expect(asm.locator('[data-action=asm-next]')).toBeFocused();
   await asm.locator('[data-role=asm-2]').click();
   await expect(asm.locator('.ag-step-list li').nth(2)).toHaveAttribute('aria-current', 'step');
@@ -3563,4 +3576,20 @@ test('assembly: the view keeps its picture for printing', async ({ page }) => {
   await page.emulateMedia({ media: 'print' });
   await expect(asmOf(page).locator('canvas')).toBeVisible();
   await expect(asmOf(page).locator('.ag-asm-controls').first()).toBeHidden();
+});
+
+test('assembly: a print shows the text, note and fasteners of every step once, the screen those of the current step', async ({
+  page,
+}) => {
+  await page.goto(url('assembly'));
+  await drawn(asmOf(page));
+  const shown = asmOf(page).locator('.ag-asm-text:visible');
+  await expect(shown).toHaveText([A.steps[0].text]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(shown).toHaveCount(A.steps.length);
+  for (const [i, s] of A.steps.entries()) {
+    await expect(shown.nth(i)).toContainText(s.text);
+    if (s.note) await expect(shown.nth(i)).toContainText(noteText(s.note));
+  }
+  await expect(shown.nth(1)).toContainText('Fasteners: 4 × M3x14');
 });

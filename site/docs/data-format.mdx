@@ -80,7 +80,7 @@ The component lists the steps in order with a tick each, the names of their part
 
 - a required `title`: step navigation label, list heading and accessible name
 - parts with terminals on their sides (`ports`)
-- `steps` that hold the connections: each step has an `id`, a `title`, an optional `note` and its `connections`, each from `PART:terminal` to `PART:terminal` with a color code
+- `steps` that hold the connections: each step has an `id`, a `title`, an optional `note` and its `connections`, each from `PART:terminal` to `PART:terminal` with a color code. The ring of a diode (a color code with `diode`) sits at the first of the two, `a`
 - color codes, part kinds, areas with cable glands and `rules` such as connections per terminal
 
 Routes are computed (libavoid), not drawn.
@@ -89,7 +89,7 @@ A part's `name` is drawn inside the part when it has terminals on top, and its `
 
 #### Step notes
 
-A step's `note` is plain text, shown with the step above its connection list. It is a string, or `{ "level": "note" | "caution" | "warning", "text": "..." }`, which shows the level word before the text and a border of its own. Use `warning` for what can hurt someone or break a part, `caution` for what is easy to get wrong.
+A step's `note` is plain text, shown with the step above its connection list, and printed above the connections of its step. It is a string, or `{ "level": "note" | "caution" | "warning", "text": "..." }`, which shows the level word before the text and a border of its own. Use `warning` for what can hurt someone or break a part, `caution` for what is easy to get wrong.
 
 <p className="ag-step-note" data-level="note"><strong>note</strong> Fit the silencers before you apply air.</p>
 <p className="ag-step-note" data-level="caution"><strong>caution</strong> Seal the threads with PTFE tape, and keep tape out of the ports.</p>

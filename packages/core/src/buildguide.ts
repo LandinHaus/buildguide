@@ -87,6 +87,9 @@ interface BuildGuideExportContext {
   bom: Partial<import('./buildguide-check.mjs').Bom>;
   esc(value: unknown): string;
   label(connection: import('./buildguide-check.mjs').Connection, end: 'a' | 'b'): string;
+  diode(connection: import('./buildguide-check.mjs').Connection): boolean | undefined;
+  /** The markup of a step's note. */
+  note(note: import('./buildguide-check.mjs').BoardStep['note']): string;
   download(blob: Blob, name: string): void;
   parts(): import('./buildguide-check.mjs').BomItem[];
   checked(key: string): boolean;
@@ -707,14 +710,18 @@ interface Window {
   // the base of the model and download paths
   const models = ({ options, root }: Component) =>
     new URL(options.models ?? root.dataset.models ?? location.href, location.href);
-  function asmDetail(c: Component) {
-    const { t, asmSteps } = c,
-      s = asmSteps[c.state.step],
-      { fasteners, parts } = assemblyOf(c),
+  // what a step says, shown for the current step and printed for every step
+  function asmText(c: Component, s: AssemblyStep | undefined) {
+    const { fasteners, parts } = assemblyOf(c),
       list = (fasteners || [])
         .filter((f) => parts.find((p) => p.id === f.host)?.step === s?.id)
         .map((f) => `${(f.instances || []).length} × ${f.kind || f.model}`);
-    return `<p class="ag-result-count ag-asm-count" role="status">${esc(t('stepOf', { n: c.state.step + 1, m: asmSteps.length }))}</p><p><strong class="ag-step-title">${esc(s?.title)}</strong></p>${stepText(s?.text)}${noteLine(c, s?.note)}${list.length ? `<p class="ag-step-parts">${esc(t('fasteners', { list: list.join(', ') }))}</p>` : ''}`;
+    return `<div class="ag-asm-text">${stepText(s?.text)}${noteLine(c, s?.note)}${list.length ? `<p class="ag-step-parts">${esc(c.t('fasteners', { list: list.join(', ') }))}</p>` : ''}</div>`;
+  }
+  function asmDetail(c: Component) {
+    const { t, asmSteps } = c,
+      s = asmSteps[c.state.step];
+    return `<p class="ag-result-count ag-asm-count" role="status">${esc(t('stepOf', { n: c.state.step + 1, m: asmSteps.length }))}</p><p><strong class="ag-step-title">${esc(s?.title)}</strong></p>${asmText(c, s)}`;
   }
   function asmControls(c: Component) {
     const { t, state } = c,
@@ -729,7 +736,7 @@ interface Window {
     const row = (s: AssemblyStep, i: number) => {
       const key = asmKey(s),
         done = checked(c, key);
-      return `<li class="ag-step-item ${done ? 'is-done' : ''}" ${i === c.state.step ? 'aria-current="step"' : ''}><label class="ag-have">${checkbox(key, s.title, done)}</label><button type="button" class="ag-asm-go" data-role="asm-${i}"><span class="ag-step-id ${done ? 'complete' : ''}" aria-hidden="true">${i + 1}</span> ${esc(s.title)}</button></li>`;
+      return `<li class="ag-step-item ${done ? 'is-done' : ''}" ${i === c.state.step ? 'aria-current="step"' : ''}><label class="ag-have">${checkbox(key, s.title, done)}</label><button type="button" class="ag-asm-go" data-role="asm-${i}"><span class="ag-step-id ${done ? 'complete' : ''}" aria-hidden="true">${i + 1}</span> ${esc(s.title)}</button>${asmText(c, s)}</li>`;
     };
     const files = (downloads || []).map(
       (d) => `<a href="${esc(safeURL(d.file, models(c)))}" download>${esc(d.title)}</a>`,
@@ -1064,6 +1071,8 @@ interface Window {
             bom: c.bom,
             esc,
             label: (x, side) => label(c, x, side),
+            diode: (x) => colorOf(c, x).diode,
+            note: (note) => noteLine(c, note),
             download,
             parts: () => filteredParts(c),
             checked: (key) => checked(c, key),
