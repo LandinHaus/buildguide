@@ -33,7 +33,48 @@ Docusaurus 3 plugin: validates and checks the guide data at build time, serves t
    | `guides` | more guides on the same site, `id: path` (letters, digits, `-` and `_`), each in the core data format | none      |
    | `assets` | folder of BOM images below `baseUrl`                                                                  | `assets/` |
 
-3. Use the component in any page, as often as you like on one page. The page has its own title (Docusaurus prints it) and notices (admonitions):
+3. Save the guide data as `guide.json` in the site folder, next to `docusaurus.config.js`. This small guide has a BOM and a board `wiring`:
+
+   ```json
+   {
+     "formatVersion": 1,
+     "storage": "my-guide",
+     "bom": {
+       "items": [
+         { "id": "psu", "group": "Electrical", "part": "Power supply", "spec": "12 V DC", "qty": 1 },
+         { "id": "lamp", "group": "Electrical", "part": "Lamp", "spec": "12 V", "qty": 1 }
+       ]
+     },
+     "boards": {
+       "wiring": {
+         "title": "Wiring",
+         "size": [520, 260],
+         "colors": {
+           "RD": { "line": "#dc2626", "outline": "#7f1d1d" },
+           "BK": { "line": "#1f2937", "outline": "#000000" }
+         },
+         "parts": {
+           "PSU": { "name": "Power supply", "at": [40, 40], "size": [150, 80], "ports": { "bottom": ["+", "-"] } },
+           "LAMP": { "name": "Lamp", "at": [330, 40], "size": [150, 80], "ports": { "bottom": ["1", "2"] } }
+         },
+         "steps": [
+           {
+             "id": "A",
+             "title": "Supply",
+             "connections": [
+               { "no": "1", "a": "PSU:+", "b": "LAMP:1", "color": "RD" },
+               { "no": "2", "a": "PSU:-", "b": "LAMP:2", "color": "BK" }
+             ]
+           }
+         ]
+       }
+     }
+   }
+   ```
+
+   [Data format](https://landinhaus.github.io/buildguide/data-format/) describes every key.
+
+4. Use the component in any page, as often as you like on one page. The page has its own title (Docusaurus prints it) and notices (admonitions):
 
    ```mdx
    ---

@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { check, schemaProblems } from '../lib/buildguide-check.mjs';
 
@@ -17,5 +17,12 @@ for (const name of names) {
     assert.equal(validate(data), true, JSON.stringify(validate.errors));
     assert.deepEqual(schemaProblems(data), []);
     assert.deepEqual(check(data), []);
+    // the docs point to the files of the full example, one folder up
+    const { models = {}, downloads = [] } = data.assembly ?? {},
+      files = [...Object.values(models), ...downloads.map((d) => d.file)];
+    assert.deepEqual(
+      files.filter((file) => !existsSync(new URL(`../${file}`, folder))),
+      [],
+    );
   });
 }
