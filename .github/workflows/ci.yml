@@ -64,6 +64,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run lint
       - run: pnpm test
+      # fails on a broken link or anchor inside the site (site/docusaurus.config.ts)
+      - run: pnpm run docs
   # the oldest Node.js line the published packages support (their engines.node); `test` runs the newest
   test-oldest:
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }}
