@@ -74,10 +74,10 @@ const config = async (): Promise<Config> => ({
   trailingSlash: true,
   staticDirectories: [logos],
   titleDelimiter: '-',
-  onBrokenLinks: 'warn',
-  onBrokenAnchors: 'warn',
+  onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
   markdown: {
-    hooks: { onBrokenMarkdownLinks: 'warn' },
+    hooks: { onBrokenMarkdownLinks: 'throw' },
     // README sections and generated tables (scripts/markdown.mts)
     preprocessor: preprocess,
   },
