@@ -1,4 +1,4 @@
-// Fails on an em dash or an emoji in tracked text files (vendored code is left out) and when the CI job's container image
+// Fails on an em dash or an emoji in tracked text files (vendored code is left out) and when a CI job's container image
 // differs from the dev container's, or the dev container's pnpm from packageManager.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -34,11 +34,14 @@ for (const file of files) {
       }
     });
 }
-const ciImage = readFileSync('.github/workflows/ci.yml', 'utf8').match(/^\s+container:\s*(\S+)/m)?.[1];
+const ciImages = [...readFileSync('.github/workflows/ci.yml', 'utf8').matchAll(/^\s+container:\s*(\S+)/gm)].map(
+  (m) => m[1],
+);
 const devImage = readFileSync('.devcontainer/Dockerfile', 'utf8').match(/^FROM\s+(\S+)/m)?.[1];
-if (!ciImage || ciImage !== devImage) {
+for (const ciImage of ciImages.length ? ciImages : ['(none)']) {
+  if (ciImage === devImage) continue;
   console.error(
-    `.github/workflows/ci.yml: container ${ciImage ?? '(none)'} differs from .devcontainer/Dockerfile: FROM ${devImage ?? '(none)'}`,
+    `.github/workflows/ci.yml: container ${ciImage} differs from .devcontainer/Dockerfile: FROM ${devImage ?? '(none)'}`,
   );
   failed = true;
 }
