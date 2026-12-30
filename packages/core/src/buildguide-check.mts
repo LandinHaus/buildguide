@@ -428,9 +428,9 @@ const assemblyView = obj({
     t('number', { exclusiveMinimum: 0, description: 'larger is closer; default: 1, the whole assembly in view' }),
   ),
 });
-// a model or download path stays below the data file's folder: no .. segment, also not percent-encoded, no leading space and no control character
+// a model or download path stays below the data file's folder: no segment starts with a dot (also percent-encoded) except . itself, no leading space and no control character
 const below = (extension: string) =>
-  String.raw`^(?!(.*/)?(\.|%2[eE]){2}/)[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.` + `${extension}$`;
+  String.raw`^(?!([^/]*/)*(\.|%2[eE])[^/])[^/\\?#:\x00-\x20][^\\?#:\x00-\x1f]*\.` + `${extension}$`;
 const MODEL = below('[sS][tT][lL]'),
   FILE = below('[0-9A-Za-z]+');
 const download = obj({
@@ -444,7 +444,7 @@ const assembly = obj(
     note: opt(string),
     models: record(matching(MODEL, 'a relative .stl path below the data folder'), {
       description:
-        'binary STL files by key, relative to the data file, below its folder: no .. segment, also not percent-encoded, no leading space and no control character',
+        'binary STL files by key, relative to the data file, below its folder: no segment that starts with a dot, also percent-encoded, except . itself, no leading space and no control character',
     }),
     parts: arr(assemblyPart),
     fasteners: opt(
@@ -716,7 +716,7 @@ const badMatrix = (m: unknown): string => {
   if (!isMatrix(m)) return 'needs 16 numbers';
   return isRigid(m as number[]) ? '' : 'is not a rotation and a translation (no scale, shear or mirror)';
 };
-// a model or download path stays below the data file's folder and on the site: no scheme, no root, no .. segment (also percent-encoded, which URL resolves alike), no query;
+// a model or download path stays below the data file's folder and on the site: no scheme, no root, no segment that starts with a dot except . itself (also percent-encoded, which URL resolves alike), no query;
 // no leading space and no control character, since URL strips leading spaces and C0 characters and removes tab, CR and LF anywhere (' ../x.stl' resolves to ../x.stl)
 const badPath = (path: unknown, extension = 'stl'): boolean =>
   typeof path !== 'string' ||
@@ -724,7 +724,7 @@ const badPath = (path: unknown, extension = 'stl'): boolean =>
   // oxlint-disable-next-line typescript/no-misused-spread -- looks for control characters, so code points are what it needs
   [...path].some((c) => c < ' ') ||
   !new RegExp(String.raw`^[^/\\?#:][^\\?#:]*\.${extension}$`, 'i').test(path) ||
-  path.split('/').some((s) => /^(\.|%2e){2}$/i.test(s));
+  path.split('/').some((s) => /^(\.|%2e)(?!$)/i.test(s));
 
 function assemblyPartProblems(p: AssemblyPart, models: Assembly['models'], stepIds: string[]): string[] {
   const found: string[] = [];

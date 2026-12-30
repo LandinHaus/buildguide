@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
-import { STRING_KEYS, schema, schemaProblems } from '../lib/buildguide-check.mjs';
+import { STRING_KEYS, check, schema, schemaProblems } from '../lib/buildguide-check.mjs';
 import { DE } from './german-strings.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -191,7 +191,13 @@ test('the schema knows the keys of the string table, accepts strings in the guid
 
 test('the schema keeps an assembly model below the data folder, also against a percent-encoded .. segment and characters URL strips', () => {
   const guide = read('../example/guide.json');
-  for (const path of ['models/plate.stl', 'models/..plate.stl', 'models/%2e/plate.STL', 'models/top plate.stl']) {
+  for (const path of [
+    'models/plate.stl',
+    './plate.stl',
+    'models/%2e/plate.STL',
+    'models/plate.v2.stl',
+    'models/top plate.stl',
+  ]) {
     guide.assembly.models.x = path;
     assert.equal(validate(guide), true, path);
   }
@@ -201,6 +207,7 @@ test('the schema keeps an assembly model below the data folder, also against a p
     'models/%2e%2e/plate.stl',
     '%2E./plate.stl',
     'models/.%2E/plate.stl',
+    'models/..plate.stl',
     '/plate.stl',
     'https://example.org/plate.stl',
     'plate.obj',
@@ -243,6 +250,29 @@ test('the schema keeps an assembly download below the data folder and wants an e
       validate.errors.map((e) => e.instancePath),
       ['/assembly/downloads/0/file'],
       file,
+    );
+  }
+});
+
+test('the schema and the check refuse a model or download path with a dot folder or a dot file', () => {
+  const guide = read('../example/guide.json'),
+    { models, downloads } = guide.assembly;
+  for (const [path, valid] of [
+    ['./cad/plate.stl', true],
+    ['cad/./plate.v2.stl', true],
+    ['.cad/plate.stl', false],
+    ['cad/.old/plate.stl', false],
+    ['cad/%2Eold/plate.stl', false],
+    ['./.plate.stl', false],
+  ]) {
+    models.x = downloads[0].file = path;
+    assert.equal(validate(guide), valid, path);
+    assert.deepEqual(
+      check(guide),
+      valid
+        ? []
+        : ['assembly: model x is not a relative .stl path', 'assembly: download 1 is not a relative file path'],
+      path,
     );
   }
 });

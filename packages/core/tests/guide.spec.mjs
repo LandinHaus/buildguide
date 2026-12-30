@@ -2565,6 +2565,20 @@ test('a stale or repeated unmount leaves the current mount alone', async ({ page
   expect(alive).toEqual([true, false, 0]);
 });
 
+test('components mount inside the page body', async ({ page }) => {
+  await page.route(BASE + 'body/', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html data-buildguide="bom"><meta charset="utf-8"><div data-buildguide="steps"></div>
+   <script type="application/json" id="guide-data">${JSON.stringify(D).replace(/</g, '\\u003c')}</script><script src="${CORE}buildguide.js" defer></script>`,
+    }),
+  );
+  await page.goto(BASE + 'body/');
+  await expect(page.locator('body > .ag-guide')).toHaveCount(1);
+  await expect(page.locator('.ag-guide')).toHaveCount(1);
+  await expect(page.locator('.ag-bom-table')).toHaveCount(0);
+});
+
 test('invalid inline data and unknown components say so', async ({ page }) => {
   await inlinePage(page, 'broken/', '{not json', '<div data-buildguide="bom"></div>');
   await page.goto(BASE + 'broken/');
