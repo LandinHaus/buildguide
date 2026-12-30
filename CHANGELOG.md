@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.3](https://github.com/LandinHaus/buildguide/compare/v5.0.2...v5.0.3) (2026-12-30)
+
+
+### Bug fixes
+
+* mount components in the body and read guide files by exact name ([#153](https://github.com/LandinHaus/buildguide/issues/153)) ([9470053](https://github.com/LandinHaus/buildguide/commit/947005366c60a59cad0d65696296bb6bdf13417c))
+
+
+### Documentation
+
+* say what a full image address and the storage key do ([#151](https://github.com/LandinHaus/buildguide/issues/151)) ([c4379fd](https://github.com/LandinHaus/buildguide/commit/c4379fd65062d3ad2fd08c21256150d53e66d888))
+
 ## [5.0.2](https://github.com/LandinHaus/buildguide/compare/v5.0.1...v5.0.2) (2026-12-24)
 
 
