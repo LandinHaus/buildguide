@@ -17,7 +17,7 @@ jobs:
   pages:
     if: github.repository == 'LandinHaus/buildguide'
     permissions: { contents: read, pages: write, id-token: write }
-    uses: LandinHaus/workflows/.github/workflows/pages.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/pages.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       output: site/build
       # runs in the checkout of the release tag and in that of main

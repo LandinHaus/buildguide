@@ -20,7 +20,7 @@ jobs:
   release-please:
     if: github.repository == 'LandinHaus/buildguide'
     permissions: { contents: write, pull-requests: write, issues: write }
-    uses: LandinHaus/workflows/.github/workflows/release-please.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/release-please.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       skip-github-pull-request: true
     secrets:
@@ -29,7 +29,7 @@ jobs:
   release-pr:
     needs: release-please
     permissions: { contents: write, pull-requests: write, issues: write }
-    uses: LandinHaus/workflows/.github/workflows/release-please.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/release-please.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       skip-github-release: true
     secrets:
@@ -87,7 +87,7 @@ jobs:
     needs: [release-please, core, docusaurus]
     if: needs.release-please.outputs.released == 'true'
     permissions: { contents: read, id-token: write }
-    uses: LandinHaus/workflows/.github/workflows/publish-npm.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/publish-npm.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       tag: ${{ needs.release-please.outputs.tag }}
       node-version: "26"
@@ -132,6 +132,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: LandinHaus/workflows/actions/finish-release@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+      - uses: LandinHaus/workflows/actions/finish-release@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
         with:
           tag: ${{ needs.release-please.outputs.tag }}
