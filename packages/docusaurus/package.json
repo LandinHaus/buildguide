@@ -29,7 +29,7 @@
   "dependencies": {
     "@docusaurus/types": "^3.6.0",
     "@landinhaus/buildguide": "workspace:*",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "copy-webpack-plugin": "^14.0.0"
   },
   "peerDependencies": {

@@ -46,15 +46,15 @@
   "dependencies": {
     "@joint/core": "4.3.5",
     "libavoid-js": "0.5.0",
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "@vitest/coverage-v8": "catalog:",
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
