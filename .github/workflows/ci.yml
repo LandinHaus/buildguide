@@ -23,11 +23,11 @@ jobs:
   release-pr:
     if: ${{ github.event_name != 'push' }}
     permissions: { contents: read }
-    uses: LandinHaus/workflows/.github/workflows/release-pr.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/release-pr.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
   gates:
     if: ${{ github.event_name != 'push' }}
     permissions: { contents: read, pull-requests: read }
-    uses: LandinHaus/workflows/.github/workflows/gates.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/gates.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       # @landinhaus/brand: our own brand package, MIT code and the brand marks under LicenseRef-Brand
       # @rangefoundry/brand: our own brand package, MIT code, the OFL-1.1 font and the brand marks under LicenseRef-Brand
@@ -37,7 +37,7 @@ jobs:
   codeql:
     if: ${{ github.event_name != 'merge_group' }}
     permissions: { security-events: write, contents: read, actions: read }
-    uses: LandinHaus/workflows/.github/workflows/codeql.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/codeql.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       languages: '["actions", "javascript-typescript"]'
       # maintainability and reliability queries on top of the security ones; default setup has no such suite
@@ -152,6 +152,6 @@ jobs:
     needs: [check, codeql]
     if: ${{ !cancelled() && github.event_name == 'schedule' }}
     permissions: { issues: write }
-    uses: LandinHaus/workflows/.github/workflows/failure-issue.yml@54adaf0502e1f8dc2228813b2672b05fba7ab2d7 # v0.17.0
+    uses: LandinHaus/workflows/.github/workflows/failure-issue.yml@c4277a6ce2d13319b05d26ec2d33722020e416d9 # v0.20.1
     with:
       failed: ${{ contains(needs.*.result, 'failure') }}
