@@ -1477,7 +1477,7 @@ interface Window {
       .find((pair) => pair && !pair.includes('='));
     if (anchor) document.getElementById(decode(anchor))?.scrollIntoView();
   }
-  // Runs at load and when the page changes without a reload (Material's document$): mounts new components, unmounts those that left
+  // Runs at load and when the page changes without a reload (Material's document$): mounts new components inside the body, unmounts those that left
   function scan() {
     for (const [root, entry] of auto)
       if (!root.isConnected) {
@@ -1488,7 +1488,7 @@ interface Window {
     const inline = document.getElementById('guide-data');
     let inlineData: Guide | null | undefined;
     const read = () => Promise.resolve().then(() => (inlineData ||= inline && JSON.parse(inline.textContent)));
-    const pending = [...document.querySelectorAll<HTMLElement>('[data-buildguide]')]
+    const pending = [...document.querySelectorAll<HTMLElement>('body [data-buildguide]')]
       .filter((root) => !auto.has(root))
       .map((root) => autoMount(root, inline, read));
     if (pending.length) Promise.allSettled(pending).then(scrollToAnchor).catch(ignore);

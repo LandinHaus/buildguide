@@ -1,8 +1,8 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import buildguide from '../lib/index.js';
 
 const example = new URL('../../core/example/guide.json', import.meta.url).pathname;
@@ -92,8 +92,14 @@ test('problems in the data stop the build, one line each', async () => {
   await assert.rejects(site(file).loadContent(), { message: `${file}:\n${fixture.problems.join('\n')}` });
 });
 
-const guideFile = (guide) => {
+// a guide in a folder of its own, with the example's models beside it and the named files
+const guideFile = (guide, files = []) => {
   const file = join(mkdtempSync(join(tmpdir(), 'bg-')), 'guide.json');
+  cpSync(join(example, '../models'), join(file, '../models'), { recursive: true });
+  for (const name of files) {
+    mkdirSync(dirname(join(file, '..', name)), { recursive: true });
+    writeFileSync(join(file, '..', name), '');
+  }
   writeFileSync(file, typeof guide === 'string' ? guide : JSON.stringify(guide));
   return file;
 };
@@ -206,16 +212,26 @@ test('the assembly models are copied next to guide.json, as they are next to the
   );
 });
 
-test('the assembly downloads are copied next to guide.json like the models, a file that is also a model once', async () => {
+// the example's assembly with one more download, in a folder that holds cad/housing.step
+const withDownload = (file) => {
   const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
-  const data = guideFile({
-    formatVersion: 1,
-    storage: 'downloads',
-    assembly: {
-      ...assembly,
-      downloads: [...assembly.downloads, { title: 'Housing (STEP)', file: 'cad/housing.step' }],
-    },
-  });
+  const downloads = [...assembly.downloads, { title: 'Housing (STEP)', file }];
+  return guideFile({ formatVersion: 1, storage: 'downloads', assembly: { ...assembly, downloads } }, [
+    'cad/housing.step',
+  ]);
+};
+
+test('a model or download path that is not the exact name of a file stops the build with the path and the guide', async () => {
+  for (const name of ['cad/gone.step', 'cad/*.step']) {
+    const data = withDownload(name);
+    await assert.rejects(patternsOf(site(data)), {
+      message: `buildguide: ${data} names a model or download that is not a file: ${join(data, '..', name)}`,
+    });
+  }
+});
+
+test('the assembly downloads are copied next to guide.json like the models, a file that is also a model once', async () => {
+  const data = withDownload('cad/housing.step');
   const plugin = site(data);
   const patterns = await patternsOf(plugin);
   const tos = patterns.map((p) => p.to);
@@ -229,7 +245,10 @@ test('the assembly downloads are copied next to guide.json like the models, a fi
 // the example's assembly in a guide file of its own folder, under its own storage key
 const assemblyGuide = (storage, models) => {
   const { assembly } = JSON.parse(readFileSync(example, 'utf8'));
-  return guideFile({ formatVersion: 1, storage, assembly: { ...assembly, models: { ...assembly.models, ...models } } });
+  return guideFile(
+    { formatVersion: 1, storage, assembly: { ...assembly, models: { ...assembly.models, ...models } } },
+    Object.values(models ?? {}),
+  );
 };
 
 test('guides: each named guide publishes its models in guides/<id>/, so the same model path in two folders gives two files', async () => {

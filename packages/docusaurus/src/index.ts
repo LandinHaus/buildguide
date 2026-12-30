@@ -1,6 +1,6 @@
 // Docusaurus plugin: validates the guide data against the schema and checks it at build time, serves core and the data (guide.json, more guides in guides/<id>.json)
 // at <baseUrl>assets/buildguide/ and provides <BuildGuide view="bom"/>, <BuildGuide view="steps"/>, <BuildGuide view="board" board="KEY"/>, <BuildGuide view="assembly"/>, <BuildGuide view="guide"/> and <BuildGuide guide="ID" .../> as @theme/BuildGuide. Core comes from its npm package, @landinhaus/buildguide.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { LoadContext, Plugin } from '@docusaurus/types';
@@ -120,6 +120,10 @@ const modelCopies = (sources: Source[], guides: Guide[]) => {
       name: file,
     })),
   );
+  // a path is the exact name of one file
+  for (const { from, name } of models)
+    if (!statSync(from, { throwIfNoEntry: false })?.isFile())
+      throw new Error(`buildguide: ${name} names a model or download that is not a file: ${from}`);
   // the data's model paths may still reach into guides/<id>/: the copy would keep one file of two without a word
   const targets = new Map<string, { from: string; name: string }>();
   for (const m of models) {
