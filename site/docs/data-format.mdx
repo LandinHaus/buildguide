@@ -39,6 +39,7 @@ The browser components read a guide without `formatVersion` as format 1, so publ
 `storage` is the `localStorage` key for the ticks. All components of a guide share it.
 
 - **One key per guide.** `localStorage` belongs to one origin (scheme, host and port), not to a path ([Web Storage on MDN](https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API)). Every guide served from an origin, a preview under another path of the same site included, reads and writes the same key. Give each guide its own `storage` (for example `<site>-<guide>`), or two guides tick each other's connections that have the same number and ends. The Docusaurus plugin fails the build when two guides of a site share one. A guide on another origin never sees the ticks.
+- **A key of its own.** A tick writes to this key and `Reset progress` removes it, whatever another script of your site keeps there. Check the `storage` of a guide you did not write before you publish it.
 - **One tick per connection.** A tick belongs to one exact connection (number and both ends): changing an end clears it.
 - **Progress buttons.** Each component says at its bottom whether progress is saved in this browser, and offers three buttons:
 
@@ -61,6 +62,8 @@ Import and reset change every component on the page at once, through a `buildgui
 - the CSV export of the rows shown, with a `Done` column (`export` is the file name, `linkLabel` the text of the item links and of the CSV column). While the search or the filter hides rows, the button says how many it exports, as in `Export CSV (3 / 12)`
 - a click anywhere on a row ticks it, except a drag that selects text, such as a part number to copy
 - a `Print` button
+
+An `image` is a path relative to the assets URL or a full `https:` address. With a full address, the browser of every reader requests the image from that host. Keep the images on your site if its pages must make no request outside it.
 
 ### `steps`: the text steps
 
