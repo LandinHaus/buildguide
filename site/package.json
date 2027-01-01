@@ -20,7 +20,7 @@
     "@docusaurus/theme-classic": "3.10.2",
     "@landinhaus/brand": "1.1.0",
     "@landinhaus/docusaurus-plugin-buildguide": "workspace:*",
-    "@rangefoundry/brand": "3.0.0",
+    "@rangefoundry/brand": "3.3.0",
     "pagefind": "1.6.0",
     "react": "catalog:",
     "react-dom": "catalog:"
